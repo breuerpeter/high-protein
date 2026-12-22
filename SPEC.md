@@ -1,8 +1,8 @@
-# HighProtein | Product specification
+# proteinz | Product specification
 
 **At today’s price, is this product worth buying instead of what I usually buy?**
 
-HighProtein is a phone-first, English-language progressive web app (PWA) for people comparing protein sources in a supermarket or online. For the same amount of protein, show the cost, calories and amount of food, how the offer compares with the shopper's preferred product, and where it ranks among their saved products. The shopper can walk away without saving anything.
+proteinz is a phone-first, English-language progressive web app (PWA) for people comparing protein sources in a supermarket or online. For the same amount of protein, show the cost, calories and amount of food, how the offer compares with the shopper's preferred product, and where it ranks among their saved products. The shopper can walk away without saving anything.
 
 This document describes the installed app and its acceptance cases. The [starter catalog](src/catalog.json) is part of the specification. See [operations](OPERATIONS.md) for running, testing and releasing the app.
 
@@ -289,7 +289,7 @@ type BackupV2 = {
 1. Serve over HTTPS at [protei.nz](https://protei.nz/). Provide a standalone manifest, 192/512 px icons, maskable and Apple touch icons. Show installation help only when relevant. On Android use the supported install prompt or menu. On iPhone explain Safari → Share → Add to Home Screen → Open as Web App. Support normal tabs.
 2. Precache the complete local shell, lazy chunks, decoder, icons and bundled starter data. Keep API calls out of navigation fallbacks and the app shell cache. An update failure must leave the previous version usable. Apply updates automatically on launch or return to an untouched Compare home screen. Do not trigger an automatic reload during a search, scan, comparison, held draft, Add product flow, open settings, pending write, temporary session or conflict. Recheck for interaction when activation completes. Defer activation while other app windows are open. Never reset IndexedDB on update. Closing a tab manually ends its in-memory drafts.
 3. Deploy with [Cloudflare Pages Git integration](https://developers.cloudflare.com/pages/configuration/git-integration/), free tier, build output `dist`. Keep the app static outside the lookup routes. For integrated builds include `{"version":1,"include":["/api/off/*"],"exclude":[]}` in dist/_routes.json and place handlers under functions/api/off. Verify [routing](https://developers.cloudflare.com/pages/functions/routing/) with an integrated local Pages preview. A static-only build must also run, offering local scan, local search and manual entry. No paid dependency, central database or live price feed.
-4. Use the public [breuerpeter/high-protein repository](https://github.com/breuerpeter/high-protein) and scope Cloudflare access to that repository. Publish the tested commit on main to the `protein-compare` project on Cloudflare Pages Free. Use the public repository URL as lookup contact. Leave unrelated DNS records and projects unchanged. Keep secrets and personal data out of Git.
+4. Use the public [breuerpeter/proteinz repository](https://github.com/breuerpeter/proteinz) and scope Cloudflare access to that repository. Publish the tested commit on main to the `protein-compare` project on Cloudflare Pages Free. Use the public repository URL as lookup contact. Leave unrelated DNS records and projects unchanged. Keep secrets and personal data out of Git.
 5. Run the locked install, type check, tests and build. Verify the Cloudflare branch preview before promoting an authorized release. Verify HTTPS, app assets, worker, offline launches, live integrations and the deployed commit on the canonical origin. Previews have independent storage. See [release and recovery](OPERATIONS.md).
 
 ## 7. Definition of done

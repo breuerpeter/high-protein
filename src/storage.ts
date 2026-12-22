@@ -241,7 +241,7 @@ export function exportFile(data: Data): void {
   const now = new Date().toISOString()
   const file = new Blob([backup(data, now)], { type: 'application/json;charset=utf-8' })
   const link = document.createElement('a')
-  link.download = `highprotein-${now.slice(0, 10)}.json`
+  link.download = `proteinz-${now.slice(0, 10)}.json`
   link.href = URL.createObjectURL(file)
   document.body.append(link)
   link.click()

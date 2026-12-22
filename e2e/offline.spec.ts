@@ -117,18 +117,18 @@ test('the installed shell opens in a new tab offline and never handles API reque
   const response = await cold.goto('/')
   expect(response?.fromServiceWorker()).toBe(true)
   await expectReady(cold)
-  await expect(cold).toHaveTitle('HighProtein')
-  await expect(cold.locator('header .brand')).toHaveText('HighProtein')
-  await expect(cold.locator('meta[name="application-name"]')).toHaveAttribute('content', 'HighProtein')
+  await expect(cold).toHaveTitle('proteinz')
+  await expect(cold.locator('header .brand')).toHaveText('proteinz')
+  await expect(cold.locator('meta[name="application-name"]')).toHaveAttribute('content', 'proteinz')
   await expect(cold.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
     'content',
-    'HighProtein',
+    'proteinz',
   )
   const manifestPage = await context.newPage()
   const manifest = await manifestPage.goto('/manifest.webmanifest')
   expect(await manifest?.json()).toMatchObject({
-    name: 'HighProtein',
-    short_name: 'HighProtein',
+    name: 'proteinz',
+    short_name: 'proteinz',
     id: '/',
     scope: '/',
     display: 'standalone',
@@ -199,12 +199,12 @@ test('a fresh launch picks up a new release without a button or a second launch'
     deploy('valid')
     const cold = await context.newPage()
     await cold.goto(url)
-    await expect(cold).toHaveTitle('HighProtein v2', { timeout: 10000 })
+    await expect(cold).toHaveTitle('proteinz v2', { timeout: 10000 })
     await expectReady(cold)
     await expect(button(cold, 'Update app')).toHaveCount(0)
     await context.setOffline(true)
     await cold.reload()
-    await expect(cold).toHaveTitle('HighProtein v2')
+    await expect(cold).toHaveTitle('proteinz v2')
     await expectReady(cold)
     await typeCode(cold)
     await expect(field(cold, 'Offer price')).toHaveValue('1.29')
@@ -233,12 +233,12 @@ test('opening another copy leaves the first tab and its held comparison on the c
     await button(page, 'Cancel').click()
     await expect(field(page, 'Offer price')).toHaveValue('1.10')
     await expect(page.locator('.metrics')).toContainText('€0.56')
-    await expect(second).toHaveTitle('HighProtein')
+    await expect(second).toHaveTitle('proteinz')
     expect(await waitingState()).toBe('installed')
     await page.close()
     await second.bringToFront()
     await second.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await expect(second).toHaveTitle('HighProtein v2')
+    await expect(second).toHaveTitle('proteinz v2')
     await expectReady(second)
   })
 })
@@ -313,10 +313,10 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page.getByRole('searchbox')).toHaveValue('Skyr')
     await button(page, 'Clear search').click()
-    await expect(page).toHaveTitle('HighProtein')
+    await expect(page).toHaveTitle('proteinz')
     await page.getByRole('searchbox').blur()
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await expect(page).toHaveTitle('HighProtein v2')
+    await expect(page).toHaveTitle('proteinz v2')
     await expectReady(page)
   })
 })

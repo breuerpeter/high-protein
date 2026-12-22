@@ -265,7 +265,7 @@ function App() {
         <div className="shell">
           <div className="brand">
             <img src="/mark.svg" alt="" width="34" height="34" />
-            HighProtein
+            proteinz
           </div>
           <nav>
             {[false, true].map((list) => (

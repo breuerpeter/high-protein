@@ -122,7 +122,7 @@ export async function onRequest({ request, params: { operation }, env }: Context
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        'User-Agent': 'HighProtein/1.0.0 (' + contact + ')',
+        'User-Agent': 'proteinz/1.0.0 (' + contact + ')',
       },
       signal: controller.signal,
       redirect: 'manual',

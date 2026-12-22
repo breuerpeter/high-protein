@@ -28,7 +28,7 @@ async function exportBackup(page: Page): Promise<Backup> {
   const download = page.waitForEvent('download')
   await click(page, 'Export backup')
   const file = await download
-  expect(file.suggestedFilename()).toMatch(/^highprotein-\d{4}-\d{2}-\d{2}\.json$/)
+  expect(file.suggestedFilename()).toMatch(/^proteinz-\d{4}-\d{2}-\d{2}\.json$/)
   const backup = JSON.parse(await readFile(await file.path(), 'utf8'))
   await click(page, 'Close')
   return backup

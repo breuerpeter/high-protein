@@ -12,4 +12,5 @@ coverage/
 *.tsbuildinfo
 protein-compare*.json
 highprotein-*.json
+proteinz-*.json
 .DS_Store

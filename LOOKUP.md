@@ -5,7 +5,7 @@ Scanning and matching saved barcodes stay on the device. Native detection requir
 ## Enabling online lookup
 
 1. See the [API usage form, terms and rate limits](https://openfoodfacts.github.io/openfoodfacts-server/api/#before-you-start). Open Food Facts asks operators to describe their use.
-2. Set `OFF_CONTACT=https://github.com/breuerpeter/high-protein` in the preview and production Pages Functions environments or in an ignored local `.dev.vars`. Use a reachable public project page or a designated contact email. This value goes to Open Food Facts in the User-Agent. Its [OpenAPI userAgentAuth definition](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/docs/api/ref/api.yaml) accepts a URL or contact info. Never put secrets in this setting.
+2. Set `OFF_CONTACT=https://github.com/breuerpeter/proteinz` in the preview and production Pages Functions environments or in an ignored local `.dev.vars`. Use a reachable public project page or a designated contact email. This value goes to Open Food Facts in the User-Agent. Its [OpenAPI userAgentAuth definition](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/docs/api/ref/api.yaml) accepts a URL or contact info. Never put secrets in this setting.
 3. Build and run `npm run pages`. With a static-only server or an absent binding, the shopper can still enter the label. An unconfigured Function returns HTTP 503 for otherwise valid inputs.
 
 ### Release check
