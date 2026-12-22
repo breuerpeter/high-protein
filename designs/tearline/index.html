@@ -532,13 +532,15 @@ sheet.addEventListener('click',e=>{if(e.target===sheet){let r=sheet.getBoundingC
 $('#sort').onchange=e=>{sort=e.target.value;update()}
 window.addEventListener('resize',update)
 const keys=$('#keys')
+// A touch can collapse the initial selection after focus in WebKit.
+let replaceOnEntry=false
 keys.innerHTML=['1','2','3','back','4','5','6','7','8','9','done','.','0','00'].map(k=>'<button type="button" tabindex="-1" aria-label="'+(k==='back'?'Backspace':k==='done'?'Done':k)+'" data-k="'+k+'" class="'+(k==='back'||k==='done'?'tall ':'')+(k==='done'?'scan':'lightButton')+'">'+(k==='back'?icon(k):k==='done'?icon('check'):k)+'</button>').join('')
 keys.addEventListener('pointerdown',e=>e.preventDefault())
 keys.onclick=e=>{
  const k=e.target.closest('button')?.dataset.k
  if(!k)return
  if(k==='done'){price.blur();return}
- let start=price.selectionStart,end=price.selectionEnd
+ let start=replaceOnEntry?0:price.selectionStart,end=replaceOnEntry?price.value.length:price.selectionEnd
  if(k==='back'&&start===end)start=Math.max(0,start-1)
  const next=price.value.slice(0,start)+(k==='back'?'':k)+price.value.slice(end)
  if(!/^\d{0,5}([.,]\d{0,2})?$/.test(next))return
@@ -548,8 +550,9 @@ keys.onclick=e=>{
 document.querySelector('.stub').addEventListener('pointerdown',e=>{
  if(document.activeElement===price&&e.target.closest('button'))e.preventDefault()
 })
-price.oninput=()=>{edited=true;update()}
-price.onfocus=()=>{price.select();document.body.classList.add('typing')}
+price.oninput=()=>{replaceOnEntry=false;edited=true;update()}
+price.onclick=()=>{if(replaceOnEntry)price.select()}
+price.onfocus=()=>{replaceOnEntry=true;price.select();document.body.classList.add('typing')}
 price.onblur=()=>{document.body.classList.remove('typing');let c=toCents(price.value);if(c)price.value=(c/100).toFixed(2);update()}
 price.onkeydown=e=>{if(['Escape','Enter'].includes(e.key))price.blur()}
 let bars='',x=0
