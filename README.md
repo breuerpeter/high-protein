@@ -31,7 +31,9 @@ For an integrated Pages preview, copy `.dev.vars.example` to `.dev.vars`, then r
 
 ## Install and recover
 
-Open the production origin online. In Android Chrome, use the menu to install the app. In iPhone Safari, use Share → Add to Home Screen → Open as Web App. Launch from the icon once online and wait for **Ready offline**. Finish or discard drafts before choosing **Update app**.
+Open the production origin online. In Android Chrome, use the menu to install the app. In iPhone Safari, use Share → Add to Home Screen → Open as Web App. Launch from the icon once online and wait for **Ready offline**.
+
+Updates load automatically on a fresh launch or when you return to an idle Compare screen. You can start working immediately, even offline. If you start a comparison, search or edit before the update is ready, the app leaves your work alone. An open copy in another tab also defers the switch. Save any products you want to keep before closing the app yourself. Drafts live only in memory.
 
 Use **Settings → Export backup** regularly and before changing origins or clearing browser data. Anyone using the profile or reading the unencrypted file can see the collection. Separate devices, profiles, installed apps and preview URLs may have separate stores. In the destination, use **Choose backup**, check the product count, export the current collection, then confirm **Restore backup**. A valid V1 UTF-8 JSON file up to 5 MiB replaces the collection atomically. Drafts are excluded. There is no sync. In a temporary session, export before closing.
 
@@ -47,4 +49,4 @@ Use **Settings → Export backup** regularly and before changing origins or clea
 - In a clean profile, confirm zero personal products. Save ja! Skyr Natur at €1.29 as preferred, Arla Der Cremige Natur at €1.99 and ja! Speisequark Magerstufe at €1.19. Select Arla Skyr Natur and enter 1,10. Expect €0.56, 143 kcal, 227 g, €0.05 cheaper, 10 fewer kcal, €1.20 to beat, and ranks 1/3 and 2/4. At €0.99 expect 1/4 overall. Discard and check only the first three remain.
 - Verify one live text lookup and one selected barcode. Look for an empty price and inspect the physical label before saving. Deny camera access and enter a code manually. With a saved barcode and permissions granted, time a repeat scan through price entry on an actual phone. Aim for under ten seconds, recording setup and network time separately.
 - On both Android and iPhone, install, export and enable airplane mode. Fully close and relaunch from the icon, scan a saved code, then scan an unknown code and enter its label. Save, relaunch, rescan, and check the new local match. Restore a local file while offline. Verify keyboard visibility, 200% zoom, downloads, file selection and camera shutdown on cancellation and backgrounding.
-- Update with a draft open. Expect the update to wait. After saving or discarding, accept the update and verify readiness and unchanged saved products. Compare both light and dark modes on a narrow phone and desktop.
+- Deploy a new release while editing an offer. Switch away and back. Expect the price and draft to remain, with no update prompt. Save or discard the draft, close other copies, and reopen the app. Expect the new version, **Ready offline** and unchanged saved products. Compare both light and dark modes on a narrow phone and desktop.

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 
@@ -128,11 +129,16 @@ test('the installed shell opens in a new tab offline and never handles API reque
 
 // A separate localhost origin serves the production output, with controllable release failures.
 // Routing SW installation through Playwright request mocks is not reliable across browsers.
-test('a failed release leaves the active version intact, then a valid one waits for approval', async ({
-  page,
-  baseURL,
-}) => {
-  let release = 'initial'
+type Release = 'initial' | 'damaged' | 'broken' | 'valid'
+async function withReleases(
+  baseURL: string,
+  run: (url: string, deploy: (release: Release) => void) => Promise<void>,
+) {
+  let release: Release = 'initial'
+  // Give the second release a visible marker and the matching Workbox revision and integrity.
+  const original = await (await fetch(baseURL)).text()
+  const updated = original.replace('</title>', ' v2</title>')
+  const digest = (html: string) => createHash('sha384').update(html).digest('base64')
   const server = createServer(async (req, res) => {
     const path = req.url ?? '/'
     const upstream = await fetch(baseURL + path)
@@ -143,8 +149,15 @@ test('a failed release leaves the active version intact, then a valid one waits 
     if (path === '/sw.js') {
       const source = await upstream.text()
       if (release === 'broken') res.end(source.replace('maskable.png', 'missing-upgrade.png'))
-      else if (release === 'valid') res.end(source + '\n// valid release')
-      else res.end(source)
+      else if (release === 'valid') {
+        res.end(
+          source
+            .replace(digest(original), digest(updated))
+            .replace(/"revision":"[^"]+","url":"index.html"/, '"revision":"v2","url":"index.html"'),
+        )
+      } else res.end(source)
+    } else if (release === 'valid' && (path === '/' || path === '/index.html')) {
+      res.end(updated)
     } else if (path === '/maskable.png' && release === 'damaged') {
       res.end('<html>Unexpected fallback content</html>')
     } else res.end(new Uint8Array(await upstream.arrayBuffer()))
@@ -154,12 +167,91 @@ test('a failed release leaves the active version intact, then a valid one waits 
   try {
     const address = server.address()
     if (!address || typeof address === 'string') throw Error('Missing local server address')
-    await page.goto(`http://127.0.0.1:${address.port}/`)
+    await run(`http://127.0.0.1:${address.port}/`, (version) => {
+      release = version
+    })
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+}
+
+test('a fresh launch picks up a new release without a button or a second launch', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await withReleases(baseURL!, async (url, deploy) => {
+    await page.goto(url)
+    await expectReady(page)
+    await saveLabel(page)
+    await page.close()
+    deploy('valid')
+    const cold = await context.newPage()
+    await cold.goto(url)
+    await expect(cold).toHaveTitle('Protein Compare v2', { timeout: 10000 })
+    await expectReady(cold)
+    await expect(button(cold, 'Update app')).toHaveCount(0)
+    await context.setOffline(true)
+    await cold.reload()
+    await expect(cold).toHaveTitle('Protein Compare v2')
+    await expectReady(cold)
+    await typeCode(cold)
+    await expect(field(cold, 'Offer price')).toHaveValue('1.29')
+  })
+})
+
+test('opening another copy leaves the first tab and its held comparison on the current release', async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await withReleases(baseURL!, async (url, deploy) => {
+    await page.goto(url)
+    await expectReady(page)
+    await page.getByRole('searchbox').fill('Arla Skyr Natur')
+    await page.locator('.product-row .item').first().click()
+    await field(page, 'Offer price').fill('1.10')
+    await page.getByRole('button', { name: /Add your usual product/ }).click()
+    deploy('valid')
+    const second = await context.newPage()
+    await second.goto(url)
+    await expectReady(second)
+    await page.waitForFunction(
+      async () => {
+        const reg = await navigator.serviceWorker.ready
+        return !!reg.waiting || reg.active?.state === 'activating'
+      },
+      null,
+      { timeout: 5000 },
+    )
+    await page.bringToFront()
+    await button(page, 'Cancel').click()
+    await expect(field(page, 'Offer price')).toHaveValue('1.10')
+    await expect(page.locator('.metrics')).toContainText('€0.56')
+    await expect(second).toHaveTitle('Protein Compare')
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)).toBe(
+      'installed',
+    )
+    await page.close()
+    await second.bringToFront()
+    await second.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(second).toHaveTitle('Protein Compare v2')
+    await expectReady(second)
+  })
+})
+
+test('a failed update leaves the app usable and a valid one waits silently during a comparison', async ({
+  page,
+  baseURL,
+}) => {
+  await withReleases(baseURL!, async (url, deploy) => {
+    await page.goto(url)
     await expectReady(page)
     await saveLabel(page)
     // A worker can remain registered while an asset is evicted. A 200 response
     // with an incorrect body must not restore the readiness indicator.
-    release = 'damaged'
+    deploy('damaged')
     await page.evaluate(async () => {
       for (const name of await caches.keys()) {
         const cache = await caches.open(name)
@@ -170,7 +262,7 @@ test('a failed release leaves the active version intact, then a valid one waits 
     const retry = page.getByRole('button', { name: /retry/i }).first()
     await expect(retry).toBeVisible()
     await expect(page.getByText('Ready offline', { exact: true })).toHaveCount(0)
-    release = 'initial'
+    deploy('initial')
     await retry.click()
     await expectReady(page)
     const update = () =>
@@ -194,27 +286,39 @@ test('a failed release leaves the active version intact, then a valid one waits 
     await typeCode(page)
     await expect(field(page, 'Offer price')).toHaveValue('1.29')
     await field(page, 'Offer price').fill('0.99')
-    release = 'broken'
+    deploy('broken')
     expect(await update()).toBe('redundant')
     await expect(field(page, 'Offer price')).toHaveValue('0.99')
-    release = 'valid'
+    deploy('valid')
     expect(await update()).toBe('installed')
-    const install = button(page, 'Update app')
-    await expect(install).toBeDisabled()
+    await expect(button(page, 'Update app')).toHaveCount(0)
+    await expect(
+      page.getByText(/Finish the current offer before updating|A new version is ready/),
+    ).toHaveCount(0)
+    await button(page, 'My Products').click()
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await button(page, 'Compare').click()
     await expect(field(page, 'Offer price')).toHaveValue('0.99')
+    await expect(page.locator('.metrics')).toContainText('€0.47')
     await button(page, 'Discard').click()
-    await expect(install).toBeEnabled()
-    await Promise.all([page.waitForEvent('load'), install.click()])
-    await expectReady(page)
-    await expect(install).toHaveCount(0)
+    await expect(button(page, 'Update app')).toHaveCount(0)
     await button(page, 'My Products').click()
     await expect(page.locator('.product-row')).toHaveCount(1)
     await expect(page.locator('.product-row')).toContainText('€1.29')
     await expect(button(page, 'Unset preferred ' + product)).toBeVisible()
-  } finally {
-    server.close()
-    server.closeAllConnections()
-  }
+    await button(page, 'Compare').click()
+    await page.getByRole('searchbox').fill('Skyr')
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await expect(page.getByRole('searchbox')).toHaveValue('Skyr')
+    await button(page, 'Clear search').click()
+    await expect(page).toHaveTitle('Protein Compare')
+    await page.evaluate(() => {
+      ;(document.activeElement as HTMLElement)?.blur()
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect(page).toHaveTitle('Protein Compare v2')
+    await expectReady(page)
+  })
 })
 
 test('close the entire browser, reopen offline, save, and reopen again', async ({

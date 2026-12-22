@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type Ref } from 'react'
 import {
   ArrowRight,
   Barcode,
@@ -43,6 +43,7 @@ const groups: Record<string, number[]> = {
   Nuts: [12],
 }
 type Props = {
+  idleHome: Ref<HTMLFormElement>
   data: Data
   write: Write
   mine: boolean
@@ -58,6 +59,7 @@ function normalized(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
 export default function Browse({
+  idleHome,
   data,
   write,
   mine,
@@ -185,6 +187,7 @@ export default function Browse({
       </div>
       <div className="capture">
         <form
+          ref={preview && !usual && !scan && !query ? idleHome : undefined}
           className="search"
           onSubmit={(event) => {
             event.preventDefault()

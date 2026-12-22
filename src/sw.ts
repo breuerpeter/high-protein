@@ -30,7 +30,14 @@ async function ensureShell() {
 
 self.addEventListener('message', (event) => {
   if (event.data === 'APPLY_UPDATE') {
-    event.waitUntil(self.skipWaiting())
+    // Activation retires old offline assets. An open tab may still need them.
+    const sender = event.source
+    if (!sender || !('id' in sender)) return
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+        if (windows.length === 1 && windows[0].id === sender.id) return self.skipWaiting()
+      }),
+    )
   } else if (event.data === 'CHECK_SHELL') {
     event.waitUntil(
       ensureShell().then(

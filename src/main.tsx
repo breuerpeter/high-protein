@@ -25,7 +25,21 @@ function App() {
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
   const writing = useRef(false)
-  const offline = useOffline()
+  const idleHome = useRef<HTMLFormElement>(null)
+  const offline = useOffline(() => {
+    const home = idleHome.current
+    return (
+      !!home &&
+      !home.matches(':focus-within') &&
+      !writing.current &&
+      !temporary &&
+      !settings &&
+      !draft &&
+      !held &&
+      !error &&
+      !conflict
+    )
+  })
   useEffect(() => {
     load()
       .then(setStore)
@@ -285,14 +299,6 @@ function App() {
             <button onClick={offline.retry}>Retry</button>
           </div>
         )}
-        {offline.update && (
-          <div className="notice">
-            {draft || held ? 'Finish the current offer before updating.' : 'A new version is ready.'}
-            <button disabled={!!(draft || held)} onClick={offline.apply}>
-              Update app
-            </button>
-          </div>
-        )}
         {(error || stale) && (
           <div className="notice error" role="alert">
             {error}
@@ -330,6 +336,7 @@ function App() {
         ) : (
           <Browse
             key={mine ? 'mine' : usual ? 'reference' : 'compare'}
+            idleHome={idleHome}
             data={data}
             write={write}
             mine={mine}
