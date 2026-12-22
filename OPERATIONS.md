@@ -33,6 +33,10 @@ Use [ECB publication dates](https://www.ecb.europa.eu/stats/policy_and_exchange_
 
 ## Install and recover
 
+HighProtein uses the original IndexedDB database `protein-compare`, backup identifier `protein-compare-collection` and manifest ID `/`. Keep these stable across branding changes. Exports use `highprotein-YYYY-MM-DD.json`. Both older and newer filenames work on restore.
+
+When adding a hostname, keep the old address reachable for export. In the original installation, export a backup. Open the new address in the installation you plan to use and restore there. Check the product count, favorites and offline restart. A redirect could prevent access to the original collection.
+
 Open the production origin online. In Android Chrome, use the menu to install the app. In iPhone Safari, use Share → Add to Home Screen → Open as Web App. Launch from the icon once online and look for the cloud check labeled **Ready offline**.
 
 Updates load automatically on a fresh launch or when you return to an idle Compare screen. You can start working immediately, even offline. If you start a comparison, search or edit before the update is ready, the app leaves your work alone. An open copy in another tab also defers the switch. Save any products you want to keep before closing the app yourself. Drafts live only in memory.

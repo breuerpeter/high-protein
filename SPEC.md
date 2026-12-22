@@ -1,8 +1,8 @@
-# Protein Compare | Product specification
+# HighProtein | Product specification
 
 **At today’s price, is this product worth buying instead of what I usually buy?**
 
-Protein Compare is a phone-first, English-language progressive web app (PWA) for people comparing protein sources in a supermarket or online. For the same amount of protein, show the cost, calories and amount of food, how the offer compares with the shopper's preferred product, and where it ranks among their saved products. The shopper can walk away without saving anything.
+HighProtein is a phone-first, English-language progressive web app (PWA) for people comparing protein sources in a supermarket or online. For the same amount of protein, show the cost, calories and amount of food, how the offer compares with the shopper's preferred product, and where it ranks among their saved products. The shopper can walk away without saving anything.
 
 This document describes the installed app and its acceptance cases. The [starter catalog](src/catalog.json) is part of the specification. See [operations](OPERATIONS.md) for running, testing and releasing the app.
 

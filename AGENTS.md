@@ -1,4 +1,4 @@
-# Protein Compare
+# HighProtein
 
 Use SPEC.md for product behavior, worked prices and acceptance checks. Keep the fixture in src/catalog.json as the single copy. See CATALOG.md before changing estimates, labels or IDs. Retailer listings do not establish the quality estimates.
 

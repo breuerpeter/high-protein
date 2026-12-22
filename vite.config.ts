@@ -14,8 +14,8 @@ export default defineConfig({
       injectRegister: false,
       includeManifestIcons: false, // The glob includes all icons, including the Apple touch icon.
       manifest: {
-        name: 'Protein Compare',
-        short_name: 'Protein Compare',
+        name: 'HighProtein',
+        short_name: 'HighProtein',
         description: 'Compare the cost, calories and pack weight for equal amounts of protein.',
         lang: 'en',
         id: '/',

@@ -1,6 +1,6 @@
-# Protein Compare
+# HighProtein
 
-[Open Protein Compare](https://protein-compare.pages.dev/) to check a pack price against your favorite, its category and your saved collection for the same amount of protein. Scan, search or enter a label. Compare before saving. Your collection lives on your device.
+[Open HighProtein](https://protein-compare.pages.dev/) to check a pack price against your favorite, its category and your saved collection for the same amount of protein. Scan, search or enter a label. Compare before saving. Your collection lives on your device.
 
 Install from the browser menu and open the app online once. A cloud check means it’s ready offline. Use **Settings → Export backup** before changing devices. Restore with **Choose backup**.
 

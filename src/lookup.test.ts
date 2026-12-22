@@ -215,7 +215,7 @@ describe('Pages Functions', () => {
       expect.objectContaining({
         method: 'GET',
         redirect: 'manual',
-        headers: expect.objectContaining({ 'User-Agent': 'ProteinCompare/1.0.0 (unit@example.org)' }),
+        headers: expect.objectContaining({ 'User-Agent': 'HighProtein/1.0.0 (unit@example.org)' }),
       }),
     )
   })
@@ -231,7 +231,7 @@ describe('Pages Functions', () => {
     expect(request).toHaveBeenCalledWith(
       expect.any(String),
       expect.objectContaining({
-        headers: expect.objectContaining({ 'User-Agent': 'ProteinCompare/1.0.0 (' + contact + ')' }),
+        headers: expect.objectContaining({ 'User-Agent': 'HighProtein/1.0.0 (' + contact + ')' }),
       }),
     )
   })
