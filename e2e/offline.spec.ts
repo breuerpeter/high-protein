@@ -217,22 +217,14 @@ test('opening another copy leaves the first tab and its held comparison on the c
     const second = await context.newPage()
     await second.goto(url)
     await expectReady(second)
-    await page.waitForFunction(
-      async () => {
-        const reg = await navigator.serviceWorker.ready
-        return !!reg.waiting || reg.active?.state === 'activating'
-      },
-      null,
-      { timeout: 5000 },
-    )
+    const waitingState = () => page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)
+    await expect.poll(waitingState).toBe('installed')
     await page.bringToFront()
     await button(page, 'Cancel').click()
     await expect(field(page, 'Offer price')).toHaveValue('1.10')
     await expect(page.locator('.metrics')).toContainText('€0.56')
     await expect(second).toHaveTitle('Protein Compare')
-    expect(await page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)).toBe(
-      'installed',
-    )
+    expect(await waitingState()).toBe('installed')
     await page.close()
     await second.bringToFront()
     await second.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
@@ -312,10 +304,8 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     await expect(page.getByRole('searchbox')).toHaveValue('Skyr')
     await button(page, 'Clear search').click()
     await expect(page).toHaveTitle('Protein Compare')
-    await page.evaluate(() => {
-      ;(document.activeElement as HTMLElement)?.blur()
-      document.dispatchEvent(new Event('visibilitychange'))
-    })
+    await page.getByRole('searchbox').blur()
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page).toHaveTitle('Protein Compare v2')
     await expectReady(page)
   })
