@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>proteinz · Four shopping interface drafts</title>
+  <link rel="icon" href="data:,">
+  <style>
+    @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url('inter.woff2') format('woff2')}
+    *{box-sizing:border-box}
+    :root{font:15px/1.35 Inter,system-ui,sans-serif;--paper:#e9eaed;--ink:#13151a;--muted:#555b67;--line:#c9ccd3;--gap:clamp(16px,1.65vw,32px);--edge:clamp(24px,2.7vw,72px);color:var(--ink);background:var(--paper)}
+    body{margin:0 auto;padding:0 var(--edge);max-width:1850px}
+    a,button{font:inherit;text-decoration:none;color:inherit;touch-action:manipulation}
+    button{cursor:pointer;background:none;border:0}
+    svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+    header,header div,header aside,section a,footer,nav{display:flex;align-items:center}
+    header{border-bottom:1px solid var(--line);height:clamp(70px,9vh,95px);justify-content:space-between}
+    header>div{gap:16px}header aside div{gap:5px}
+    h1{font-size:clamp(26px,2.05vw,38px);font-weight:770;margin:0;letter-spacing:-.08em}
+    header span{font-size:14px;letter-spacing:-.03em;color:var(--muted);border-left:1px solid var(--line);padding-left:16px}
+    header aside{letter-spacing:-.02em;gap:22px;font-size:14px}
+    header aside strong{font-weight:660;font-variant-numeric:tabular-nums}
+    #reset{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-weight:550;padding:0 12px;border-radius:12px}
+    #reset:hover,section a:hover svg,nav a:hover{background:#0001}
+    main{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+    section{min-width:0}
+    section a{height:clamp(74px,9vh,95px);letter-spacing:-.04em;justify-content:space-between;gap:8px}
+    h2{font-size:clamp(19px,1.4vw,25px);letter-spacing:-.055em;font-weight:650;margin:0 0 2px}
+    section small{display:block;color:var(--muted);font-size:clamp(12px,.96vw,16px);letter-spacing:-.02em}
+    section a svg{border-radius:100%;padding:8px;width:36px;height:36px;transition:background .15s;border:1px solid var(--line)}
+    .screen{position:relative;overflow:hidden;width:100%;height:clamp(570px,calc(100dvh - clamp(70px,9vh,95px) - clamp(74px,9vh,95px) - 53px),min(945px,52vw));isolation:isolate;border-radius:clamp(16px,1.55vw,28px);box-shadow:0 2px 6px #10141f10,0 12px 24px -8px #10141f18,0 0 0 1px #1112}
+    iframe{display:block;border:0;width:100%;height:100%;transform-origin:top left;position:absolute;inset:0}
+    footer{font-size:12px;min-height:52px;color:var(--muted);justify-content:space-between;gap:12px}
+    nav{display:none}
+    @media(prefers-color-scheme:dark){
+      :root{--ink:#f7f8fb;--paper:#151719;--muted:#b9bec6;--line:#36383b}
+      #reset:hover,section a:hover svg,nav a:hover{background:#fff1}
+      .screen{box-shadow:0 0 0 1px var(--line)}
+    }
+    @media(max-width:999px){
+      html,body{height:100%;padding:0}
+      body{display:flex;flex-direction:column;height:100dvh}
+      header,footer,section a,section:not(.active){display:none}
+      main,section,.screen{height:100%;min-height:0;display:block}
+      main{flex:1}
+      .screen{border-radius:0;box-shadow:none}
+      nav{display:flex;flex:none;gap:2px;justify-content:center;padding:env(safe-area-inset-top) max(4px,env(safe-area-inset-right)) 0 max(4px,env(safe-area-inset-left));background:var(--paper)}
+      nav button,nav a{display:flex;align-items:center;justify-content:center;min-height:46px;font-size:clamp(12px,3.55vw,15px);font-weight:600;letter-spacing:-.03em;padding:0 3px}
+      nav button{flex:1 1 auto;max-width:135px;color:var(--muted);position:relative}
+      nav button[aria-pressed=true]{color:var(--ink)}
+      nav button[aria-pressed=true]::after{content:"";position:absolute;inset:auto 7% 0;height:3px;border-radius:3px;background:currentColor}
+      nav a{min-width:42px}
+      @media(min-width:570px){nav{border-bottom:1px solid var(--line)}}
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true"><symbol id="open" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol></svg>
+  <header>
+    <div><h1>proteinz</h1><span>Design studies</span></div>
+    <aside><div>Try a pack price of <strong>€1.20</strong> then <strong>€1.21</strong></div>
+      <button id="reset"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.3 10a9 9 0 1 1 1.8 7"/></svg>Reset all</button>
+    </aside>
+  </header>
+  <nav aria-label="Choose a design"><a id="openDemo"><svg aria-hidden="true"><use href="#open"/></svg></a></nav>
+  <main></main>
+  <footer><span>Sample products · Simulated scan · Reload to reset</span><span>Open a design to try it full screen ↗</span></footer>
+  <script>
+    const inline = null
+    const drafts = [
+      ['Pulse','Tap the price to enter an offer'],
+      ['Tearline','Tap the price or the barcode'],
+      ['Vernier','Slide the ruler to adjust the price'],
+      ['Glance','Type 1 2 1 for €1.21 on the keypad']
+    ]
+    const mobile = matchMedia('(max-width:999px)')
+    const nav = document.querySelector('nav')
+    const openDemo = document.querySelector('#openDemo')
+    const items = drafts.map(([name, hint])=>{
+      const id=name.toLowerCase()
+      const url=inline?URL.createObjectURL(new Blob([inline[id]],{type:'text/html;charset=UTF-8'})):'./'+id+'/'
+      const tab=document.createElement('button')
+      tab.dataset.name=id
+      tab.textContent=name
+      tab.title=hint
+      tab.onclick=()=>{location.replace('#'+id);render(id)}
+      nav.insertBefore(tab,openDemo)
+      const section=document.createElement('section')
+      section.innerHTML='<a><div><h2>'+name+'</h2><small>'+hint+'</small></div><svg aria-hidden="true"><use href="#open"/></svg></a><div class="screen"></div>'
+      const link=section.querySelector('a')
+      link.href=url
+      link.setAttribute('aria-label','Open '+name+' full screen')
+      const screen=section.querySelector('.screen')
+      const frame=document.createElement('iframe')
+      frame.title=name+' prototype'
+      frame.id='demo-'+id
+      frame.setAttribute('allow','camera \'none\'; microphone \'none\'; geolocation \'none\'')
+      document.querySelector('main').append(section)
+      const observer=new ResizeObserver(()=>{
+        if(!screen.clientWidth)return
+        const scale=mobile.matches?1:Math.min(1,screen.clientWidth/370,screen.clientHeight/800)
+        frame.style.width=screen.clientWidth/scale+'px'
+        frame.style.height=screen.clientHeight/scale+'px'
+        frame.style.transform='scale('+scale+')'
+      })
+      observer.observe(screen)
+      return {id,name,url,tab,section,screen,frame,observer}
+    })
+    function render(id=location.hash.slice(1)){
+      const choice=items.find(item=>item.id===id)||items[0]
+      openDemo.href=choice.url
+      openDemo.title='Open '+choice.name+' full screen'
+      openDemo.setAttribute('aria-label',openDemo.title)
+      for(const item of items){
+        const selected=choice===item
+        item.section.classList.toggle('active',selected)
+        item.tab.setAttribute('aria-pressed',String(selected))
+        if(!item.frame.isConnected&&(selected||!mobile.matches)){
+          if(inline)item.frame.srcdoc=inline[item.id]
+          else item.frame.src=item.url
+          item.screen.append(item.frame)
+        }
+      }
+    }
+    document.querySelector('#reset').onclick=()=>location.reload()
+    mobile.addEventListener('change',()=>render())
+    window.addEventListener('hashchange',()=>render())
+    render()
+  </script>
+</body>
+</html>
