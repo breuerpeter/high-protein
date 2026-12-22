@@ -1,10 +1,12 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
+import { currencies, isCurrency } from './money'
 import { Download, Upload } from 'lucide-react'
 import { defaults, fresh, type Data } from './model'
-import { Credit, Sheet, TargetPicker, type Write } from './ui'
+import { Credit, Sheet, type Write } from './ui'
 import { exportFile, parseBackup } from './storage'
 
 type Props = {
+  rates: ReactNode
   data: Data
   close: () => void
   write: Write
@@ -12,7 +14,8 @@ type Props = {
   temporary: boolean
   failure: string
 }
-export default function Settings({ data, close, write, reset, temporary, failure }: Props) {
+const names = new Intl.DisplayNames('en', { type: 'currency' })
+export default function Settings({ data, close, write, reset, temporary, failure, rates }: Props) {
   const [weights, setWeights] = useState(data.settings.weights)
   const [backup, setBackup] = useState<Data>()
   const [error, setError] = useState('')
@@ -33,13 +36,27 @@ export default function Settings({ data, close, write, reset, temporary, failure
   return (
     <Sheet title="Settings" close={close}>
       {failure && <p role="alert">{failure}</p>}
-      <div className="line">
-        <b>Compare for</b>
-        <TargetPicker
-          target={data.settings.targetGrams}
-          change={(targetGrams) => write({ ...data, settings: { ...data.settings, targetGrams } })}
-        />
-      </div>
+      <section className="settings">
+        <h3>
+          <label htmlFor="currency">Currency</label>
+        </h3>
+        <select
+          id="currency"
+          value={data.settings.currency}
+          onChange={(e) => {
+            const currency = e.target.value
+            if (isCurrency(currency)) void write({ ...data, settings: { ...data.settings, currency } })
+          }}
+        >
+          {currencies.map((code) => (
+            <option key={code} value={code}>
+              {code} · {names.of(code)}
+            </option>
+          ))}
+        </select>
+        <small>New prices use this currency. Saved prices keep their original currency.</small>
+        {rates}
+      </section>
       <section className="settings">
         <h3>Balanced ranking</h3>
         <small>Higher weights give a factor more influence. Quality uses confidence-adjusted DIAAS.</small>
@@ -122,18 +139,21 @@ export default function Settings({ data, close, write, reset, temporary, failure
       <section className="settings">
         <h3>Product data</h3>
         <small>
-          Submitted searches and unknown barcodes go to Open Food Facts when online. Camera images, prices and
-          your collection stay on this device.
+          Submitted searches and unknown barcodes go to <Credit inline /> when online. Camera images, prices
+          and your collection stay on this device.
         </small>
-        <Credit />
       </section>
       {!installed && (
-        <details>
-          <summary>Install this app</summary>
-          <p>Android · In Chrome, open the menu and tap Install app or Add to Home screen.</p>
-          <p>iPhone · In Safari, tap Share → Add to Home Screen → Open as Web App.</p>
-          <p>Open the icon once online and wait for “Ready offline”. Transfer products by JSON if needed.</p>
-        </details>
+        <section className="settings">
+          <h3>Install this app</h3>
+          <small>
+            <b>Android</b> · In Chrome, open the menu and tap Install app or Add to Home screen.
+          </small>
+          <small>
+            <b>iPhone</b> · In Safari, tap Share → Add to Home Screen → Open as Web App.
+          </small>
+          <small>Open the app from its icon once online. The cloud check means it’s ready offline.</small>
+        </section>
       )}
       <button className="danger" onClick={() => replace(fresh())}>
         Reset personal data

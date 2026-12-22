@@ -4,7 +4,7 @@ import { createServer } from 'node:http'
 import { once } from 'node:events'
 
 async function expectReady(page: Page) {
-  await expect(page.getByText('Ready offline', { exact: true }).first()).toBeVisible()
+  await expect(page.getByTitle('Ready offline', { exact: true }).first()).toBeVisible()
   expect(await page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated')
 }
 
@@ -70,7 +70,7 @@ test('an active worker alone cannot promise offline readiness when storage is bl
     await navigator.serviceWorker.ready
   })
   await expect(page.getByText(/Storage unavailable/)).toBeVisible()
-  await expect(page.getByText('Ready offline', { exact: true })).toHaveCount(0)
+  await expect(page.getByTitle('Ready offline', { exact: true })).toHaveCount(0)
   await saveLabel(page)
   await button(page, 'Settings').click()
   const pending = page.waitForEvent('download')
@@ -253,7 +253,7 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     await page.reload()
     const retry = page.getByRole('button', { name: /retry/i }).first()
     await expect(retry).toBeVisible()
-    await expect(page.getByText('Ready offline', { exact: true })).toHaveCount(0)
+    await expect(page.getByTitle('Ready offline', { exact: true })).toHaveCount(0)
     deploy('initial')
     await retry.click()
     await expectReady(page)

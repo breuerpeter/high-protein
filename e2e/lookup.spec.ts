@@ -42,6 +42,11 @@ test('submitting a search needs no dialog, imports only the chosen label and nev
   await input.press('Enter')
   const result = page.getByRole('button', { name: /Test Skyr.*Unknown brand/ })
   await expect(result).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveAttribute(
+    'href',
+    'https://world.openfoodfacts.org/',
+  )
+  await expect(page.getByText('Check the label.', { exact: false })).toHaveCount(0)
   expect(calls).toEqual([['POST', '/api/off/search', { query: 'Test Skyr', page: 1 }]])
   await result.click()
   await expect(page.getByRole('heading', { name: 'Test Skyr' })).toBeVisible()
@@ -58,6 +63,69 @@ test('submitting a search needs no dialog, imports only the chosen label and nev
   await button(page, 'Settings').click()
   await expect(page.getByRole('dialog')).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Online lookup/i })).toHaveCount(0)
+  const productData = page.locator('section.settings').filter({ hasText: 'Product data' })
+  await expect(productData).toHaveText(/Submitted searches and unknown barcodes go to Open Food Facts/)
+  await expect(productData.getByRole('link', { name: 'Open Food Facts' })).toHaveAttribute(
+    'href',
+    'https://world.openfoodfacts.org/',
+  )
+  expect((await productData.innerText()).match(/Open Food Facts/g)).toHaveLength(1)
+  await expect(productData).not.toContainText('Data from')
+})
+
+test('one product credit survives edits and a reload, with explanations on the nutrition rows', async ({
+  page,
+}) => {
+  const converted = { ...label, nutriments: { proteins_100g: 11, 'energy-kj_100g': 263.592 } }
+  await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: converted } }))
+  await page.goto('/')
+  await typeBarcode(page)
+  await button(page, 'Edit label').click()
+  await field(page, 'Name').fill('Edited Skyr')
+  await field(page, 'Offer price').fill('1.10')
+  await button(page, 'Save product').click()
+  await button(page, 'Done').click()
+  await page.reload()
+  await typeBarcode(page)
+  await expect(page.getByRole('heading', { name: 'Edited Skyr' })).toBeVisible()
+  await page.getByText('Nutrition & sources').click()
+  await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveCount(1)
+  await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveAttribute(
+    'href',
+    'https://world.openfoodfacts.org/product/' + normalized,
+  )
+  await expect(page.getByRole('link', { name: 'ODbL' })).toHaveCount(1)
+  await expect(page.getByText(/Data from|Check the label\.|· Edited|· Category estimate/)).toHaveCount(0)
+  await expect(page.getByText(/Imported /)).toBeVisible()
+  await expect(page.getByText(/converted from kJ/i)).toBeVisible()
+  const help = button(page, 'About DIAAS')
+  await expect(help).toHaveAttribute('aria-expanded', 'false')
+  await help.press('Enter')
+  await expect(help).toHaveAttribute('aria-expanded', 'true')
+  await expect(page.getByText(/category estimate/i)).toBeVisible()
+  await button(page, 'About DIAAS confidence').click()
+  await expect(page.getByText(/toward 100/)).toBeVisible()
+  await button(page, 'About Adjusted DIAAS').click()
+  await expect(page.getByText(/neutral/i)).toBeVisible()
+  await button(page, 'About Leucine').click()
+  await expect(page.getByText(/category estimate/i)).toBeVisible()
+})
+
+test('starter-specific leucine keeps its own help and source, without online lookup credits', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await page.getByRole('searchbox').fill('Bodylab')
+  await page.getByRole('button', { name: /Bodylab Whey Protein Bio/ }).click()
+  await page.getByText('Nutrition & sources').click()
+  await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: /Product source/ })).toHaveAttribute(
+    'href',
+    'https://www.bodylab24.de/products/whey-protein-bio-1000g',
+  )
+  await expect(page.getByText('115 mg/g protein')).toBeVisible()
+  await button(page, 'About Leucine').click()
+  await expect(page.getByText(/product label/i)).toBeVisible()
 })
 
 test('a submitted name keeps the local match and shows online results without a separate search step', async ({

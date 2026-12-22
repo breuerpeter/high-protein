@@ -1,10 +1,22 @@
 import { createStore, get, update } from 'idb-keyval'
 import { canonical, validGTIN } from './gtin'
-import { fresh, nutrients, starters, type Data, type Product, type Quality } from './model'
+import { isCurrency, priceStep } from './money'
+import {
+  foodGroups,
+  fresh,
+  nutrients,
+  starterGroup,
+  starters,
+  type Data,
+  type Product,
+  type Quality,
+} from './model'
 
 const store = createStore('protein-compare', 'data')
 const format = 'protein-compare-collection'
-const maxBytes = 5 * 1024 * 1024
+// A legacy collection at the old 5 MiB limit grows by one currency field per product.
+const legacyBytes = 5 * 1024 * 1024
+const maxBytes = 6 * 1024 * 1024
 const template = fresh()
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
@@ -67,7 +79,11 @@ function checkProduct(p: Product) {
   shape(p, starters[0])
   checkLabel(p)
   check(text(p.id) && uuid.test(p.id), 'Invalid product ID.')
-  check(Number.isSafeInteger(p.priceCents) && p.priceCents > 0, 'Enter a positive price in cents.')
+  check(isCurrency(p.priceCurrency), 'Unknown price currency.')
+  check(
+    Number.isSafeInteger(p.priceCents) && p.priceCents > 0 && p.priceCents % priceStep(p.priceCurrency) === 0,
+    'Invalid price for this currency.',
+  )
   check(range(p.grams, Number.MAX_SAFE_INTEGER) && p.grams > 0, 'Enter a positive pack weight.')
   check(
     range(p.protein, 100) && p.protein > 0 && range(p.kcal, 1000) && p.kcal > 0,
@@ -96,7 +112,7 @@ function checkProduct(p: Product) {
 }
 
 function backup(data: Data, exportedAt = new Date().toISOString()) {
-  return JSON.stringify({ format, schemaVersion: 1, exportedAt, ...data })
+  return JSON.stringify({ format, schemaVersion: 2, exportedAt, ...data })
 }
 
 export function validate(data: unknown): asserts data is Data {
@@ -104,6 +120,7 @@ export function validate(data: unknown): asserts data is Data {
   const { settings, categories, products, preferred } = data
   check(text(data.catalogVersion) && data.catalogVersion.trim(), 'Missing catalog version.')
   shape(settings, template.settings)
+  check(isCurrency(settings.currency), 'Unknown display currency.')
   const { weights, targetGrams, sort } = settings
   shape(weights, template.settings.weights)
   check(range(targetGrams, 60, 10) && targetGrams % 5 === 0, 'Invalid protein target.')
@@ -117,7 +134,10 @@ export function validate(data: unknown): asserts data is Data {
   check(Array.isArray(categories) && Array.isArray(products) && record(preferred))
   const categoryIds = new Set<number>()
   for (const category of categories) {
-    shape(category, template.categories[0])
+    if (record(category) && Object.hasOwn(category, 'group')) {
+      shape(category, { ...template.categories[0], group: foodGroups[0] })
+      check(!starterGroup(category.id) && foodGroups.includes(category.group), 'Invalid food group.')
+    } else shape(category, template.categories[0])
     checkLabel(category)
     check(
       Number.isSafeInteger(category.id) && category.id >= 0 && !categoryIds.has(category.id),
@@ -159,20 +179,35 @@ export function validate(data: unknown): asserts data is Data {
     )
   }
   // Apply the same bound on save as on import so every export can be restored.
-  check(new Blob([backup(data)]).size <= maxBytes, 'The collection exceeds 5 MiB.')
+  check(new Blob([backup(data)]).size <= maxBytes, 'The collection exceeds 6 MiB.')
 }
 
-type Stored = { schemaVersion: 1; revision: number; data: Data }
+// A V1 collection can only contain EUR. Migrate the clone returned by IndexedDB or
+// the parsed file in memory. An invalid input must never rewrite the stored row.
+function decode(data: unknown, version: unknown): Data {
+  if (version === 1) {
+    check(record(data) && record(data.settings) && Array.isArray(data.products))
+    check(
+      Array.isArray(data.categories) && data.categories.every((c) => record(c) && !Object.hasOwn(c, 'group')),
+    )
+    check(!Object.hasOwn(data.settings, 'currency'))
+    data.settings.currency = 'EUR'
+    for (const product of data.products) {
+      check(record(product) && !Object.hasOwn(product, 'priceCurrency'))
+      product.priceCurrency = 'EUR'
+    }
+  } else check(version === 2, 'Unsupported collection version.')
+  validate(data)
+  return data
+}
+
+type Stored = { schemaVersion: 1 | 2; revision: number; data: unknown }
 
 function read(row: Stored | undefined) {
   if (row === undefined) return { revision: 0, data: fresh() }
   shape(row, { schemaVersion: 1, revision: 0, data: template })
-  check(
-    row.schemaVersion === 1 && Number.isSafeInteger(row.revision) && row.revision > 0,
-    'Unsupported collection version.',
-  )
-  validate(row.data)
-  return { revision: row.revision, data: row.data }
+  check(Number.isSafeInteger(row.revision) && row.revision > 0, 'Unsupported collection version.')
+  return { revision: row.revision, data: decode(row.data, row.schemaVersion) }
 }
 
 export async function load() {
@@ -194,7 +229,7 @@ export async function commit(data: Data, expected: number): Promise<number> {
     'collection',
     (current) => {
       if (read(current).revision !== expected) throw new ConflictError()
-      return { schemaVersion: 1, revision, data: snapshot }
+      return { schemaVersion: 2, revision, data: snapshot }
     },
     store,
   )
@@ -215,7 +250,7 @@ export function exportFile(data: Data): void {
 }
 
 export async function parseBackup(file: File): Promise<Data> {
-  check(file.size <= maxBytes, 'Choose a JSON backup of up to 5 MiB.')
+  check(file.size <= maxBytes, 'Choose a JSON backup of up to 6 MiB.')
   let content: unknown
   try {
     const decoder = new TextDecoder('utf-8', { fatal: true })
@@ -223,12 +258,9 @@ export async function parseBackup(file: File): Promise<Data> {
   } catch {
     throw new Error('Choose a valid UTF-8 JSON backup.')
   }
-  check(
-    record(content) && content.format === format && content.schemaVersion === 1,
-    'Unsupported backup format or version.',
-  )
+  check(record(content) && content.format === format, 'Unsupported backup format or version.')
   const { format: _format, schemaVersion, exportedAt, ...data } = content
+  if (schemaVersion === 1) check(file.size <= legacyBytes, 'The legacy backup exceeds 5 MiB.')
   check(utc(exportedAt), 'Invalid backup date.')
-  validate(data)
-  return data
+  return decode(data, schemaVersion)
 }

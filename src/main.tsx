@@ -6,6 +6,7 @@ import { ConflictError, commit, load, validate } from './storage'
 import { changeCategory, findMatch, save, start, type Action, type Draft } from './draft'
 import { lookupOff } from './lookup'
 import { useOffline } from './offline'
+import { ExchangeContext, useRates } from './exchange'
 import Browse from './Browse'
 import Settings from './Settings'
 import Offer from './Offer'
@@ -19,8 +20,18 @@ function App() {
   const [mine, setMine] = useState(false)
   const [settings, setSettings] = useState(false)
   const [usual, setUsual] = useState(false)
-  const [draft, setDraft] = useState<Draft>()
+  const [comparison, setComparison] = useState<Draft>()
   const [held, setHeld] = useState<Draft>()
+  // Adding from My Products must leave the offer and its usual product intact.
+  const [addition, setAddition] = useState<{ draft?: Draft }>()
+  const adding = mine && !!addition
+  const showCollection = mine && !adding
+  const picker = adding ? 'add' : !mine && usual ? 'usual' : undefined
+  const draft = adding ? addition.draft : comparison
+  function setDraft(next?: Draft) {
+    if (adding) setAddition({ draft: next })
+    else setComparison(next)
+  }
   const [online, setOnline] = useState(navigator.onLine)
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -34,7 +45,8 @@ function App() {
       !writing.current &&
       !temporary &&
       !settings &&
-      !draft &&
+      !comparison &&
+      !addition &&
       !held &&
       !error &&
       !conflict
@@ -55,6 +67,16 @@ function App() {
       window.removeEventListener('offline', network)
     }
   }, [])
+  const { fx, notice } = useRates(
+    store?.data.settings.currency ?? 'EUR',
+    [
+      'EUR',
+      ...(store?.data.products ?? []).map((p) => p.priceCurrency),
+      ...(draft?.receipt?.before.products ?? []).map((p) => p.priceCurrency),
+      draft?.p.priceCurrency ?? 'EUR',
+    ],
+    online,
+  )
   if (!store) return <main role="status">Opening collection…</main>
   const { data, revision } = store
   const latest = data.products.find((o) => o.id === draft?.p.id)
@@ -71,9 +93,9 @@ function App() {
           ...start(latest),
           changed: true,
           price: draft.price,
-          p: { ...latest, priceCents: draft.p.priceCents },
+          p: { ...latest, priceCents: draft.p.priceCents, priceCurrency: draft.p.priceCurrency },
         })
-        setMine(false)
+        if (!adding) setMine(false)
       } else {
         if (
           !confirm(
@@ -128,15 +150,23 @@ function App() {
     return !(draft?.changed && !draft.receipt) || confirm('Discard the edited offer to start another?')
   }
   function finish() {
-    change(held)
-    setHeld(undefined)
-    setUsual(false)
+    if (adding) {
+      cancelRequest()
+      if (!conflict) setError('')
+      setAddition(undefined)
+    } else {
+      change(held)
+      setHeld(undefined)
+      setUsual(false)
+    }
     window.scrollTo(0, 0)
   }
   function reset() {
     setHeld(undefined)
     setUsual(false)
-    change()
+    cancelRequest()
+    setComparison(undefined)
+    setAddition(undefined)
     setMine(false)
     setSettings(false)
   }
@@ -144,7 +174,11 @@ function App() {
     if (!leave()) return
     const item = p && (findMatch(data, p) ?? p)
     change(start(item, edit))
-    setMine(false)
+    if (!adding) setMine(false)
+    window.scrollTo(0, 0)
+  }
+  function addProduct() {
+    setAddition({})
     window.scrollTo(0, 0)
   }
   function usualProduct() {
@@ -206,13 +240,7 @@ function App() {
   async function submit(action: Action) {
     if (!draft || draft.receipt || stale) return
     const p = { ...draft.p, name: draft.p.name.trim() }
-    const next = save(data, p, action)
-    if (
-      draft.custom &&
-      next.products.some((o) => o.category === draft.custom!.id) &&
-      !data.categories.some((c) => c.id === draft.custom!.id)
-    )
-      next.categories = [...data.categories, draft.custom]
+    const next = save(data, p, action, draft.custom)
     if (await write(next)) {
       const message = {
         price: 'Price confirmed',
@@ -232,7 +260,7 @@ function App() {
   }
   const ready = offline.ready && !temporary
   return (
-    <>
+    <ExchangeContext value={fx}>
       <header>
         <div className="shell">
           <div className="brand">
@@ -256,15 +284,27 @@ function App() {
             ))}
           </nav>
           <div className="tools">
-            <small className="status" role="status">
-              {!online ? <WifiOff /> : ready ? <CloudCheck /> : null}
-              {ready
-                ? 'Ready offline'
-                : temporary
-                  ? 'Temporary'
-                  : offline.failed
-                    ? 'Setup incomplete'
-                    : 'Setting up…'}
+            <small
+              className="status"
+              role="status"
+              title={ready ? 'Ready offline' : undefined}
+              aria-label={ready ? (online ? 'Ready offline' : 'Offline, ready to use') : undefined}
+            >
+              {ready ? (
+                online ? (
+                  <CloudCheck />
+                ) : (
+                  <>
+                    <WifiOff /> Offline
+                  </>
+                )
+              ) : temporary ? (
+                'Temporary'
+              ) : offline.failed ? (
+                'Setup incomplete'
+              ) : (
+                'Setting up…'
+              )}
             </small>
             <button
               className="icon"
@@ -279,7 +319,8 @@ function App() {
           </div>
         </div>
       </header>
-      <main className={draft && !mine ? 'offer' : 'browse'}>
+      <main className={draft && !showCollection ? 'offer' : 'browse'}>
+        {notice}
         {temporary && (
           <div className="notice">
             Storage unavailable. Saves last only in this tab. Export a backup before closing.{' '}
@@ -316,9 +357,9 @@ function App() {
             )}
           </div>
         )}
-        {!mine && draft ? (
+        {!showCollection && draft ? (
           <Offer
-            key={draft.p.id}
+            key={(picker ?? 'compare') + draft.p.id}
             draft={draft}
             data={data}
             write={write}
@@ -326,7 +367,7 @@ function App() {
             busy={stale || conflict}
             finish={finish}
             submit={submit}
-            usual={usual}
+            picker={picker}
             add={usualProduct}
             make={toggle}
             lookup={() => lookup(draft)}
@@ -335,14 +376,14 @@ function App() {
           />
         ) : (
           <Browse
-            key={mine ? 'mine' : usual ? 'reference' : 'compare'}
+            key={showCollection ? 'mine' : (picker ?? 'compare')}
             idleHome={idleHome}
             data={data}
             write={write}
-            mine={mine}
-            usual={!mine && usual}
+            mine={showCollection}
+            picker={picker}
             choose={choose}
-            add={mine ? () => choose() : usualProduct}
+            add={showCollection ? addProduct : usualProduct}
             cancel={finish}
             code={useCode}
             online={online}
@@ -352,6 +393,7 @@ function App() {
       </main>
       {settings && (
         <Settings
+          rates={notice}
           data={data}
           write={write}
           close={() => setSettings(false)}
@@ -360,7 +402,7 @@ function App() {
           failure={error}
         />
       )}
-    </>
+    </ExchangeContext>
   )
 }
 createRoot(document.getElementById('root')!).render(<App />)

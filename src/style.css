@@ -597,6 +597,28 @@ main {
   padding: 0;
   color: var(--ink);
 }
+.price-box.multicurrency {
+  width: min(52%, 180px);
+  padding-inline: 9px;
+}
+.multicurrency span {
+  font-size: 15px;
+  flex: none;
+}
+.rate-note {
+  margin: 0 0 10px;
+  font-size: 12px;
+}
+.rate-note button {
+  padding-left: 8px;
+}
+.settings h3 label {
+  color: inherit;
+  font: inherit;
+}
+#currency {
+  margin-block: 4px;
+}
 .reset {
   margin-bottom: -10px;
 }
@@ -856,6 +878,9 @@ dialog > section > .line:first-child {
 }
 dialog form > .primary {
   margin-top: 16px;
+}
+dialog form > label + label {
+  margin-top: 14px;
 }
 .settings {
   border-block-start: 1px solid var(--line);
@@ -1242,4 +1267,19 @@ body:has(dialog[open]) {
     width: 32px;
     height: 32px;
   }
+}
+.detail dt button {
+  margin-block: -8px;
+  font: inherit;
+  text-align: left;
+  color: var(--active);
+}
+.detail dd {
+  align-self: center;
+}
+.detail .fact-help {
+  grid-column: 1 / -1;
+  color: var(--soft);
+  text-align: left;
+  line-height: 1.5;
 }

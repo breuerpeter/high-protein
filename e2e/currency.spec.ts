@@ -1,0 +1,166 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+const feed = 'https://api.frankfurter.dev/v2/providers/ecb/rates'
+const rates = [
+  { base: 'EUR', quote: 'USD', rate: 1.25, date: '2024-02-29' },
+  { base: 'EUR', quote: 'JPY', rate: 150, date: '2024-02-29' },
+]
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+const price = (p: Page) => p.getByLabel('Offer price', { exact: true })
+async function switchTo(page: Page, code: string) {
+  await button(page, 'Settings').click()
+  const menu = page.getByRole('combobox', { name: 'Currency' })
+  await expect(menu).toBeVisible()
+  await menu.selectOption(code)
+  await expect(menu).toHaveValue(code)
+  await button(page, 'Close').click()
+}
+async function open(page: Page, name: string) {
+  await page.getByRole('searchbox').fill(name)
+  await page.locator('.product-row').filter({ hasText: name }).locator('.item').click()
+}
+async function backup(page: Page) {
+  await button(page, 'Settings').click()
+  const download = page.waitForEvent('download')
+  await button(page, 'Export backup').click()
+  const file = await download
+  await button(page, 'Close').click()
+  return JSON.parse(await readFile(await file.path(), 'utf8'))
+}
+async function saveEuro(page: Page) {
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await open(page, 'ja! Skyr Natur')
+  await price(page).fill('1.29')
+  await button(page, 'Make preferred').click()
+  await button(page, 'Done').click()
+}
+test('switches price entry and comparisons while retaining originals after reload and offline', async ({
+  page,
+  context,
+}) => {
+  let requests = 0
+  await page.route('https://api.frankfurter.dev/**', (route) => {
+    expect(route.request().url()).toBe(feed)
+    expect(route.request().method()).toBe('GET')
+    requests++
+    return route.fulfill({ json: rates })
+  })
+  await saveEuro(page)
+  const original = await backup(page)
+  expect(requests).toBe(0)
+  await switchTo(page, 'USD')
+  await expect(page.locator('main')).toContainText('29 Feb 2024')
+  await open(page, 'ja! Skyr Natur')
+  await expect(price(page)).toHaveValue('1.61')
+  await expect(page.locator('.comparison')).toContainText('Same cost and calories')
+  await price(page).fill('1.61')
+  await expect(page.locator('.comparison')).toContainText('Already cheaper')
+  await button(page, 'Reset price').click()
+  await expect(page.locator('.comparison')).toContainText('Same cost and calories')
+  await button(page, 'Discard').click()
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('1,25')
+  await expect(page.locator('.metrics')).toContainText('$0.63')
+  await expect(page.locator('.comparison')).toContainText('$1.50 or less')
+  await expect(page.locator('.comparison')).toContainText('$0.13 cheaper')
+  await expect(page.getByText('1 of 2').first()).toBeVisible()
+  expect(requests).toBe(1)
+  await button(page, 'Save product').click()
+  await button(page, 'Done').click()
+  const updated = await backup(page)
+  expect(updated.products[0]).toEqual(original.products[0])
+  expect(updated.products[1]).toMatchObject({ priceCurrency: 'USD', priceCents: 125 })
+  expect(updated.settings.currency).toBe('USD')
+  await context.setOffline(true)
+  await page.reload()
+  await expect(page.locator('main')).toContainText('Cached')
+  await button(page, 'My Products').click()
+  await expect(page.locator('.product-row').first()).toContainText('$1.25')
+  await switchTo(page, 'EUR')
+  await expect(page.locator('.product-row').first()).toContainText('€1.00')
+  expect((await backup(page)).products).toEqual(updated.products)
+  expect(requests).toBe(1)
+})
+
+test('a provider outage keeps unconvertible products available and local entry usable', async ({ page }) => {
+  await page.route(feed, (route) => route.fulfill({ status: 503 }))
+  await saveEuro(page)
+  await switchTo(page, 'USD')
+  await expect(page.locator('main')).toContainText('Rates unavailable')
+  await button(page, 'My Products').click()
+  await expect(page.locator('.product-row')).toContainText('€1.29')
+  await button(page, 'Compare').click()
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('1.25')
+  await expect(page.locator('.metrics')).toContainText('$0.63')
+  await expect(page.locator('.ranking')).toHaveCount(0)
+  await expect(page.locator('.comparison')).not.toContainText('cheaper')
+  await page.getByLabel('Rank by').selectOption('calories')
+  await expect(page.getByText('1 of 2').first()).toBeVisible()
+  await page.unroute(feed)
+  await page.route(feed, (route) => route.fulfill({ json: rates }))
+  await button(page, 'Retry rates').click()
+  await expect(page.locator('.comparison')).toContainText('$0.13 cheaper')
+  await expect(price(page)).toHaveValue('1.25')
+})
+
+test('whole yen pricing and changing settings during an unsaved offer preserve the entered currency', async ({
+  page,
+}) => {
+  await page.route(feed, (route) => route.fulfill({ json: rates }))
+  await saveEuro(page)
+  await switchTo(page, 'JPY')
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('150.5')
+  await expect(button(page, 'Save product')).toBeDisabled()
+  await price(page).fill('150')
+  await expect(page.locator('.comparison')).toContainText('¥180 or less')
+  await switchTo(page, 'EUR')
+  await expect(price(page)).toHaveValue('1.00')
+  await button(page, 'Save product').click()
+  await button(page, 'Done').click()
+  expect((await backup(page)).products[1]).toMatchObject({ priceCurrency: 'JPY', priceCents: 15000 })
+})
+
+test('finishing a partial euro price after switching to yen keeps all digits in the original unit until blur', async ({
+  page,
+}) => {
+  await page.route(feed, (route) => route.fulfill({ json: rates }))
+  await saveEuro(page)
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('1.')
+  await switchTo(page, 'JPY')
+  await expect(page.locator('main')).toContainText('29 Feb 2024')
+  await price(page).focus()
+  await price(page).press('End')
+  await price(page).pressSequentially('29')
+  await expect(price(page)).toHaveValue('1.29')
+  await price(page).blur()
+  await expect(price(page)).toHaveValue('194')
+  await button(page, 'Save product').click()
+  await button(page, 'Done').click()
+  expect((await backup(page)).products[1]).toMatchObject({ priceCents: 129, priceCurrency: 'EUR' })
+})
+
+test('My Products sorts the available prices before products without a quote', async ({ page }) => {
+  await page.route(feed, (route) => route.fulfill({ status: 503 }))
+  await saveEuro(page)
+  await switchTo(page, 'USD')
+  for (const [name, value] of [
+    ['Arla Skyr Natur', '8'],
+    ['Arla Der Cremige', '1.20'],
+  ]) {
+    await open(page, name)
+    await price(page).fill(value)
+    await button(page, 'Save product').click()
+    await button(page, 'Done').click()
+  }
+  await button(page, 'My Products').click()
+  await expect(page.locator('.product-row')).toHaveCount(3)
+  await expect(page.locator('.product-row').first()).toContainText('Arla Der Cremige')
+  await expect(page.locator('.product-row').last()).toContainText('€1.29')
+})

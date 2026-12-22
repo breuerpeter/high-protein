@@ -1,4 +1,5 @@
-import { blank, starters, type Product, type Category, type Data } from './model'
+import { blank, starters, withGroup, type Product, type Category, type Data } from './model'
+import { places } from './money'
 import { canonical } from './gtin'
 
 export function readNumber(raw: string, max: number, zero = false) {
@@ -48,14 +49,14 @@ export type Draft = {
   peer?: string
   receipt?: { before: Data; action: string }
 }
-export const asPrice = (cents: number) => (cents / 100).toFixed(2)
+export const asPrice = (p: Product) => (p.priceCents / 100).toFixed(places(p.priceCurrency))
 export function start(item?: Product, editing = false): Draft {
   const p = item ?? blank()
   const starter = p.id === p.starterId
   return {
     p: starter ? { ...p, id: crypto.randomUUID(), priceCents: 0 } : p,
     base: !starter && p.priceCents ? p : undefined,
-    price: starter || !p.priceCents ? '' : asPrice(p.priceCents),
+    price: starter || !p.priceCents ? '' : asPrice(p),
     fields: {},
     invalid: [],
     editing: editing || !item,
@@ -63,22 +64,34 @@ export function start(item?: Product, editing = false): Draft {
   }
 }
 export type Action = 'prefer' | 'label' | 'price' | 'new'
-export function save(data: Data, p: Product, action: Action): Data {
+export function save(data: Data, p: Product, action: Action, custom?: Category): Data {
   const old = data.products.find((o) => o.id === p.id)
   const preferred = { ...data.preferred }
   const now = new Date().toISOString()
   const product = !old
     ? { ...p, priceConfirmedAt: now }
     : action === 'price'
-      ? { ...old, priceCents: p.priceCents, priceConfirmedAt: now }
+      ? { ...old, priceCents: p.priceCents, priceCurrency: p.priceCurrency, priceConfirmedAt: now }
       : action === 'label'
-        ? { ...p, priceCents: old.priceCents, priceConfirmedAt: old.priceConfirmedAt }
+        ? {
+            ...p,
+            priceCents: old.priceCents,
+            priceCurrency: old.priceCurrency,
+            priceConfirmedAt: old.priceConfirmedAt,
+          }
         : old
   if (old && old.category !== product.category && preferred[old.category] === old.id)
     delete preferred[old.category]
   if (action === 'prefer') preferred[product.category] = p.id
+  let categories = data.categories
+  if (custom && custom.id === product.category && (!old || action === 'label')) {
+    categories = categories.some((c) => c.id === custom.id)
+      ? categories.map((c) => (c.id === custom.id ? withGroup(c, custom.group) : c))
+      : [...categories, custom]
+  }
   return {
     ...data,
+    categories,
     preferred,
     products: old ? data.products.map((o) => (o.id === p.id ? product : o)) : [...data.products, product],
   }

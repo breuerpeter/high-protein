@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { starters, type Product } from './model'
+import { money } from './money'
 import {
   delta,
   energyGap,
-  euro,
   metrics,
   moneyGap,
   parsePrice,
@@ -15,6 +15,7 @@ import {
 } from './math'
 
 const weights = { price: 40, calories: 40, quality: 20 }
+const euro = (n: number) => money(n, 'EUR')
 const [usual, arla, creamy, quark] = starters
 const saved = [usual, creamy, quark]
 const offer = (priceCents: number) => ({ ...arla, priceCents })

@@ -7,6 +7,17 @@ const now = '2026-03-19T13:02:06.815Z'
 const usual = { ...a, id: crypto.randomUUID(), priceConfirmedAt: now, barcode: '012345678905' }
 const data = { ...empty, products: [usual], preferred: { 0: usual.id } }
 describe('draft safety', () => {
+  it('keeps amount and currency paired across price, label and preference changes', () => {
+    const p = { ...usual, priceCurrency: 'USD' as const, priceCents: 205 }
+    for (const action of ['label', 'prefer'] as const) {
+      expect(save(data, p, action).products[0]).toMatchObject({
+        priceCurrency: 'EUR',
+        priceCents: 129,
+        priceConfirmedAt: now,
+      })
+    }
+    expect(save(data, p, 'price').products[0]).toMatchObject({ priceCurrency: 'USD', priceCents: 205 })
+  })
   it('starts blank for examples and does not leak offers through a preference or correction', () => {
     expect(start(b).price).toBe('')
     const d = start(usual)

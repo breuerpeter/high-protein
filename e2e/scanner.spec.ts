@@ -55,7 +55,7 @@ for (const [code, bars] of Object.entries(codes)) {
   test('offline fallback decodes ' + code + ' and releases camera', async ({ page, context }) => {
     await camera(page, bars)
     await page.goto('/')
-    await expect(page.getByText('Ready offline', { exact: true }).first()).toBeVisible()
+    await expect(page.getByTitle('Ready offline', { exact: true }).first()).toBeVisible()
     await context.setOffline(true)
     await page.reload()
     expect(await trackState(page)).toBeUndefined()
@@ -131,7 +131,7 @@ test('permission denied leaves manual codes available and validates check digits
 test('rescan a saved UPC-A on an offline cold launch', async ({ page, context }) => {
   await camera(page, codes['034000470693'])
   await page.goto('/')
-  await expect(page.getByText('Ready offline', { exact: true }).first()).toBeVisible()
+  await expect(page.getByTitle('Ready offline', { exact: true }).first()).toBeVisible()
   await context.setOffline(true)
   await scan(page)
   await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue('034000470693')

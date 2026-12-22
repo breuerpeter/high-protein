@@ -1,8 +1,9 @@
 import type { Product, Sort, Weights } from './model'
+import { euros, money, priceStep, quote, type Currency, type Exchange } from './money'
 
-export function parsePrice(text: string): number | null {
+export function parsePrice(text: string, currency: Currency = 'EUR'): number | null {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(text.trim())
-  if (!match) return null
+  if (!match || (match[2] && priceStep(currency) === 100)) return null
   const cents = Number(match[1] + (match[2] ?? '').padEnd(2, '0'))
   return validPrice(cents) ? cents : null
 }
@@ -40,19 +41,24 @@ const value = (r: Ratio | null) => (r ? Number(r.n) / Number(r.d) : NaN)
 const difference = (a: Ratio | null, b: Ratio | null) =>
   a && b ? value({ n: cross(a, b), d: a.d * b.d }) : NaN
 
-// Price in cents and protein per 100 g have cancelling factors of 100.
-const cost = (p: Product, target: number) =>
-  positive(target) && validPack(p) && validPrice(p.priceCents)
-    ? ratio([p.priceCents, target], [p.grams, p.protein])
+// Keep both rates as decimal factors. Rounding the pack price here can change who wins.
+function priced(p: Product, fx: Exchange, top: number[], bottom: number[]) {
+  const rates = quote(p.priceCurrency, fx)
+  return validPrice(p.priceCents) && rates
+    ? ratio([p.priceCents, rates.to, ...top], [rates.from, ...bottom])
     : null
+}
+export const packPrice = (p: Product, fx: Exchange) => value(priced(p, fx, [], [100]))
+const cost = (p: Product, target: number, fx: Exchange) =>
+  positive(target) && validPack(p) ? priced(p, fx, [target], [p.grams, p.protein]) : null
 const energy = (p: Product, target: number) =>
   positive(target) && validEnergy(p) ? ratio([p.kcal, target], [p.protein]) : null
 const mass = (p: Product, target: number) =>
   positive(target) && validProtein(p) ? ratio([100, target], [p.protein]) : null
 
-export function delta(candidate: Product, reference: Product, target: number) {
+export function delta(candidate: Product, reference: Product, target: number, fx = euros) {
   return {
-    cost: difference(cost(candidate, target), cost(reference, target)),
+    cost: difference(cost(candidate, target, fx), cost(reference, target, fx)),
     calories: difference(energy(candidate, target), energy(reference, target)),
     foodGrams: difference(mass(candidate, target), mass(reference, target)),
   }
@@ -62,18 +68,23 @@ export function percent(change: number, reference: number) {
   return reference > 0 ? (100 * change) / reference : NaN
 }
 
-export function threshold(candidate: Product, reference: Product) {
-  if (!validPack(candidate) || !validPack(reference) || !validPrice(reference.priceCents)) {
+export function threshold(candidate: Product, reference: Product, fx = euros) {
+  const step = priceStep(fx.currency)
+  const parity =
+    validPack(candidate) &&
+    validPack(reference) &&
+    priced(reference, fx, [candidate.grams, candidate.protein], [reference.grams, reference.protein, step])
+  if (!parity) {
     return { max: NaN, match: null, reduction: NaN }
   }
-  const { n, d } = ratio(
-    [reference.priceCents, candidate.grams, candidate.protein],
-    [reference.grams, reference.protein],
-  )
-  const max = Number((n - 1n) / d)
-  const match = n % d === 0n ? Number(n / d) : null
+  const { n, d } = parity
+  const winning = (n - 1n) / d
+  const max = Number(winning) * step
+  const match = n % d === 0n ? Number(n / d) * step : null
+  const offer = priced(candidate, fx, [], [step])
+  // An existing foreign price can already win between the last two whole increments.
   const reduction =
-    max > 0 && validPrice(candidate.priceCents) ? Math.max(0, candidate.priceCents - max) : NaN
+    max > 0 && offer ? (cross(offer, parity) < 0n ? 0 : difference(offer, { n: winning, d: 1n }) * step) : NaN
   return { max, match, reduction }
 }
 
@@ -84,7 +95,7 @@ function balanced(x: number, y: number, q: number, w: Weights) {
   return x ** (w.price / sum) * y ** (w.calories / sum) * q ** (w.quality / sum)
 }
 
-export function metrics(p: Product, target: number, weights: Weights) {
+export function metrics(p: Product, target: number, weights: Weights, fx = euros) {
   const { diaas, diaasConfidence, leucineMgPerG } = p
   const q =
     diaas !== null &&
@@ -96,7 +107,7 @@ export function metrics(p: Product, target: number, weights: Weights) {
       ? (diaas / 100) ** (diaasConfidence / 100)
       : 1
   const packProtein = validPack(p) ? value(ratio([p.grams, p.protein], [100])) : NaN
-  const x = validPrice(p.priceCents) ? (100 * packProtein) / p.priceCents : NaN
+  const x = packProtein / packPrice(p, fx)
   const y = validEnergy(p) ? (100 * p.protein) / p.kcal : NaN
   const leucineGrams =
     positive(target) && leucineMgPerG !== null && leucineMgPerG >= 0 && leucineMgPerG <= 1000
@@ -109,22 +120,28 @@ export function metrics(p: Product, target: number, weights: Weights) {
     q,
     leucineGrams,
     utility: balanced(x, y, q, weights),
-    cost: value(cost(p, target)),
+    cost: value(cost(p, target, fx)),
     calories: value(energy(p, target)),
     foodGrams: value(mass(p, target)),
   }
 }
 
-export function relativeScore(candidate: Product, reference: Product, weights: Weights) {
-  return 100 * (metrics(candidate, 1, weights).utility / metrics(reference, 1, weights).utility)
+export function relativeScore(candidate: Product, reference: Product, weights: Weights, fx = euros) {
+  return 100 * (metrics(candidate, 1, weights, fx).utility / metrics(reference, 1, weights, fx).utility)
 }
 
-export function rank(products: Product[], candidate: Product | null, sort: Sort, weights: Weights) {
+export function rank(
+  products: Product[],
+  candidate: Product | null,
+  sort: Sort,
+  weights: Weights,
+  fx = euros,
+) {
   const items = candidate ? [...products.filter((p) => p.id !== candidate.id), candidate] : products
   const rows = items.map((product) => ({
     product,
-    exact: sort === 'cost' ? cost(product, 1) : sort === 'calories' ? energy(product, 1) : null,
-    score: sort === 'balanced' ? metrics(product, 1, weights).utility : NaN,
+    exact: sort === 'cost' ? cost(product, 1, fx) : sort === 'calories' ? energy(product, 1) : null,
+    score: sort === 'balanced' ? metrics(product, 1, weights, fx).utility : NaN,
   }))
   if (rows.some((row) => !row.exact && !Number.isFinite(row.score))) return []
 
@@ -148,12 +165,10 @@ export function rank(products: Product[], candidate: Product | null, sort: Sort,
     .sort((a, b) => a.rank - b.rank || a.product.id.localeCompare(b.product.id, 'en'))
 }
 
-const eur = new Intl.NumberFormat('en-IE', { style: 'currency', currency: 'EUR', useGrouping: false })
-export const euro = (euros: number) => (Number.isFinite(euros) ? eur.format(euros) : '—')
-
-export function moneyGap(euros: number) {
-  const amount = Math.abs(euros)
-  return amount > 0 && amount < 0.01 ? 'less than €0.01' : euro(amount)
+export function moneyGap(change: number, currency: Currency = 'EUR') {
+  const amount = Math.abs(change)
+  const unit = priceStep(currency) / 100
+  return amount > 0 && amount < unit ? 'less than ' + money(unit, currency) : money(amount, currency)
 }
 
 export function energyGap(kcal: number) {
@@ -162,11 +177,12 @@ export function energyGap(kcal: number) {
   return amount > 0 && amount < 1 ? 'less than 1 kcal' : Math.round(amount) + ' kcal'
 }
 
-export function verdict(candidate: Product, reference: Product, target: number): string {
-  const { cost: c, calories: k } = delta(candidate, reference, target)
+export function verdict(candidate: Product, reference: Product, target: number, fx = euros): string {
+  const { cost: c, calories: k } = delta(candidate, reference, target, fx)
+  const gap = moneyGap(c, fx.currency)
   if (c === 0 && k === 0) return 'Same cost and calories'
-  if (Math.abs(c) < 0.01 && Math.abs(k) < 1) return 'Similar value'
-  const costText = c === 0 ? 'Same cost' : moneyGap(c) + (c < 0 ? ' cheaper' : ' more')
+  if (Math.abs(c) < priceStep(fx.currency) / 100 && Math.abs(k) < 1) return 'Similar value'
+  const costText = c === 0 ? 'Same cost' : gap + (c < 0 ? ' cheaper' : ' more')
   const direction = k < 0 ? 'fewer' : 'extra'
   const kcalText =
     k === 0
@@ -176,7 +192,7 @@ export function verdict(candidate: Product, reference: Product, target: number):
         : Math.round(Math.abs(k)) + ' ' + direction + ' kcal'
   if (!Number.isFinite(c)) return Number.isFinite(k) ? kcalText : ''
   if (!Number.isFinite(k)) return costText
-  if (c < 0 && k > 0) return 'Save ' + moneyGap(c) + ' for ' + kcalText
-  if (c > 0 && k < 0) return 'Pay ' + moneyGap(c) + ' more for ' + kcalText
+  if (c < 0 && k > 0) return 'Save ' + gap + ' for ' + kcalText
+  if (c > 0 && k < 0) return 'Pay ' + gap + ' more for ' + kcalText
   return costText + ' · ' + kcalText
 }

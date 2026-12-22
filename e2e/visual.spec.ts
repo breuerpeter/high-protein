@@ -14,7 +14,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     test.setTimeout(110000)
     await page.emulateMedia({ colorScheme })
     await page.goto('/')
-    await expect(page.getByText('Ready offline', { exact: true })).toBeVisible()
+    await expect(page.getByTitle('Ready offline', { exact: true })).toBeVisible()
     await page.evaluate(() => document.fonts.ready)
     async function review(name: string, selector?: string) {
       for (const [width, height] of sizes) {
@@ -69,7 +69,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await button(page, 'Close').click()
     await context.setOffline(true)
     await page.reload()
-    await expect(page.getByText('Ready offline')).toBeVisible()
+    await expect(page.getByTitle('Ready offline')).toBeVisible()
     await review('offline')
   })
 }

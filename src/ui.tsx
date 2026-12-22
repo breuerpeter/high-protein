@@ -19,7 +19,8 @@ import {
   X,
 } from 'lucide-react'
 import type { Data, Product, Settings, Sort } from './model'
-import { euro, metrics } from './math'
+import { metrics, packPrice } from './math'
+import { money, type Exchange } from './money'
 
 export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -115,28 +116,37 @@ export const day = (date: string | null) =>
 export const catName = (data: Data, id: number) =>
   data.categories.find((c) => c.id === id)?.name ?? 'Choose category'
 export const decimal = (n: number, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : '—')
-export const metric = (p: Product, s: Settings) => {
-  const m = metrics(p, s.targetGrams, s.weights)
+export const metric = (p: Product, s: Settings, fx: Exchange) => {
+  const m = metrics(p, s.targetGrams, s.weights, fx)
   return s.sort === 'cost'
-    ? euro(m.cost)
+    ? money(m.cost, fx.currency)
     : s.sort === 'calories'
       ? decimal(m.calories, 0) + ' kcal'
       : decimal(m.utility, 2)
 }
+export function packLabel(p: Product, fx: Exchange, includeOriginal = false) {
+  const original = money(p.priceCents / 100, p.priceCurrency)
+  const amount = packPrice(p, fx)
+  if (!p.priceCents) return '—'
+  if (p.priceCurrency === fx.currency || !Number.isFinite(amount)) return original
+  const converted = '≈' + money(amount, fx.currency)
+  return includeOriginal ? converted + ' (' + original + ')' : converted
+}
 export const preferred = (data: Data, p: Product) => data.preferred[p.category] === p.id
 export type Write = (data: Data) => Promise<boolean>
-export function Credit() {
+export const isOffProduct = (url: string) => /^https:\/\/world\.openfoodfacts\.org\/product\/\d+$/.test(url)
+export function Credit({ url = '', inline = false }: { url?: string; inline?: boolean }) {
+  const Tag = inline ? 'span' : 'small'
   return (
-    <small>
-      Data from{' '}
-      <a href="https://world.openfoodfacts.org/" target="_blank" rel="noreferrer">
+    <Tag>
+      <a href={isOffProduct(url) ? url : 'https://world.openfoodfacts.org/'} target="_blank" rel="noreferrer">
         Open Food Facts
       </a>{' '}
-      ·{' '}
+      (
       <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noreferrer">
         ODbL
       </a>
-      . Check the label.
-    </small>
+      )
+    </Tag>
   )
 }

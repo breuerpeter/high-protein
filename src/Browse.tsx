@@ -14,8 +14,10 @@ import {
   Trash2,
   X,
 } from 'lucide-react'
-import { starters, type Data, type Product, type Sort } from './model'
-import { euro, rank, metrics } from './math'
+import { foodGroups, starterGroup, starters, type Data, type Product, type Sort } from './model'
+import { rank, metrics } from './math'
+import { money, quote } from './money'
+import { useExchange } from './exchange'
 import { remove, visibleProducts } from './draft'
 import { canonical, validGTIN } from './gtin'
 import { searchOff, type Hit } from './lookup'
@@ -26,6 +28,7 @@ import {
   day,
   Mark,
   metric,
+  packLabel,
   preferred,
   Preferred,
   Sheet,
@@ -34,20 +37,12 @@ import {
   type Write,
 } from './ui'
 
-const groups: Record<string, number[]> = {
-  Dairy: [0, 1, 2],
-  'Legumes and soy': [3, 5, 8],
-  'Whey powders': [4, 6],
-  'Meat and fish': [7, 9],
-  'Grains and pasta': [10, 11],
-  Nuts: [12],
-}
 type Props = {
   idleHome: Ref<HTMLFormElement>
   data: Data
   write: Write
   mine: boolean
-  usual: boolean
+  picker?: 'add' | 'usual'
   online: boolean
   choose: (item?: Product, edit?: boolean) => void
   code: (code: string) => void
@@ -63,7 +58,7 @@ export default function Browse({
   data,
   write,
   mine,
-  usual,
+  picker,
   online,
   choose,
   code,
@@ -84,6 +79,7 @@ export default function Browse({
   const request = useRef<AbortController | null>(null)
   const [page, setPage] = useState(1)
   const { settings: s, products } = data
+  const fx = useExchange()
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const all = visibleProducts(data)
@@ -99,15 +95,30 @@ export default function Browse({
         : savedPreview
           ? products
           : [starters[0], starters[3], starters[10], starters[17], starters[23]]
+  const group = foodGroups.find((g) => g === filter)
+  const members =
+    group &&
+    new Set(data.categories.filter((c) => (starterGroup(c.id) ?? c.group) === group).map((c) => c.id))
   const filtered = inventory.filter(
     (p) =>
-      (!filter || (groups[filter]?.includes(p.category) ?? String(p.category) === filter)) &&
+      (!filter || (members?.has(p.category) ?? String(p.category) === filter)) &&
       (terms.every((t) =>
         normalized([p.name, p.brand, p.barcode, catName(data, p.category), p.retailer].join(' ')).includes(t),
       ) ||
         (validGTIN(text) && canonical(p.barcode) === canonical(text))),
   )
-  const shown = preview ? filtered.slice(0, 5) : rank(filtered, null, s.sort, s.weights).map((r) => r.product)
+  function sortedProducts() {
+    if (preview) return filtered.slice(0, 5)
+    const usesPrice = s.sort === 'cost' || (s.sort === 'balanced' && s.weights.price > 0)
+    const available: Product[] = []
+    const missing: Product[] = []
+    for (const p of filtered) {
+      if (usesPrice && !quote(p.priceCurrency, fx)) missing.push(p)
+      else available.push(p)
+    }
+    return [...rank(available, null, s.sort, s.weights, fx).map((r) => r.product), ...missing]
+  }
+  const shown = sortedProducts()
   const setSort = (sort: Sort) => write({ ...data, settings: { ...s, sort } })
   function clear() {
     request.current?.abort()
@@ -161,16 +172,18 @@ export default function Browse({
   const canSubmit = compare && (isBarcode || text.length >= 2)
   const title = mine
     ? 'My Products'
-    : usual
-      ? 'Add your usual product'
-      : catalog
-        ? 'Starter catalog'
-        : 'Compare an offer'
+    : catalog
+      ? 'Starter catalog'
+      : picker === 'usual'
+        ? 'Add your usual product'
+        : picker === 'add'
+          ? 'Add product'
+          : 'Compare an offer'
   return (
     <>
       <div className="line heading">
         <h1>{title}</h1>
-        {usual || catalog ? (
+        {picker || catalog ? (
           <button className="link" onClick={() => (catalog ? setCatalog(false) : cancel())}>
             {catalog ? 'Back' : 'Cancel'}
           </button>
@@ -187,7 +200,7 @@ export default function Browse({
       </div>
       <div className="capture">
         <form
-          ref={preview && !usual && !scan && !query ? idleHome : undefined}
+          ref={preview && !picker && !scan && !query ? idleHome : undefined}
           className="search"
           onSubmit={(event) => {
             event.preventDefault()
@@ -270,7 +283,7 @@ export default function Browse({
           </button>
         </div>
       )}
-      {preview && !savedPreview && !usual && (
+      {preview && !savedPreview && !picker && (
         <button className="usual" onClick={add}>
           <span className="mark">
             <Star size={21} />
@@ -322,13 +335,13 @@ export default function Browse({
           {(mine || catalog) && (
             <label className="picker filter">
               <SlidersHorizontal size={16} />
-              {groups[filter] ? filter : filter ? catName(data, +filter) : 'All categories'}
+              {group ?? (filter ? catName(data, +filter) : 'All categories')}
               <ChevronDown size={16} />
               <select aria-label="Filter products" value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="">All categories</option>
                 {mine && (
                   <optgroup label="Food groups">
-                    {Object.keys(groups).map((g) => (
+                    {foodGroups.map((g) => (
                       <option key={g}>{g}</option>
                     ))}
                   </optgroup>
@@ -346,7 +359,7 @@ export default function Browse({
           <div className="list">
             {shown.map((p) => {
               const saved = p.starterId !== p.id
-              const m = metrics(p, s.targetGrams, s.weights)
+              const m = metrics(p, s.targetGrams, s.weights, fx)
               return (
                 <div key={p.id} className="product-row">
                   <button className="item" onClick={() => choose(p)}>
@@ -362,14 +375,16 @@ export default function Browse({
                       </small>
                       {mine && (
                         <small>
-                          {euro(p.priceCents / 100)} · {day(p.priceConfirmedAt)}
+                          {packLabel(p, fx)} · {day(p.priceConfirmedAt)}
                         </small>
                       )}
                     </span>
                     <span className="amount">
-                      <b>{preview ? euro(m.cost) : metric(p, s)}</b>
+                      <b>{preview ? money(m.cost, fx.currency) : metric(p, s, fx)}</b>
                       <small>
-                        {preview || s.sort === 'cost' ? Math.round(m.calories) + ' kcal' : euro(m.cost)}
+                        {preview || s.sort === 'cost'
+                          ? Math.round(m.calories) + ' kcal'
+                          : money(m.cost, fx.currency)}
                       </small>
                     </span>
                     {!mine && <ChevronRight className="next" size={18} />}

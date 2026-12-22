@@ -1,10 +1,24 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronLeft, PenLine, Star, RotateCcw } from 'lucide-react'
-import { starters, nutrients, unknown, type Category, type Data, type Product, type Quality } from './model'
+import {
+  foodGroups,
+  starterGroup,
+  starters,
+  nutrients,
+  unknown,
+  withGroup,
+  type Category,
+  type Data,
+  type FoodGroup,
+  type Product,
+  type Quality,
+} from './model'
 import { asPrice, changeCategory, findMatch, readNumber, type Draft, type Action, start } from './draft'
-import { euro, parsePrice } from './math'
+import { packPrice, parsePrice } from './math'
+import { money, places, symbol, priceText } from './money'
+import { useExchange } from './exchange'
 import { validGTIN } from './gtin'
-import { catName, Credit, day, Mark, Sheet, TargetPicker, type Write } from './ui'
+import { catName, Credit, day, Mark, packLabel, Sheet, TargetPicker, type Write } from './ui'
 import Results, { labels } from './Results'
 
 type Props = {
@@ -15,7 +29,7 @@ type Props = {
   finish: () => void
   submit: (action: Action) => void
   busy: boolean
-  usual: boolean
+  picker?: 'add' | 'usual'
   add: () => void
   make: (p: Product) => void
   lookup: () => void
@@ -25,6 +39,19 @@ type Props = {
 const qualityMax = { diaas: 300, diaasConfidence: 100, leucineMgPerG: 1000, leucineConfidence: 100 }
 type NumberKey = keyof Quality | (typeof nutrients)[number] | 'protein' | 'grams' | 'kcal'
 const qualityKeys = Object.keys(qualityMax) as (keyof Quality)[]
+function GroupPicker({ group, change }: { group?: FoodGroup; change: (group?: FoodGroup) => void }) {
+  return (
+    <label>
+      Food group
+      <select value={group ?? ''} onChange={(e) => change(foodGroups.find((g) => g === e.target.value))}>
+        <option value="">Ungrouped</option>
+        {foodGroups.map((g) => (
+          <option key={g}>{g}</option>
+        ))}
+      </select>
+    </label>
+  )
+}
 export default function Offer({
   draft: d,
   data,
@@ -33,7 +60,7 @@ export default function Offer({
   finish,
   submit,
   busy,
-  usual,
+  picker,
   add,
   make,
   lookup,
@@ -41,8 +68,10 @@ export default function Offer({
   online,
 }: Props) {
   const { p, receipt, editing } = d
+  const usual = picker === 'usual'
   const [custom, setCustom] = useState(false)
   const [name, setName] = useState('')
+  const [newGroup, setNewGroup] = useState<FoodGroup>()
   const input = useRef<HTMLInputElement>(null)
   // Move once on keyboard resize. Price edits must never trigger scrolling.
   useEffect(() => {
@@ -68,13 +97,34 @@ export default function Offer({
   const otherSize = !!old && !!p.grams && p.grams !== old.grams
   const [choice, decide] = useState<'correct' | ''>('')
   const [validation, setValidation] = useState('')
+  const savedCategory = snapshot.categories.find((c) => c.id === p.category)
+  const selected = d.custom?.id === p.category ? d.custom : savedCategory
+  const fixedGroup = starterGroup(p.category)
   const labelChanged =
     old &&
-    Object.keys(p).some(
-      (key) =>
-        key !== 'priceCents' && key !== 'origins' && p[key as keyof Product] !== old[key as keyof Product],
-    )
+    (selected?.group !== savedCategory?.group ||
+      Object.keys(p).some(
+        (key) =>
+          key !== 'priceCents' &&
+          key !== 'priceCurrency' &&
+          key !== 'origins' &&
+          p[key as keyof Product] !== old[key as keyof Product],
+      ))
   const priceValid = !!p.priceCents
+  const fx = useExchange()
+  const changedPrice = !!old && (old.priceCents !== p.priceCents || old.priceCurrency !== p.priceCurrency)
+  // The field projects the original amount until the shopper actually types a new price.
+  const [finishingPrice, setFinishingPrice] = useState(false)
+  const partial = !!d.price && !priceValid && p.priceCurrency !== fx.currency
+  const unit = partial || finishingPrice ? p.priceCurrency : fx.currency
+  const converted = priceValid && p.priceCurrency !== unit
+  const displayPrice = packPrice(p, fx)
+  const digits = places(fx.currency)
+  const inputPrice = converted
+    ? Number.isFinite(displayPrice)
+      ? priceText(displayPrice, fx.currency)
+      : ''
+    : d.price
   const valid = !!(
     p.grams &&
     p.protein &&
@@ -95,7 +145,13 @@ export default function Offer({
     set({ ...d, p: { ...p, ...patch, origins }, fields, invalid, changed: true })
   }
   function price(raw: string) {
-    set({ ...d, price: raw, p: { ...p, priceCents: parsePrice(raw) ?? 0 }, changed: true })
+    setFinishingPrice(!!raw && unit !== fx.currency)
+    set({
+      ...d,
+      price: raw,
+      p: { ...p, priceCurrency: unit, priceCents: parsePrice(raw, unit) ?? 0 },
+      changed: true,
+    })
   }
   function setCat(c: Category, isNew = false) {
     const keep = (key: string) => !qualityKeys.includes(key as keyof Quality)
@@ -183,9 +239,9 @@ export default function Offer({
       old &&
       !confirm(
         'Update saved price from ' +
-          euro(old.priceCents / 100) +
+          packLabel(old, fx, true) +
           ' to ' +
-          euro(p.priceCents / 100) +
+          packLabel(p, fx, true) +
           '? Only the price and date will change.',
       )
     )
@@ -195,9 +251,9 @@ export default function Offer({
   const disabled = busy || !valid || !priceValid || !!(other && other.id !== p.id) || (otherSize && !choice)
   const locked = !!receipt
   const info = old
-    ? 'Saved price ' + euro(old.priceCents / 100) + ' · ' + day(old.priceConfirmedAt)
+    ? 'Saved price ' + packLabel(old, fx, true) + ' · ' + day(old.priceConfirmedAt)
     : starter
-      ? 'Example price ' + euro(starter.priceCents / 100)
+      ? 'Example price ' + packLabel(starter, fx)
       : 'Total for the usable pack'
   const includesCustom = d.custom && !snapshot.categories.some((c) => c.id === d.custom?.id)
   const categories = includesCustom ? [...snapshot.categories, d.custom!] : snapshot.categories
@@ -206,12 +262,13 @@ export default function Offer({
       <div className="line offer-top">
         <button
           className="back"
+          aria-label={picker === 'add' ? 'Back to My Products' : undefined}
           onClick={() => {
             if (locked || !d.changed || confirm('Leave this offer and discard your changes?')) finish()
           }}
         >
           <ChevronLeft size={18} />
-          {usual ? 'Usual product' : 'Compare'}
+          {usual ? 'Usual product' : picker === 'add' ? 'My Products' : 'Compare'}
         </button>
         <TargetPicker
           target={settings.targetGrams}
@@ -272,7 +329,7 @@ export default function Offer({
             <small>Source labels differ. Check the energy and salt on this pack.</small>
           )}
           {d.warning && <p role="status">{d.warning}</p>}
-          {p.importedAt && <Credit />}
+          {p.importedAt && <Credit url={p.url} />}
           {!locked && editing && (
             <div className="editor">
               {text('name', 'Name')}
@@ -285,6 +342,7 @@ export default function Offer({
                   onChange={(e) => {
                     if (e.target.value === 'new') {
                       setName('')
+                      setNewGroup(undefined)
                       setCustom(true)
                     } else {
                       const c = categories.find((c) => String(c.id) === e.target.value)
@@ -303,6 +361,29 @@ export default function Offer({
                   <option value="new">+ New category</option>
                 </select>
               </label>
+              {selected && !fixedGroup && (
+                <GroupPicker
+                  group={selected.group}
+                  change={(group) =>
+                    set({
+                      ...d,
+                      changed: true,
+                      custom:
+                        savedCategory && savedCategory.group === group
+                          ? undefined
+                          : withGroup(selected, group),
+                    })
+                  }
+                />
+              )}
+              {selected && (
+                <small>
+                  {fixedGroup
+                    ? 'Food group · ' + fixedGroup + '. '
+                    : 'Group changes apply to the whole category. '}
+                  One favorite per category.
+                </small>
+              )}
               <div className="fields">
                 {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
                 <label>
@@ -387,7 +468,12 @@ export default function Offer({
                   if (!confirm('Replace this label with the saved product? The offer price will be kept.'))
                     return
                   const next = start(other)
-                  set({ ...next, changed: true, price: d.price, p: { ...other, priceCents: p.priceCents } })
+                  set({
+                    ...next,
+                    changed: true,
+                    price: d.price,
+                    p: { ...other, priceCents: p.priceCents, priceCurrency: p.priceCurrency },
+                  })
                 }}
               >
                 Open saved product
@@ -406,34 +492,48 @@ export default function Offer({
             <div className="grow">
               <label htmlFor="offer-price">Offer price</label>
               <small>{info}</small>
+              {converted && (!old || changedPrice) && (
+                <small>Entered {money(p.priceCents / 100, p.priceCurrency)}</small>
+              )}
             </div>
-            <div className="price-box">
-              <span>€</span>
+            <div className={unit === 'EUR' ? 'price-box' : 'price-box multicurrency'}>
+              <span>{symbol(unit)}</span>
               <input
                 id="offer-price"
-                value={d.price}
-                placeholder="0.00"
-                inputMode="decimal"
+                value={inputPrice}
+                placeholder={digits ? '0.00' : '0'}
+                inputMode={places(unit) ? 'decimal' : 'numeric'}
                 autoComplete="off"
                 ref={input}
                 readOnly={locked}
-                onChange={(e) => price(e.target.value)}
+                onInput={(e) => price(e.currentTarget.value)}
                 onFocus={(e) => e.target.select()}
                 onBlur={() => {
-                  if (priceValid && !locked && d.price !== asPrice(p.priceCents))
-                    set({ ...d, price: asPrice(p.priceCents) })
+                  setFinishingPrice(false)
+                  if (priceValid && !locked && !converted && d.price !== asPrice(p))
+                    set({ ...d, price: asPrice(p) })
                 }}
               />
             </div>
           </div>
           {d.price && !priceValid && (
-            <small role="alert">Enter a positive price with up to two decimals.</small>
+            <small role="alert">
+              {partial
+                ? 'Finish this price in ' + unit + ' or clear it to use ' + fx.currency + '.'
+                : digits
+                  ? 'Enter a positive price with up to two decimals.'
+                  : 'Enter a positive whole amount.'}
+            </small>
           )}
           {old && !locked && (
             <button
               className="link reset"
               onClick={() => {
-                price(asPrice(old.priceCents))
+                set({
+                  ...d,
+                  price: asPrice(old),
+                  p: { ...p, priceCurrency: old.priceCurrency, priceCents: old.priceCents },
+                })
                 input.current?.focus()
               }}
             >
@@ -449,7 +549,7 @@ export default function Offer({
             peer={d.peer}
             setPeer={(peer) => set({ ...d, peer })}
             sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
-            add={usual || locked ? undefined : add}
+            add={picker || locked ? undefined : add}
             make={locked ? undefined : make}
           />
         )}
@@ -459,8 +559,8 @@ export default function Offer({
           {old && labelChanged && (
             <small>Update product keeps the saved price. Update saved price keeps the saved label.</small>
           )}
-          {old && p.priceCents !== old.priceCents && (
-            <small>Making this preferred keeps {euro(old.priceCents / 100)} as its saved price.</small>
+          {old && changedPrice && (
+            <small>Making this preferred keeps {packLabel(old, fx, true)} as its saved price.</small>
           )}
           <div className="actions">
             {old && labelChanged && (
@@ -468,16 +568,16 @@ export default function Offer({
                 Update product
               </button>
             )}
-            {(!old || !labelChanged || p.priceCents !== old.priceCents) && (
+            {(!old || !labelChanged || changedPrice) && (
               <button
                 className={usual ? 'secondary' : 'primary'}
                 disabled={disabled}
                 onClick={() => check(old ? 'price' : 'new')}
               >
                 {old
-                  ? old.priceCents === p.priceCents
+                  ? !changedPrice
                     ? 'Confirm saved price'
-                    : 'Update saved price · ' + euro(old.priceCents / 100) + ' → ' + euro(p.priceCents / 100)
+                    : 'Update saved price · ' + packLabel(old, fx, true) + ' → ' + packLabel(p, fx, true)
                   : 'Save product'}
               </button>
             )}
@@ -506,7 +606,7 @@ export default function Offer({
               do {
                 id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
               } while (data.categories.some((c) => c.id === id))
-              setCat({ ...unknown, id, name: name.trim(), basis: 'as sold' }, true)
+              setCat(withGroup({ ...unknown, id, name: name.trim(), basis: 'as sold' }, newGroup), true)
               setCustom(false)
             }}
           >
@@ -520,6 +620,8 @@ export default function Offer({
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
+            <GroupPicker group={newGroup} change={setNewGroup} />
+            <small>Food groups filter My Products.</small>
             <button className="primary">Use category</button>
           </form>
         </Sheet>

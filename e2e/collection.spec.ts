@@ -50,7 +50,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   context,
   page,
 }) => {
-  await expect(page.getByText('Ready offline', { exact: true }).first()).toBeVisible()
+  await expect(page.getByTitle('Ready offline', { exact: true }).first()).toBeVisible()
   await context.setOffline(true)
   await page.reload()
   const requests: string[] = []
@@ -81,7 +81,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   const backup = await exportBackup(page)
   expect(backup).toMatchObject({
     format: 'protein-compare-collection',
-    schemaVersion: 1,
+    schemaVersion: 2,
     products: [{ name: 'Vanille – Großpackung', barcode: '034000470693', priceCents: 1875, category: 4 }],
     preferred: { 4: backup.products[0].id },
   })

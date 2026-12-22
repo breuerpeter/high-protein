@@ -1,10 +1,10 @@
-import { ArrowDownUp, Check, ChevronDown, ChevronRight, Star, Tags } from 'lucide-react'
+import { ArrowDownUp, Check, ChevronDown, ChevronRight, Info, Star, Tags } from 'lucide-react'
 import { useState } from 'react'
 import { type Data, type Product, type Sort, nutrients } from './model'
 import {
   delta,
   energyGap,
-  euro,
+  packPrice,
   metrics,
   moneyGap,
   percent,
@@ -13,17 +13,31 @@ import {
   threshold,
   verdict,
 } from './math'
-import { catName, Credit, day, decimal, metric, preferred, Preferred, Sheet, SortPicker } from './ui'
+import { money, priceStep, priceText, symbol } from './money'
+import { useExchange } from './exchange'
+import {
+  catName,
+  packLabel,
+  day,
+  decimal,
+  isOffProduct,
+  metric,
+  preferred,
+  Preferred,
+  Sheet,
+  SortPicker,
+} from './ui'
 
 function Limit({ p, refItem: r, detail = false }: { p: Product; refItem: Product; detail?: boolean }) {
-  const { max, match, reduction } = threshold(p, r)
+  const fx = useExchange()
+  const { max, match, reduction } = threshold(p, r, fx)
   if (!Number.isFinite(max)) return null
   return (
     <div className="limit">
-      {detail && match !== null && <>Matches at {euro(match / 100)}. </>}
+      {detail && match !== null && <>Matches at {money(match / 100, fx.currency)}. </>}
       {max > 0 ? (
         <>
-          Cheaper at <b>{euro(max / 100)} or less</b> per {p.grams} g pack.
+          Cheaper at <b>{money(max / 100, fx.currency)} or less</b> per {p.grams} g pack.
         </>
       ) : (
         'No positive pack price wins.'
@@ -34,8 +48,10 @@ function Limit({ p, refItem: r, detail = false }: { p: Product; refItem: Product
             <>
               <Check size={14} /> Already cheaper
             </>
+          ) : reduction < priceStep(fx.currency) ? (
+            'Reduce by ' + moneyGap(reduction / 100, fx.currency) + ' to beat it.'
           ) : (
-            euro(reduction / 100) + ' less to beat it.'
+            money(reduction / 100, fx.currency) + ' less to beat it.'
           )}
         </small>
       )}
@@ -44,9 +60,10 @@ function Limit({ p, refItem: r, detail = false }: { p: Product; refItem: Product
 }
 function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
   const { targetGrams: t, weights: w } = data.settings
-  const a = metrics(p, t, w),
-    b = metrics(r, t, w),
-    d = delta(p, r, t)
+  const fx = useExchange()
+  const a = metrics(p, t, w, fx),
+    b = metrics(r, t, w, fx),
+    d = delta(p, r, t, fx)
   const gap = (x: number, y: number, format: (v: number) => string) => {
     if (!Number.isFinite(x)) return '—'
     return (x === 0 ? '' : x > 0 ? '+' : '−') + format(x) + ' (' + decimal(percent(x, y)) + '%)'
@@ -72,17 +89,17 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           </tr>
           <tr>
             <th>Pack price</th>
-            <td>{euro(p.priceCents ? p.priceCents / 100 : NaN)}</td>
-            <td>{euro(r.priceCents / 100)}</td>
+            <td>{packLabel(p, fx)}</td>
+            <td>{packLabel(r, fx)}</td>
           </tr>
           <tr>
             <th>Cost</th>
-            <td>{euro(a.cost)}</td>
-            <td>{euro(b.cost)}</td>
+            <td>{money(a.cost, fx.currency)}</td>
+            <td>{money(b.cost, fx.currency)}</td>
           </tr>
           <tr>
             <th>Difference</th>
-            <td colSpan={2}>{gap(d.cost, b.cost, moneyGap)}</td>
+            <td colSpan={2}>{gap(d.cost, b.cost, (n) => moneyGap(n, fx.currency))}</td>
           </tr>
           <tr>
             <th>kcal</th>
@@ -117,7 +134,7 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           </tr>
           <tr>
             <th>Balanced index</th>
-            <td>{decimal(relativeScore(p, r, w))}</td>
+            <td>{decimal(relativeScore(p, r, w, fx))}</td>
             <td>100.0</td>
           </tr>
         </tbody>
@@ -142,10 +159,33 @@ export const labels = {
 }
 function Facts({ p, data }: { p: Product; data: Data }) {
   const { targetGrams: t, weights } = data.settings
-  const m = metrics(p, t, weights)
-  const facts = [
+  const fx = useExchange()
+  const m = metrics(p, t, weights, fx)
+  const [expanded, setExpanded] = useState<string>()
+  const help: Record<string, string> = {
+    DIAAS:
+      'DIAAS estimates protein quality. ' +
+      (p.origins.diaas === 'Edited'
+        ? 'You edited this value.'
+        : 'Category estimates come from the starter catalog. Edit yours under More label fields.'),
+    'DIAAS confidence':
+      'Lower confidence pulls the score toward 100. At 100% the full DIAAS counts. At 0% it has no effect.',
+    'Adjusted DIAAS':
+      'Balanced uses this score for quality. If DIAAS or its confidence is missing, quality is neutral (100).',
+    Leucine:
+      (p.origins.leucineMgPerG === 'Starter override'
+        ? 'This estimate comes from the product label.'
+        : p.origins.leucineMgPerG === 'Edited'
+          ? 'You edited this value.'
+          : 'Category estimates come from the starter catalog.') + ' Leucine does not affect rankings.',
+    'Leucine confidence': 'This records how reliable the estimate seems. It does not change the amount.',
+  }
+  const facts: [string, string | number][] = [
     ['Protein per pack', decimal(m.packProtein) + ' g'],
-    ['Protein per euro', decimal(m.x) + ' g'],
+    [
+      'Protein per ' + (fx.currency === 'EUR' ? 'euro' : fx.currency),
+      Number.isFinite(m.x) ? decimal(m.x, m.x < 1 ? 4 : 1) + ' g' : '—',
+    ],
     ['Protein per 100 kcal', decimal(m.y) + ' g'],
     ['DIAAS', p.diaas ?? 'Unknown'],
     ['DIAAS confidence', p.diaasConfidence === null ? 'Unknown' : p.diaasConfidence + '%'],
@@ -156,7 +196,10 @@ function Facts({ p, data }: { p: Product; data: Data }) {
       'Leucine per ' + t + ' g protein',
       Number.isFinite(m.leucineGrams) ? decimal(m.leucineGrams, 2) + ' g' : 'Unknown',
     ],
-    ...nutrients.map((k) => [labels[k] + ' per 100 g', p[k] === null ? 'Unknown' : p[k] + ' g']),
+    ...nutrients.map((k): [string, string] => [
+      labels[k] + ' per 100 g',
+      p[k] === null ? 'Unknown' : p[k] + ' g',
+    ]),
     ['Barcode', p.barcode || 'Unknown'],
     ['Retailer', p.retailer || 'Unknown'],
     ['Notes', p.notes || '—'],
@@ -167,34 +210,39 @@ function Facts({ p, data }: { p: Product; data: Data }) {
         Nutrition &amp; sources
         <ChevronDown />
       </summary>
-      <p>
-        Quality values are estimates. Confidence pulls DIAAS toward 100. Missing quality is neutral for
-        Balanced.
-      </p>
       <dl>
         {facts.map(([key, v]) => (
           <div key={key}>
-            <dt>{key}</dt>
-            <dd>{v}</dd>
+            <dt>
+              {help[key] ? (
+                <button
+                  aria-label={'About ' + key}
+                  aria-expanded={expanded === key}
+                  onClick={() => setExpanded(expanded === key ? undefined : key)}
+                >
+                  {key}
+                  <Info size={15} aria-hidden="true" />
+                </button>
+              ) : (
+                key
+              )}
+            </dt>
+            <dd>
+              {v}
+              {key === 'Protein per 100 kcal' && p.origins.kcal === 'Open Food Facts · converted from kJ' && (
+                <small>Energy converted from kJ</small>
+              )}
+            </dd>
+            {expanded === key && <dd className="fact-help">{help[key]}</dd>}
           </div>
         ))}
       </dl>
-      {p.importedAt && (
-        <>
-          <Credit />
-          <p>Imported {day(p.importedAt)}</p>
-        </>
-      )}
-      {p.url && /^https:\/\//i.test(p.url) && (
+      {p.importedAt && <p>Imported {day(p.importedAt)}</p>}
+      {p.url && /^https:\/\//i.test(p.url) && !(p.importedAt && isOffProduct(p.url)) && (
         <a target="_blank" rel="noreferrer" href={p.url}>
           Product source ↗
         </a>
       )}
-      {Object.entries(p.origins).map(([field, origin]) => (
-        <small key={field}>
-          {field.replace(/([A-Z])/g, ' $1')} · {origin}
-        </small>
-      ))}
     </details>
   )
 }
@@ -216,17 +264,28 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
   const own = category.find((o) => o.id === p.id)
   const picked = products.find((o) => o.id === peer)
   const ref = picked ?? favorite ?? own
-  const m = metrics(p, t, w)
-  const byCost = rank(products, null, 'cost', w).map((x) => x.product)
+  const fx = useExchange()
+  const m = metrics(p, t, w, fx)
+  const byCost = rank(
+    products.filter((o) => Number.isFinite(packPrice(o, fx))),
+    null,
+    'cost',
+    w,
+    fx,
+  ).map((x) => x.product)
   const references = [
     ...new Set(
-      [favorite, byCost.find((o) => o.category === p.category), ...byCost].filter((r): r is Product => !!r),
+      [
+        favorite && byCost.includes(favorite) ? favorite : undefined,
+        byCost.find((o) => o.category === p.category),
+        ...byCost,
+      ].filter((r): r is Product => !!r),
     ),
   ]
   const leader = { cost: 'Cheapest', calories: 'Fewest calories', balanced: 'Highest balanced score' }[sort]
   const cat = catName(data, p.category)
   function scope(list: Product[], all = false) {
-    const rows = rank(list, p, sort, w)
+    const rows = rank(list, p, sort, w, fx)
     if (!list.some((o) => o.id !== p.id))
       return (
         <div className="no-rank">
@@ -248,15 +307,15 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
           {leader} · {first.id === p.id ? 'This offer' : first.name}
         </small>
         {rows.map(({ product: r, rank: n }) => {
-          const change = delta(r, first, t)
+          const change = delta(r, first, t, fx)
           const gap =
             n === 1
               ? 'Leader'
               : sort === 'cost'
-                ? '+' + moneyGap(change.cost)
+                ? '+' + moneyGap(change.cost, fx.currency)
                 : sort === 'calories'
                   ? '+' + energyGap(change.calories)
-                  : decimal(relativeScore(r, first, w) - 100) + '%'
+                  : decimal(relativeScore(r, first, w, fx) - 100) + '%'
           return (
             <button
               key={r.id}
@@ -275,7 +334,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
                 </small>
               </span>
               <span className="amount">
-                {metric(r, s)}
+                {metric(r, s, fx)}
                 <small>{gap}</small>
               </span>
             </button>
@@ -284,13 +343,14 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
       </details>
     )
   }
-  const best = rank(products, p, sort, w)[0]?.product
+  const best = rank(products, p, sort, w, fx)[0]?.product
+  const showCode = symbol(fx.currency) === fx.currency
   return (
     <>
       <div className="metrics" aria-live="polite">
         <div>
-          <small>Cost</small>
-          <strong>{euro(m.cost)}</strong>
+          <small>{showCode ? 'Cost · ' + fx.currency : 'Cost'}</small>
+          <strong>{showCode ? priceText(m.cost, fx.currency) : money(m.cost, fx.currency)}</strong>
         </div>
         <div>
           <small>Calories</small>
@@ -316,10 +376,10 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
                   <ChevronDown size={17} />
                 </span>
                 <b>{ref.name}</b>
-                <strong aria-live="polite">{verdict(p, ref, t)}</strong>
-                {sort === 'balanced' && Number.isFinite(m.utility) && (
+                <strong aria-live="polite">{verdict(p, ref, t, fx)}</strong>
+                {sort === 'balanced' && Number.isFinite(relativeScore(p, ref, w, fx)) && (
                   <small>
-                    Balanced index {decimal(relativeScore(p, ref, w))} · {ref.name} = 100
+                    Balanced index {decimal(relativeScore(p, ref, w, fx))} · {ref.name} = 100
                   </small>
                 )}
               </summary>
@@ -374,14 +434,17 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
         </div>
         <small>
           {!best && products.some((r) => r.id !== p.id)
-            ? 'Complete the offer to see ranks.'
+            ? (p.priceCents && !Number.isFinite(packPrice(p, fx))) ||
+              products.some((o) => !Number.isFinite(packPrice(o, fx)))
+              ? 'Rates needed for the full ranking.'
+              : 'Complete the offer to see ranks.'
             : 'Including this offer · per ' + t + ' g protein'}
         </small>
         {scope(category)}
         {scope(products, true)}
         {best && products.some((r) => r.id !== p.id) && (
           <small className="leader">
-            {leader} overall · {best.id === p.id ? 'This offer' : best.name} · {metric(best, s)}
+            {leader} overall · {best.id === p.id ? 'This offer' : best.name} · {metric(best, s, fx)}
           </small>
         )}
       </section>
@@ -398,7 +461,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, add, make }: P
                 {r.name} <Preferred active={preferred(data, r)} />
               </b>
               <small>
-                {euro(r.priceCents / 100)} for {r.grams} g · {day(r.priceConfirmedAt)}
+                {packLabel(r, fx)} for {r.grams} g · {day(r.priceConfirmedAt)}
               </small>
               <Limit p={p} refItem={r} detail />
             </div>

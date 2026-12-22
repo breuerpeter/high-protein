@@ -21,7 +21,7 @@ function file(fields: object) {
     [
       JSON.stringify({
         format: 'protein-compare-collection',
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: savedAt,
         ...sample(),
         ...fields,
@@ -33,6 +33,48 @@ function file(fields: object) {
 
 describe('IndexedDB collection', () => {
   beforeEach(() => clear(store))
+
+  it('can open, save and export a full 5 MiB legacy collection after adding currency fields', async () => {
+    const data = JSON.parse(JSON.stringify(sample()))
+    delete data.settings.currency
+    delete data.products[0].priceCurrency
+    const item = { ...data.products[0], starterId: null }
+    data.products = Array.from({ length: 1000 }, (_, i) => ({
+      ...item,
+      id: i === 0 ? id : crypto.randomUUID(),
+    }))
+    const limit = 5 * 1024 * 1024
+    const padding = limit - file({ ...data, schemaVersion: 1 }).size
+    for (const [i, p] of data.products.entries())
+      p.notes = 'x'.repeat(Math.floor(padding / 1000) + Number(i < padding % 1000))
+    const legacy = file({ ...data, schemaVersion: 1 })
+    expect(legacy.size).toBe(limit)
+    await set('collection', { schemaVersion: 1, revision: 1, data }, store)
+    const loaded = await load()
+    const imported = await parseBackup(legacy)
+    expect(loaded.data.products).toHaveLength(1000)
+    expect(await commit(imported, 1)).toBe(2)
+    expect((await parseBackup(file(loaded.data))).products[999]).toEqual(imported.products[999])
+  })
+
+  it('reads legacy euro prices without touching a record until the next successful save', async () => {
+    const data = JSON.parse(JSON.stringify(sample()))
+    delete data.settings.currency
+    delete data.products[0].priceCurrency
+    const row = { schemaVersion: 1, revision: 8, data }
+    await set('collection', row, store)
+    const loaded = await load()
+    expect(loaded.data.settings).toMatchObject({ currency: 'EUR' })
+    expect(loaded.data.products[0]).toMatchObject({
+      priceCurrency: 'EUR',
+      priceCents: 129,
+      priceConfirmedAt: savedAt,
+    })
+    expect(await get('collection', store)).toEqual(row)
+    expect(await parseBackup(file({ ...data, schemaVersion: 1 }))).toEqual(loaded.data)
+    expect(await commit(loaded.data, loaded.revision)).toBe(9)
+    expect(await get('collection', store)).toMatchObject({ schemaVersion: 2, revision: 9, data: loaded.data })
+  })
 
   it('starts empty and round trips an independent snapshot without repricing it', async () => {
     const initial = await load()
@@ -63,7 +105,7 @@ describe('IndexedDB collection', () => {
 
   it.each([
     { schemaVersion: 1, revision: 2, data: { ...sample(), products: [] } },
-    { schemaVersion: 2, revision: 2, data: sample() },
+    { schemaVersion: 3, revision: 2, data: sample() },
     { schemaVersion: 1, revision: 2, data: sample(), pending: true },
   ])('never silently resets a malformed or incompatible store #%#', async (invalid) => {
     await set('collection', invalid, store)
@@ -74,6 +116,29 @@ describe('IndexedDB collection', () => {
 })
 
 describe('backup validation', () => {
+  it('accepts known food groups only on custom categories and preserves ungrouped categories', async () => {
+    const categories = fresh().categories
+    const tofu = { id: 21, name: 'Tofu', basis: 'as sold', ...unknown }
+    for (const custom of [tofu, { ...tofu, group: 'Legumes and soy' }]) {
+      const restored = await parseBackup(file({ categories: [...categories, custom] }))
+      expect(restored.categories.at(-1)).toEqual(custom)
+    }
+    for (const group of ['Invalid', '', null, {}, 'toString']) {
+      await expect(parseBackup(file({ categories: [...categories, { ...tofu, group }] }))).rejects.toThrow()
+    }
+    const changed = [{ ...categories[0], group: 'Nuts' }, ...categories.slice(1)]
+    await expect(parseBackup(file({ categories: changed }))).rejects.toThrow()
+
+    const legacy = JSON.parse(JSON.stringify(sample()))
+    delete legacy.settings.currency
+    delete legacy.products[0].priceCurrency
+    legacy.schemaVersion = 1
+    legacy.categories.push(tofu)
+    expect((await parseBackup(file(legacy))).categories.at(-1)).toEqual(tofu)
+    legacy.categories.at(-1).group = 'Dairy'
+    await expect(parseBackup(file(legacy))).rejects.toThrow()
+  })
+
   it('preserves unknown values, measured zeros, upper bounds and UTC confirmation times', async () => {
     const data = sample()
     data.products.push(
@@ -132,7 +197,7 @@ describe('backup validation', () => {
   })
 
   it('rejects malformed, oversized and invalid UTF-8 files', async () => {
-    for (const bad of ['{', 'null', '[]', ' '.repeat(5 * 1024 * 1024) + (await file({}).text())]) {
+    for (const bad of ['{', 'null', '[]', ' '.repeat(6 * 1024 * 1024) + (await file({}).text())]) {
       await expect(parseBackup(new File([bad], 'bad.json'))).rejects.toThrow()
     }
     const [prefix, suffix] = (await file({}).text()).split('ja! Skyr Natur')
@@ -142,7 +207,8 @@ describe('backup validation', () => {
 
   it.each([
     { format: 'other' },
-    { schemaVersion: 2 },
+    { schemaVersion: 3 },
+    { schemaVersion: 1 },
     { exportedAt: '2024-02-30T00:00:00.000Z' },
     { catalogVersion: null },
     { products: null },
@@ -167,6 +233,8 @@ describe('backup validation', () => {
     { grams: 0 },
     { priceCents: 0 },
     { priceCents: 1.99 },
+    { priceCurrency: undefined },
+    { priceCurrency: 'XYZ' },
     { priceConfirmedAt: '2025-03-01' },
     { protein: 0 },
     { protein: 101 },
@@ -200,6 +268,8 @@ describe('backup validation', () => {
 
   it.each([
     { targetGrams: 0 },
+    { currency: undefined },
+    { currency: 'XYZ' },
     { targetGrams: 26 },
     { targetGrams: 65 },
     { sort: 'rating' },
