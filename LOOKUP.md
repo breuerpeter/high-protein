@@ -10,7 +10,7 @@ Scanning and matching saved barcodes stay on the device. Native detection requir
 
 ### Release check
 
-In Compare, type Skyr. Expect only local results and no network request. Press Search or tap the arrow. Expect one POST to `/api/off/search` with the query and page number, then up to ten results alongside local matches. My Products and the starter catalog always filter locally.
+In Compare or My Products → Add product, type Skyr. Expect only local results and no network request. Press Search or tap the arrow. Expect one POST to `/api/off/search` with the query and page number, then up to ten results alongside local matches. The collection list and starter catalog always filter locally.
 
 Select a result, scan a barcode or submit a typed code. A saved match opens locally. For an unknown code, expect one POST to `/api/off/product` with just the code when online. The app opens an editable draft with attribution and an empty price. Check the original package. A real label can have inconsistent category tags or incomplete data. Offline, the form opens immediately for manual entry. Editing a field while a lookup runs cancels that lookup.
 
