@@ -11,14 +11,6 @@ import Settings from './Settings'
 import Offer from './Offer'
 import './style.css'
 
-const consentKey = 'off-consent'
-function readConsent() {
-  try {
-    return localStorage.getItem(consentKey) === 'yes'
-  } catch {
-    return false
-  }
-}
 function App() {
   const [store, setStore] = useState<{ data: Data; revision: number }>()
   const [temporary, setTemporary] = useState(false)
@@ -29,7 +21,6 @@ function App() {
   const [usual, setUsual] = useState(false)
   const [draft, setDraft] = useState<Draft>()
   const [held, setHeld] = useState<Draft>()
-  const [consent, setAllowed] = useState(readConsent)
   const [online, setOnline] = useState(navigator.onLine)
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -85,26 +76,6 @@ function App() {
   function cancelRequest() {
     request.current?.abort()
     setLoading(false)
-  }
-  function setConsent(yes: boolean) {
-    setAllowed(yes)
-    if (!yes) cancelRequest()
-    try {
-      localStorage.setItem(consentKey, yes ? 'yes' : 'no')
-    } catch {
-      /* consent lasts this session */
-    }
-  }
-  function allow() {
-    if (consent) return true
-    if (
-      !confirm(
-        'Allow online lookup on this device? Only the barcode or search terms and page you request go through this app to Open Food Facts. You can turn this off in Settings.',
-      )
-    )
-      return false
-    setConsent(true)
-    return true
   }
   async function write(next: Data) {
     if (writing.current || conflict) return false
@@ -170,7 +141,7 @@ function App() {
     window.scrollTo(0, 0)
   }
   async function lookup(d: Draft) {
-    if (!online || !allow()) return
+    if (!online) return
     cancelRequest()
     const controller = new AbortController()
     request.current = controller
@@ -207,7 +178,7 @@ function App() {
       if (!controller.signal.aborted) setLoading(false)
     }
   }
-  function useCode(barcode: string, remote: boolean) {
+  function useCode(barcode: string) {
     const local = findMatch(data, { barcode })
     if (local) {
       choose(local)
@@ -216,7 +187,7 @@ function App() {
     const d = start({ ...blank(), barcode }, true)
     change(d)
     window.scrollTo(0, 0)
-    if (remote) void lookup(d)
+    void lookup(d)
   }
   async function submit(action: Action) {
     if (!draft || draft.receipt || stale) return
@@ -368,7 +339,6 @@ function App() {
             cancel={finish}
             code={useCode}
             online={online}
-            allow={allow}
             toggle={toggle}
           />
         )}
@@ -379,8 +349,6 @@ function App() {
           write={write}
           close={() => setSettings(false)}
           reset={reset}
-          consent={consent}
-          setConsent={setConsent}
           temporary={temporary}
           failure={error}
         />

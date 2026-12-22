@@ -114,7 +114,7 @@ function categoryHint(name: string, tags: unknown) {
     /erdnüsse|\bpeanuts?\b/i,
   ]
   const matches = patterns.flatMap((pattern, id) => (pattern.test(hint) ? [id] : []))
-  const drained = matches.includes(9) || /drain|abtropf|canned|konserv/i.test(hint)
+  const drained = matches.includes(9) || /drain|abtropf|\bcanned\b|konserv/i.test(hint)
   return { category: matches.length === 1 ? matches[0] : -1, drained }
 }
 

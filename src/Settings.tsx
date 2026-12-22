@@ -9,21 +9,10 @@ type Props = {
   close: () => void
   write: Write
   reset: () => void
-  consent: boolean
-  setConsent: (yes: boolean) => void
   temporary: boolean
   failure: string
 }
-export default function Settings({
-  data,
-  close,
-  write,
-  reset,
-  consent,
-  setConsent,
-  temporary,
-  failure,
-}: Props) {
+export default function Settings({ data, close, write, reset, temporary, failure }: Props) {
   const [weights, setWeights] = useState(data.settings.weights)
   const [backup, setBackup] = useState<Data>()
   const [error, setError] = useState('')
@@ -38,7 +27,6 @@ export default function Settings({
       ) &&
       (await write(next))
     ) {
-      if (next !== backup) setConsent(false)
       reset()
     }
   }
@@ -132,13 +120,10 @@ export default function Settings({
         )}
       </section>
       <section className="settings">
-        <label className="line">
-          <h3>Online lookup</h3>
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-        </label>
+        <h3>Product data</h3>
         <small>
-          Only an explicit lookup sends the barcode or search terms and page through this app to Open Food
-          Facts. Camera frames and saved products stay on this device.
+          Submitted searches and unknown barcodes go to Open Food Facts when online. Camera images, prices and
+          your collection stay on this device.
         </small>
         <Credit />
       </section>

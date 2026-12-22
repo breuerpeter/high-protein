@@ -18,7 +18,7 @@ async function typeBarcode(page: Page) {
   await button(page, 'Use barcode').click()
 }
 
-test('online results need consent, import only the chosen label and never import a price', async ({
+test('submitting a search needs no dialog, imports only the chosen label and never imports a price', async ({
   page,
 }) => {
   const calls: unknown[] = []
@@ -31,16 +31,15 @@ test('online results need consent, import only the chosen label and never import
     })
   })
   await page.goto('/')
+  const dialogs: string[] = []
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.message())
+    return dialog.dismiss()
+  })
   const input = page.getByRole('searchbox')
   await input.pressSequentially('Test Skyr')
-  const search = button(page, 'Search Open Food Facts')
-  await expect(search).toBeVisible()
   expect(calls).toEqual([])
-  page.once('dialog', (dialog) => dialog.dismiss())
-  await search.click()
-  expect(calls).toEqual([])
-  page.once('dialog', (dialog) => dialog.accept())
-  await search.click()
+  await input.press('Enter')
   const result = page.getByRole('button', { name: /Test Skyr.*Unknown brand/ })
   await expect(result).toHaveCount(1)
   expect(calls).toEqual([['POST', '/api/off/search', { query: 'Test Skyr', page: 1 }]])
@@ -55,6 +54,39 @@ test('online results need consent, import only the chosen label and never import
   await button(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
   expect(calls).toHaveLength(2)
+  expect(dialogs).toEqual([])
+  await button(page, 'Settings').click()
+  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('checkbox', { name: /Online lookup/i })).toHaveCount(0)
+})
+
+test('a submitted name keeps the local match and shows online results without a separate search step', async ({
+  page,
+}) => {
+  const calls: unknown[] = []
+  await page.route('**/api/off/*', (route) => {
+    calls.push(route.request().postDataJSON())
+    return route.fulfill({ json: { products: [hit] } })
+  })
+  await page.goto('/')
+  const input = page.getByRole('searchbox')
+  await input.fill('Arla Skyr Natur')
+  const local = page.locator('.product-row').filter({ hasText: 'Arla Skyr Natur' })
+  await expect(local).toBeVisible()
+  expect(calls).toEqual([])
+  const submit = button(page, 'Search Open Food Facts')
+  await expect(submit).toBeInViewport()
+  await submit.click()
+  await expect(page.getByRole('button', { name: /Test Skyr.*Unknown brand/ })).toBeVisible()
+  await expect(local).toBeVisible()
+  await button(page, 'Clear search').click()
+  await expect(input).toBeFocused()
+  await expect(page.getByText('Test Skyr')).toHaveCount(0)
+  await button(page, 'My Products').click()
+  await page.getByRole('searchbox').fill('Skyr')
+  await page.getByRole('searchbox').press('Enter')
+  await expect(page.getByText('No products yet')).toBeVisible()
+  expect(calls).toEqual([{ query: 'Arla Skyr Natur', page: 1 }])
 })
 
 test('an edit during lookup wins over a late response and keeps the original code', async ({ page }) => {
@@ -69,12 +101,10 @@ test('an edit during lookup wins over a late response and keeps the original cod
     await route.fulfill({ json: { product: label } })
   })
   await page.goto('/')
-  await typeBarcode(page)
-  expect(calls).toBe(0)
-  page.once('dialog', (dialog) => dialog.accept())
   const pending = page.waitForRequest('**/api/off/product')
-  await button(page, 'Look up barcode online').click()
+  await typeBarcode(page)
   await pending
+  await expect(page.getByRole('heading', { name: 'Looking up barcode…' })).toBeVisible()
   await expect(button(page, 'Cancel lookup')).toBeVisible()
   const cancelled = page.waitForEvent('requestfailed', {
     predicate: (req) => req.url().endsWith('/api/off/product'),
@@ -102,9 +132,7 @@ for (const failure of ['network', '429', '404']) {
     })
     await page.goto('/')
     await typeBarcode(page)
-    page.once('dialog', (dialog) => dialog.accept())
     const lookup = button(page, 'Look up barcode online')
-    await lookup.click()
     await expect(
       page.getByText(failure === '429' ? /Try again in/ : /Enter the label manually/i),
     ).toBeVisible()
@@ -130,10 +158,10 @@ for (const failure of ['network', '429', '404']) {
 test('lookup fills missing fields while retaining prior package corrections', async ({ page }) => {
   await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
   await page.goto('/')
-  await typeBarcode(page)
+  await button(page, 'Enter manually').click()
+  await field(page, 'Barcode').fill(code)
   await field(page, 'Name').fill('Different label')
   await field(page, 'Usable grams').fill('500')
-  page.once('dialog', (dialog) => dialog.accept())
   await button(page, 'Look up barcode online').click()
   await expect(page.getByRole('link', { name: 'Open Food Facts' }).first()).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Different label' })).toBeVisible()

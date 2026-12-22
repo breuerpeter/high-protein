@@ -2,6 +2,8 @@
 
 Compare a supermarket offer with your preferred product, the rest of its category and your entire collection. The app uses euros and a common protein amount. You can try several prices and discard the offer without saving it.
 
+In Compare, scan or submit a barcode to open a saved match immediately. For an unknown code the app checks Open Food Facts when online. Type to filter local products, then press Search or tap the arrow to include online results. You can enter the label by hand at any time.
+
 ## Run locally
 
 Use Node 24 and npm. From the repository root, run `npm ci`, then `npm run dev` for the UI. Use the production build on localhost for service workers and camera tests. No account or API is needed for comparisons.
@@ -31,7 +33,7 @@ For an integrated Pages preview, copy `.dev.vars.example` to `.dev.vars`, then r
 
 Open the production origin online. In Android Chrome, use the menu to install the app. In iPhone Safari, use Share → Add to Home Screen → Open as Web App. Launch from the icon once online and wait for **Ready offline**. Finish or discard drafts before choosing **Update app**.
 
-Use **Settings → Export backup** regularly and before changing origins or clearing browser data. Anyone using the profile or reading the unencrypted file can see the collection. Separate devices, profiles, installed apps and preview URLs may have separate stores. In the destination, use **Choose backup**, check the product count, export the current collection, then confirm **Restore backup**. A valid V1 UTF-8 JSON file up to 5 MiB replaces the collection atomically. Drafts and lookup consent are excluded. There is no sync. In a temporary session, export before closing.
+Use **Settings → Export backup** regularly and before changing origins or clearing browser data. Anyone using the profile or reading the unencrypted file can see the collection. Separate devices, profiles, installed apps and preview URLs may have separate stores. In the destination, use **Choose backup**, check the product count, export the current collection, then confirm **Restore backup**. A valid V1 UTF-8 JSON file up to 5 MiB replaces the collection atomically. Drafts are excluded. There is no sync. In a temporary session, export before closing.
 
 ## Release to Cloudflare Pages Free
 

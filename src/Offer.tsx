@@ -233,7 +233,14 @@ export default function Offer({
           <div className="product-title">
             <Mark category={p.category} />
             <div className="grow">
-              <h1>{p.name || (p.barcode ? 'Not saved yet — enter label' : 'Enter product label')}</h1>
+              <h1 aria-live="polite">
+                {p.name ||
+                  (loading
+                    ? 'Looking up barcode…'
+                    : p.barcode
+                      ? 'Not saved yet — enter label'
+                      : 'Enter product label')}
+              </h1>
               {!editing && (
                 <>
                   <small>

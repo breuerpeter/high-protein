@@ -4,7 +4,6 @@ import {
   Barcode,
   ChevronRight,
   ChevronDown,
-  Globe,
   Ellipsis,
   PenLine,
   Plus,
@@ -50,10 +49,9 @@ type Props = {
   usual: boolean
   online: boolean
   choose: (item?: Product, edit?: boolean) => void
-  code: (code: string, lookup: boolean) => void
+  code: (code: string) => void
   add: () => void
   cancel: () => void
-  allow: () => boolean
   toggle: (p: Product) => void
 }
 function normalized(s: string) {
@@ -69,10 +67,10 @@ export default function Browse({
   code,
   add,
   cancel,
-  allow,
   toggle,
 }: Props) {
   const [query, setQuery] = useState('')
+  const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
   const [catalog, setCatalog] = useState(false)
   const [menu, setMenu] = useState<Product>()
@@ -87,7 +85,8 @@ export default function Browse({
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const all = visibleProducts(data)
-  const preview = !mine && !catalog && !text
+  const compare = !mine && !catalog
+  const preview = compare && !text
   const savedPreview = preview && products.length > 0
   const inventory = mine
     ? products
@@ -120,7 +119,6 @@ export default function Browse({
       setError('Offline. Search saved products or enter the label.')
       return
     }
-    if (!allow()) return
     clear()
     const r = new AbortController()
     request.current = r
@@ -143,7 +141,7 @@ export default function Browse({
       return
     }
     setScan(undefined)
-    code(value, false)
+    code(value)
   }
   const showAll = () => {
     setQuery('')
@@ -158,6 +156,7 @@ export default function Browse({
     </button>
   )
   const isBarcode = /^\d+$/.test(text)
+  const canSubmit = compare && (isBarcode || text.length >= 2)
   const title = mine
     ? 'My Products'
     : usual
@@ -185,11 +184,23 @@ export default function Browse({
         )}
       </div>
       <div className="capture">
-        <div className="search">
+        <form
+          className="search"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (!text || loading) return
+            searchInput.current?.blur()
+            if (compare && isBarcode) useCode(text)
+            else if (shown.length === 1 && (!canSubmit || !online)) choose(shown[0])
+            else if (canSubmit) void search(1)
+          }}
+        >
           <Search size={21} />
           <input
+            ref={searchInput}
             aria-label="Search products"
             type="search"
+            enterKeyHint="search"
             autoComplete="off"
             placeholder={
               mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products or barcode'
@@ -199,27 +210,33 @@ export default function Browse({
               clear()
               setQuery(e.target.value)
             }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                if (isBarcode && !mine) useCode(text)
-                else if (shown.length === 1) choose(shown[0])
-              }
-            }}
           />
           {query && (
             <button
+              type="button"
               className="icon"
               aria-label="Clear search"
               onClick={() => {
                 clear()
                 setQuery('')
+                searchInput.current?.focus()
               }}
             >
               <X size={18} />
             </button>
           )}
-        </div>
-        {!mine && !catalog && (
+          {canSubmit && (isBarcode || online) && (
+            <button
+              type="submit"
+              className="icon search-submit"
+              disabled={loading}
+              aria-label={isBarcode ? 'Use barcode' : 'Search Open Food Facts'}
+            >
+              <ArrowRight />
+            </button>
+          )}
+        </form>
+        {compare && (
           <button
             className="primary scan"
             onClick={() => {
@@ -231,7 +248,7 @@ export default function Browse({
           </button>
         )}
       </div>
-      {!mine && !catalog && (
+      {compare && (
         <div className="entry-actions">
           <button onClick={() => choose()}>
             <PenLine size={17} />
@@ -375,28 +392,15 @@ export default function Browse({
           </div>
         </>
       )}
-      {text && !mine && !catalog && (
+      {text && compare && (
         <section className="remote">
-          {isBarcode ? (
-            <button className="secondary" onClick={() => useCode(text)}>
-              Use barcode
-            </button>
-          ) : (
-            text.length >= 2 &&
-            text.length <= 80 && (
-              <button className="secondary" disabled={loading} onClick={() => search(1)}>
-                <Globe size={17} />
-                Search Open Food Facts
-              </button>
-            )
-          )}
-          {loading && <button onClick={clear}>Cancel lookup</button>}
+          {loading && <button onClick={clear}>Searching… Cancel</button>}
           {hits && (
             <>
               <Credit />
               {hits.length === 0 && <p>No matches on this page.</p>}
               {hits.map((h) => (
-                <button key={h.code} className="item" onClick={() => code(h.code, true)}>
+                <button key={h.code} className="item" onClick={() => code(h.code)}>
                   <span>
                     <b>{h.name || 'Unnamed product'}</b>
                     <small>

@@ -18,6 +18,9 @@ async function typeCode(page: Page) {
 }
 
 async function saveLabel(page: Page) {
+  if (await page.evaluate(() => navigator.onLine)) {
+    await page.route('**/api/off/product', (route) => route.fulfill({ status: 404, json: {} }))
+  }
   await typeCode(page)
   await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
   await expect(field(page, 'Barcode')).toHaveValue('012345678905')

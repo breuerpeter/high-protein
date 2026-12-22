@@ -82,15 +82,35 @@ test('cancel and background release the camera', async ({ page }) => {
   await expect.poll(() => trackState(page)).toBe('ended')
 })
 
-test('native detector stops after one valid barcode', async ({ page }) => {
+test('one unknown scan releases the camera, looks up the code once and focuses price', async ({ page }) => {
+  const requests: unknown[] = []
+  await page.route('**/api/off/*', (route) => {
+    requests.push(route.request().postDataJSON())
+    return route.fulfill({
+      json: {
+        product: {
+          code: '96385074',
+          product_name_de: 'Scanned Skyr',
+          quantity: '450 g',
+          nutrition_data_per: '100g',
+          nutriments: { proteins_100g: 11, 'energy-kcal_100g': 63 },
+        },
+      },
+    })
+  })
   await camera(page, '', true)
   await page.goto('/')
   await scan(page)
-  await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Scanned Skyr' })).toBeVisible()
+  const price = page.getByLabel('Offer price', { exact: true })
+  await expect(price).toBeFocused()
+  await expect(price).toHaveValue('')
+  expect(requests).toEqual([{ code: '96385074' }])
   expect(await trackState(page)).toBe('ended')
 })
 
 test('permission denied leaves manual codes available and validates check digits', async ({ page }) => {
+  await page.route('**/api/off/product', (route) => route.fulfill({ status: 404, json: {} }))
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
       throw new DOMException('Denied', 'NotAllowedError')

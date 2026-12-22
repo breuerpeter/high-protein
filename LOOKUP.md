@@ -10,7 +10,9 @@ Scanning and matching saved barcodes stay on the device. Native detection requir
 
 ### Release check
 
-Search for Skyr. No request should leave the page until you explicitly search Open Food Facts and grant consent. Inspect the network panel for a single POST to `/api/off/search` and up to ten results. Select a result with an unsaved barcode. Expect one POST to `/api/off/product`, an editable label with attribution, a blank price and an unchanged collection. Check the original package. A real label test can return odd names or inconsistent category tags.
+In Compare, type Skyr. Expect only local results and no network request. Press Search or tap the arrow. Expect one POST to `/api/off/search` with the query and page number, then up to ten results alongside local matches. My Products and the starter catalog always filter locally.
+
+Select a result, scan a barcode or submit a typed code. A saved match opens locally. For an unknown code, expect one POST to `/api/off/product` with just the code when online. The app opens an editable draft with attribution and an empty price. Check the original package. A real label can have inconsistent category tags or incomplete data. Offline, the form opens immediately for manual entry. Editing a field while a lookup runs cancels that lookup.
 
 Both operations returned HTTP 200 with `Cache-Control: no-store` in a local Wrangler Pages preview using the public project contact above. The client parsed ten search results and one product label. That check covered the provider, Functions and adapter. Verify each deployed hostname separately.
 
