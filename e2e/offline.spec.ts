@@ -1,0 +1,257 @@
+import { test, expect, type Page } from '@playwright/test'
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+
+async function expectReady(page: Page) {
+  await expect(page.getByText('Ready offline', { exact: true }).first()).toBeVisible()
+  expect(await page.evaluate(() => navigator.serviceWorker.controller?.state)).toBe('activated')
+}
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
+const product = 'Local Skyr'
+
+async function typeCode(page: Page) {
+  await button(page, 'Type barcode').click()
+  await field(page, 'Barcode').fill('012345678905')
+  await button(page, 'Use barcode').click()
+}
+
+async function saveLabel(page: Page) {
+  await typeCode(page)
+  await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
+  await expect(field(page, 'Barcode')).toHaveValue('012345678905')
+  await field(page, 'Name').fill(product)
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: 'Skyr' })
+  await field(page, 'Usable grams').fill('500')
+  await field(page, 'Protein (g)').fill('10.6')
+  await field(page, 'Energy (kcal)').fill('65')
+  await field(page, 'Offer price').fill('1.29')
+  await button(page, 'Make preferred').click()
+  await button(page, 'Done').click()
+}
+
+test('a label saved after an offline cold start matches locally on the next launch', async ({
+  context,
+  page,
+}) => {
+  await page.goto('/')
+  await expectReady(page)
+  await page.close()
+  await context.setOffline(true)
+  const first = await context.newPage()
+  await first.goto('/')
+  await expectReady(first)
+  await saveLabel(first)
+  await first.close()
+  const second = await context.newPage()
+  await second.goto('/')
+  await expectReady(second)
+  await typeCode(second)
+  await expect(second.getByRole('heading', { name: product })).toBeVisible()
+  await expect(field(second, 'Offer price')).toHaveValue('1.29')
+  await field(second, 'Offer price').fill('0.99')
+  await expect(second.getByText('€0.14 cheaper · Same calories')).toBeVisible()
+  await button(second, 'Discard').click()
+  await button(second, 'My Products').click()
+  await expect(second.locator('.product-row')).toHaveCount(1)
+  await expect(second.locator('.product-row')).toContainText('€1.29')
+  await expect(button(second, 'Unset preferred ' + product)).toBeVisible()
+})
+
+test('an active worker alone cannot promise offline readiness when storage is blocked', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'indexedDB', { value: undefined }))
+  await page.goto('/')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
+  await expect(page.getByText(/Storage unavailable/)).toBeVisible()
+  await expect(page.getByText('Ready offline', { exact: true })).toHaveCount(0)
+  await saveLabel(page)
+  await button(page, 'Settings').click()
+  const pending = page.waitForEvent('download')
+  await button(page, 'Export backup').click()
+  const stream = await (await pending).createReadStream()
+  const content = await stream.toArray()
+  const backup = JSON.parse(Buffer.concat(content).toString('utf8'))
+  expect(backup.products).toMatchObject([{ name: product, priceCents: 129, barcode: '012345678905' }])
+  await page.reload()
+  await button(page, 'My Products').click()
+  await expect(page.getByText('No products yet')).toBeVisible()
+})
+
+test('the installed shell opens in a new tab offline and never handles API requests', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/')
+  await expectReady(page)
+  const cached = await page.evaluate(async () => {
+    const paths = []
+    for (const name of await caches.keys()) {
+      for (const request of await (await caches.open(name)).keys()) paths.push(new URL(request.url).pathname)
+    }
+    return paths
+  })
+  expect(cached).toEqual(
+    expect.arrayContaining([
+      '/manifest.webmanifest',
+      '/icon-192.png',
+      '/icon-512.png',
+      '/maskable.png',
+      '/apple-touch-icon.png',
+      '/index.html',
+      expect.stringMatching(/\.js$/),
+      expect.stringMatching(/\.css$/),
+      expect.stringMatching(/\.woff2$/),
+    ]),
+  )
+  expect(cached.some((path) => path.startsWith('/api/'))).toBe(false)
+  await page.close()
+  await context.setOffline(true)
+  const cold = await context.newPage()
+  const response = await cold.goto('/')
+  expect(response?.fromServiceWorker()).toBe(true)
+  await expectReady(cold)
+  const manifestPage = await context.newPage()
+  const manifest = await manifestPage.goto('/manifest.webmanifest')
+  expect(await manifest?.json()).toMatchObject({
+    name: 'Protein Compare',
+    display: 'standalone',
+    start_url: '/',
+  })
+  await expect(cold.goto('/api/off/search')).rejects.toThrow()
+})
+
+// A separate localhost origin serves the production output, with controllable release failures.
+// Routing SW installation through Playwright request mocks is not reliable across browsers.
+test('a failed release leaves the active version intact, then a valid one waits for approval', async ({
+  page,
+  baseURL,
+}) => {
+  let release = 'initial'
+  const server = createServer(async (req, res) => {
+    const path = req.url ?? '/'
+    const upstream = await fetch(baseURL + path)
+    res.writeHead(upstream.status, {
+      'content-type': upstream.headers.get('content-type') ?? 'application/octet-stream',
+      'cache-control': 'no-store',
+    })
+    if (path === '/sw.js') {
+      const source = await upstream.text()
+      if (release === 'broken') res.end(source.replace('maskable.png', 'missing-upgrade.png'))
+      else if (release === 'valid') res.end(source + '\n// valid release')
+      else res.end(source)
+    } else if (path === '/maskable.png' && release === 'damaged') {
+      res.end('<html>Unexpected fallback content</html>')
+    } else res.end(new Uint8Array(await upstream.arrayBuffer()))
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  try {
+    const address = server.address()
+    if (!address || typeof address === 'string') throw Error('Missing local server address')
+    await page.goto(`http://127.0.0.1:${address.port}/`)
+    await expectReady(page)
+    await saveLabel(page)
+    // A worker can remain registered while an asset is evicted. A 200 response
+    // with an incorrect body must not restore the readiness indicator.
+    release = 'damaged'
+    await page.evaluate(async () => {
+      for (const name of await caches.keys()) {
+        const cache = await caches.open(name)
+        await cache.delete('/maskable.png', { ignoreSearch: true })
+      }
+    })
+    await page.reload()
+    const retry = page.getByRole('button', { name: /retry/i }).first()
+    await expect(retry).toBeVisible()
+    await expect(page.getByText('Ready offline', { exact: true })).toHaveCount(0)
+    release = 'initial'
+    await retry.click()
+    await expectReady(page)
+    const update = () =>
+      page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.ready
+        const worker = new Promise<ServiceWorker>((resolve) => {
+          registration.addEventListener('updatefound', () => resolve(registration.installing!), {
+            once: true,
+          })
+        })
+        await registration.update()
+        const next = await worker
+        return new Promise<ServiceWorkerState>((resolve) => {
+          const check = () => {
+            if (next.state !== 'installing') resolve(next.state)
+          }
+          next.addEventListener('statechange', check)
+          check()
+        })
+      })
+    await typeCode(page)
+    await expect(field(page, 'Offer price')).toHaveValue('1.29')
+    await field(page, 'Offer price').fill('0.99')
+    release = 'broken'
+    expect(await update()).toBe('redundant')
+    await expect(field(page, 'Offer price')).toHaveValue('0.99')
+    release = 'valid'
+    expect(await update()).toBe('installed')
+    const install = button(page, 'Update app')
+    await expect(install).toBeDisabled()
+    await expect(field(page, 'Offer price')).toHaveValue('0.99')
+    await button(page, 'Discard').click()
+    await expect(install).toBeEnabled()
+    await Promise.all([page.waitForEvent('load'), install.click()])
+    await expectReady(page)
+    await expect(install).toHaveCount(0)
+    await button(page, 'My Products').click()
+    await expect(page.locator('.product-row')).toHaveCount(1)
+    await expect(page.locator('.product-row')).toContainText('€1.29')
+    await expect(button(page, 'Unset preferred ' + product)).toBeVisible()
+  } finally {
+    server.close()
+    server.closeAllConnections()
+  }
+})
+
+test('close the entire browser, reopen offline, save, and reopen again', async ({
+  playwright,
+  baseURL,
+}, info) => {
+  const engine = process.env.COLD_WEBKIT ? playwright.webkit : playwright.chromium
+  const launch = () =>
+    engine.launchPersistentContext(info.outputPath('profile'), {
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+      executablePath: process.env.WEBKIT_EXECUTABLE,
+    })
+  let context = await launch()
+  async function open(offline: boolean) {
+    await context.setOffline(offline)
+    const tab = context.pages()[0] ?? (await context.newPage())
+    await tab.goto(baseURL!)
+    await expectReady(tab)
+    return tab
+  }
+  try {
+    const tab = await open(false)
+    await saveLabel(tab)
+    await context.close()
+    context = await launch()
+    const cold = await open(true)
+    await typeCode(cold)
+    await expect(field(cold, 'Offer price')).toHaveValue('1.29')
+    await field(cold, 'Offer price').fill('0.99')
+    cold.once('dialog', (d) => d.accept())
+    await cold.getByRole('button', { name: /Update saved price/ }).click()
+    await button(cold, 'Done').click()
+    await context.close()
+    context = await launch()
+    const next = await open(true)
+    await typeCode(next)
+    await expect(field(next, 'Offer price')).toHaveValue('0.99')
+  } finally {
+    await context.close()
+  }
+})

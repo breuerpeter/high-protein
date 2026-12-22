@@ -1,0 +1,394 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+import type { Data } from '../src/model'
+
+const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()
+const input = (page: Page, name: string) => page.getByLabel(name, { exact: true })
+const price = (page: Page) => input(page, 'Offer price')
+const rows = (page: Page) => page.locator('.product-row')
+
+async function open(page: Page, name: string) {
+  await page.getByRole('searchbox').fill(name)
+  const item = rows(page).filter({ hasText: name }).locator('.item')
+  await expect(item).toHaveCount(1)
+  await item.click()
+}
+
+async function saveStarter(page: Page, name = 'ja! Skyr Natur', amount = '1.29', preferred = true) {
+  await open(page, name)
+  await expect(price(page)).toHaveValue('')
+  await price(page).fill(amount)
+  await click(page, preferred ? 'Make preferred' : 'Save product')
+  await click(page, 'Done')
+}
+
+type Backup = Data & { format: string; schemaVersion: number; exportedAt: string }
+async function exportBackup(page: Page): Promise<Backup> {
+  await click(page, 'Settings')
+  const download = page.waitForEvent('download')
+  await click(page, 'Export backup')
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^protein-compare-\d{4}-\d{2}-\d{2}\.json$/)
+  const backup = JSON.parse(await readFile(await file.path(), 'utf8'))
+  await click(page, 'Close')
+  return backup
+}
+
+async function preview(page: Page, backup: Backup) {
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'collection.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(backup)),
+  })
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+})
+
+test('offline barcode entry, private drafts, invalid restore, reset and recovery', async ({
+  context,
+  page,
+}) => {
+  await expect(page.getByText('Ready offline', { exact: true }).first()).toBeVisible()
+  await context.setOffline(true)
+  await page.reload()
+  const requests: string[] = []
+  page.on('request', (request) => {
+    if (request.url().includes('/api/')) requests.push(request.url())
+  })
+  await click(page, 'Type barcode')
+  await input(page, 'Barcode').fill('034000470693')
+  await click(page, 'Use barcode')
+  await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
+  await page
+    .getByRole('combobox', { name: 'Category', exact: true })
+    .selectOption({ label: 'Whey concentrate' })
+  await input(page, 'Usable grams').fill('1000')
+  await input(page, 'Protein (g)').fill('80')
+  await input(page, 'Energy (kcal)').fill('372')
+  await price(page).fill('18,75')
+  await expect(page.locator('.metrics')).toContainText('€0.59')
+  await input(page, 'Name').fill('Vanille – Großpackung')
+  await click(page, 'Make preferred')
+  await click(page, 'Done')
+
+  await page.reload()
+  await page.getByRole('searchbox').fill('00034000470693')
+  await page.getByRole('searchbox').press('Enter')
+  await expect(price(page)).toHaveValue('18.75')
+  await price(page).fill('15')
+  const backup = await exportBackup(page)
+  expect(backup).toMatchObject({
+    format: 'protein-compare-collection',
+    schemaVersion: 1,
+    products: [{ name: 'Vanille – Großpackung', barcode: '034000470693', priceCents: 1875, category: 4 }],
+    preferred: { 4: backup.products[0].id },
+  })
+  expect(backup.categories).toHaveLength(13)
+  expect(Object.keys(backup).sort()).toEqual([
+    'catalogVersion',
+    'categories',
+    'exportedAt',
+    'format',
+    'preferred',
+    'products',
+    'schemaVersion',
+    'settings',
+  ])
+  await expect(price(page)).toHaveValue('15.00')
+  await click(page, 'Discard')
+  await click(page, 'Settings')
+  await preview(page, { ...backup, preferred: { 0: backup.products[0].id } })
+  await expect(page.getByText(/missing or belongs to another category/)).toBeVisible()
+  await click(page, 'Close')
+  expect((await exportBackup(page)).products).toEqual(backup.products)
+  await click(page, 'Settings')
+  page.once('dialog', (dialog) => dialog.accept())
+  await click(page, 'Reset personal data')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  expect((await exportBackup(page)).products).toEqual([])
+  await click(page, 'Settings')
+  await preview(page, backup)
+  await expect(page.getByRole('dialog')).toContainText(/1 product/)
+  page.once('dialog', (dialog) => dialog.accept())
+  await click(page, 'Restore backup')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  const restored = await exportBackup(page)
+  expect(restored.products).toEqual(backup.products)
+  expect(restored.preferred).toEqual(backup.preferred)
+  expect(restored.settings).toEqual(backup.settings)
+  expect(requests).toEqual([])
+})
+
+test('personal collections and preferences stay in their own browser profiles', async ({ browser, page }) => {
+  await saveStarter(page)
+  const other = await browser.newContext()
+  try {
+    const separate = await other.newPage()
+    await separate.goto(page.url())
+    await click(separate, 'My Products')
+    await expect(separate.getByText('No products yet')).toBeVisible()
+    const empty = await exportBackup(separate)
+    expect(empty.products).toEqual([])
+    expect(empty.preferred).toEqual({})
+  } finally {
+    await other.close()
+  }
+  await page.reload()
+  await click(page, 'My Products')
+  await expect(rows(page)).toHaveCount(1)
+  await expect(page.getByRole('button', { name: 'Unset preferred ja! Skyr Natur' })).toBeVisible()
+})
+
+test('a saved sale compares to its old price, can reset, then updates exactly once', async ({ page }) => {
+  await saveStarter(page)
+  const before = await exportBackup(page)
+  const saved = before.products[0]
+  expect(saved.priceConfirmedAt).toMatch(/Z$/)
+  await open(page, 'ja! Skyr Natur')
+  await expect(price(page)).toHaveValue('1.29')
+  await price(page).fill('0.99')
+  await expect(page.locator('.comparison')).toContainText('€0.14 cheaper')
+  await expect(page.locator('.comparison')).toContainText('Matches at €1.29')
+  await expect(page.locator('.comparison')).toContainText('€1.28 or less')
+  await expect(page.locator('.ranking')).toHaveCount(0)
+  await click(page, 'Reset price')
+  await expect(price(page)).toHaveValue('1.29')
+  await expect(page.getByText('Same cost and calories')).toBeVisible()
+  await price(page).fill('0.99')
+  await click(page, 'Discard')
+  expect((await exportBackup(page)).products).toEqual(before.products)
+  await open(page, 'ja! Skyr Natur')
+  await price(page).fill('0.99')
+  const update = page.getByRole('button', { name: /Update saved price/ })
+  page.once('dialog', (d) => d.accept())
+  await update.click()
+  await expect(page.locator('.comparison')).toContainText('€0.14 cheaper')
+  await expect(update).toHaveCount(0)
+  await click(page, 'Done')
+  await page.reload()
+  const after = await exportBackup(page)
+  expect(after.products).toHaveLength(1)
+  expect(after.products[0]).toMatchObject({ id: saved.id, priceCents: 99 })
+  expect(after.products[0].priceConfirmedAt).not.toEqual(saved.priceConfirmedAt)
+  expect(after.preferred).toEqual(before.preferred)
+})
+
+test('editing a label, moving a favorite and deleting it never promote another item', async ({ page }) => {
+  await saveStarter(page)
+  await saveStarter(page, 'Arla Skyr Natur', '1.99', false)
+  const before = await exportBackup(page)
+  await click(page, 'My Products')
+  await click(page, 'Manage ja! Skyr Natur')
+  await click(page, 'Edit product')
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: 'Low-fat quark' })
+  await input(page, 'Name').fill('Corrected label')
+  await price(page).fill('0.99')
+  await click(page, 'Update product')
+  await click(page, 'Done')
+  const moved = await exportBackup(page)
+  expect(moved.preferred).toEqual({})
+  expect(moved.products).toHaveLength(2)
+  expect(moved.products.find((p) => p.name === 'Corrected label')).toMatchObject({
+    id: before.products[0].id,
+    category: 1,
+    priceCents: 129,
+    priceConfirmedAt: before.products[0].priceConfirmedAt,
+  })
+  await click(page, 'My Products')
+  await click(page, 'Make preferred Corrected label')
+  await click(page, 'Unset preferred Corrected label')
+  await click(page, 'Make preferred Corrected label')
+  await expect(page.getByRole('button', { name: 'Unset preferred Corrected label' })).toBeVisible()
+  await click(page, 'Manage Corrected label')
+  page.once('dialog', (d) => d.dismiss())
+  await click(page, 'Delete product')
+  await expect(page.getByRole('dialog')).toBeVisible()
+  page.once('dialog', (d) => d.accept())
+  await click(page, 'Delete product')
+  await expect(rows(page)).toHaveCount(1)
+  const remaining = await exportBackup(page)
+  expect(remaining.preferred).toEqual({})
+  expect(remaining.products).toEqual([before.products[1]])
+})
+
+test('manual entry checks bounds, creates an ungrouped category and distinguishes a multipack', async ({
+  page,
+}) => {
+  await click(page, 'Enter manually')
+  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('new')
+  await input(page, 'Category name').fill('Protein snacks')
+  await click(page, 'Use category')
+  await input(page, 'Usable grams').fill('100')
+  await input(page, 'Protein (g)').fill('101')
+  await input(page, 'Energy (kcal)').fill('200')
+  await price(page).fill('1,25')
+  await expect(page.getByRole('button', { name: 'Save product' })).toBeDisabled()
+  await input(page, 'Protein (g)').fill('25')
+  await click(page, 'Save product')
+  await expect(page.getByText('Enter a name before saving.')).toBeVisible()
+  await input(page, 'Name').fill('Protein snack')
+  await input(page, 'Barcode').fill('96385074')
+  await page.getByText('More label fields').click()
+  await input(page, 'Salt').fill('<0,01')
+  await input(page, 'Fiber').fill('0')
+  await input(page, 'Source URL (HTTPS)').fill('http://example.org')
+  await click(page, 'Save product')
+  await expect(page.getByText(/Enter a valid HTTPS link/)).toBeVisible()
+  await input(page, 'Source URL (HTTPS)').fill('https://example.org')
+  await click(page, 'Save product')
+  await click(page, 'Done')
+  const single = await exportBackup(page)
+  expect(single.categories).toHaveLength(14)
+  const category = single.categories.find((c) => c.name === 'Protein snacks')!
+  expect(category.diaas).toBeNull()
+  expect(single.products[0]).toMatchObject({
+    category: category.id,
+    salt: '<0.01',
+    fiber: 0,
+    diaas: null,
+    barcode: '96385074',
+    priceCents: 125,
+  })
+
+  await open(page, 'Protein snack')
+  await click(page, 'Edit label')
+  await input(page, 'Usable grams').fill('300')
+  await expect(page.getByRole('button', { name: 'Update product' })).toBeDisabled()
+  await click(page, 'New variant without the old barcode')
+  await expect(input(page, 'Barcode')).toHaveValue('')
+  await price(page).fill('3.50')
+  await click(page, 'Save product')
+  await click(page, 'Done')
+  const multi = await exportBackup(page)
+  expect(multi.products).toHaveLength(2)
+  expect(multi.products[0]).toEqual(single.products[0])
+  expect(multi.products[1]).toMatchObject({ barcode: '', grams: 300, priceCents: 350, category: category.id })
+  await click(page, 'My Products')
+  await input(page, 'Filter products').selectOption('Dairy')
+  await expect(rows(page)).toHaveCount(0)
+  await input(page, 'Filter products').selectOption({ label: category.name })
+  await expect(rows(page)).toHaveCount(2)
+})
+
+test('filters stay local to My Products and a selected peer survives price edits', async ({ page }) => {
+  await saveStarter(page)
+  await saveStarter(page, 'Arla Skyr Natur', '1.99', false)
+  await saveStarter(page, 'Speisequark', '1.19', false)
+  await saveStarter(page, 'Hähnchen-Brustfilet', '6.79', false)
+  await click(page, 'My Products')
+  await input(page, 'Filter products').selectOption('Dairy')
+  await expect(rows(page)).toHaveCount(3)
+  await input(page, 'Filter products').selectOption('0')
+  await expect(rows(page)).toHaveCount(2)
+  await rows(page).filter({ hasText: 'Arla Skyr Natur' }).locator('.item').click()
+  await price(page).fill('1.10')
+  await expect(page.getByText('1 of 2')).toBeVisible()
+  await expect(page.getByText('2 of 4')).toBeVisible()
+  await page.getByText('All my products', { exact: true }).click()
+  const scope = page.locator('.ranking').filter({ hasText: 'All my products' })
+  await expect(scope.getByRole('button')).toHaveCount(4)
+  await scope.getByRole('button', { name: /Speisequark/ }).click()
+  const comparison = page.locator('.comparison')
+  await expect(comparison).toContainText('€0.11 less to beat it.')
+  await price(page).fill('0.99')
+  await expect(comparison).toContainText('Speisequark')
+  await expect(comparison).toContainText('Already cheaper')
+  await expect(page.getByText('1 of 4')).toBeVisible()
+  await click(page, 'Back to preferred')
+  await expect(comparison).toContainText('ja! Skyr Natur')
+  await input(page, 'Protein target').selectOption('50')
+  await expect(page.locator('.metrics')).toContainText('€1.00')
+  await expect(page.locator('.metrics')).toContainText('286')
+  await expect(page.locator('.metrics')).toContainText('455')
+  await expect(comparison).toContainText('€1.20')
+  await expect(page.getByText('1 of 4')).toBeVisible()
+  await click(page, 'Make preferred')
+  await click(page, 'Done')
+  const backup = await exportBackup(page)
+  expect(backup.settings.targetGrams).toBe(50)
+  const arla = backup.products.find((p) => p.name === 'Arla Skyr Natur')!
+  expect(backup.preferred).toEqual({ 0: arla.id })
+  expect(arla.priceCents).toBe(199)
+  expect(backup.products).toHaveLength(4)
+})
+
+test('two tabs require a review before saving an offer against a newer collection', async ({
+  context,
+  page,
+}) => {
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('1.10')
+  const other = await context.newPage()
+  await other.goto('/')
+  await saveStarter(other)
+  await click(page, 'Save product')
+  await expect(page.getByText(/Saved products changed in another tab/)).toBeVisible()
+  await expect(price(page)).toHaveValue('1.10')
+  expect((await exportBackup(other)).products).toHaveLength(1)
+  await click(page, 'Review changes')
+  await expect(page.locator('.comparison')).toContainText('€0.05 cheaper · 10 fewer kcal')
+  await click(page, 'Save product')
+  await click(page, 'Done')
+  const backup = await exportBackup(page)
+  expect(backup.products).toHaveLength(2)
+  expect(backup.products.map((p) => p.priceCents).sort()).toEqual([110, 129])
+  expect(backup.preferred).toEqual({ 0: backup.products.find((p) => p.name === 'ja! Skyr Natur')!.id })
+})
+
+test('custom balanced weights reject all zero, affect only the index and persist', async ({ page }) => {
+  await saveStarter(page)
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('1.10')
+  await input(page, 'Rank by').selectOption('balanced')
+  const comparison = page.locator('.comparison')
+  await expect(comparison).toContainText('106.6')
+  await click(page, 'Settings')
+  const settings = page.getByRole('dialog')
+  const slider = (name: RegExp) => settings.getByRole('slider', { name })
+  for (const name of [/Price/, /Calories/, /Quality/]) await slider(name).fill('0')
+  await expect(settings.getByRole('button', { name: 'Apply weights' })).toBeDisabled()
+  await slider(/Price/).fill('100')
+  await click(page, 'Apply weights')
+  await expect(settings).toHaveCount(0)
+  // Price-only utility is 45 g/€ divided by (53 g / €1.29), scaled to 100.
+  await expect(comparison).toContainText('109.5')
+  await expect(comparison).toContainText('€0.05 cheaper · 10 fewer kcal')
+  await expect(comparison).toContainText('€1.20')
+  await click(page, 'Discard')
+  await page.reload()
+  expect((await exportBackup(page)).settings).toMatchObject({
+    sort: 'balanced',
+    weights: { price: 100, calories: 0, quality: 0 },
+  })
+})
+test('concurrent edits to the same label require a decision and can reload without losing the price', async ({
+  page,
+  context,
+}) => {
+  await saveStarter(page)
+  const other = await context.newPage()
+  await other.goto('/')
+  for (const tab of [page, other]) {
+    await open(tab, 'ja! Skyr Natur')
+    await click(tab, 'Edit label')
+  }
+  await input(page, 'Energy (kcal)').fill('68')
+  await price(page).fill('0.99')
+  await input(other, 'Protein (g)').fill('10.9')
+  await click(other, 'Update product')
+  await click(other, 'Done')
+  await click(page, 'Update product')
+  await expect(page.getByText(/Saved products changed in another tab/)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Update product' })).toBeDisabled()
+  await click(page, 'Reload latest label')
+  await expect(price(page)).toHaveValue('0.99')
+  await expect(page.locator('.product-title')).toContainText('10.9 g protein')
+  await click(page, 'Edit label')
+  await input(page, 'Energy (kcal)').fill('68')
+  await click(page, 'Update product')
+  await click(page, 'Done')
+  expect((await exportBackup(page)).products[0]).toMatchObject({ kcal: 68, protein: 10.9, priceCents: 129 })
+})

@@ -1,0 +1,92 @@
+import { blank, starters, type Product, type Category, type Data } from './model'
+import { canonical } from './gtin'
+
+export function readNumber(raw: string, max: number, zero = false) {
+  const clean = raw.trim().replace(',', '.')
+  const n = Number(clean)
+  return /^\d+(\.\d+)?$/.test(clean) && (zero ? n >= 0 : n > 0) && n <= max ? n : null
+}
+export function findMatch(data: Data, item: Partial<Product>) {
+  return (
+    data.products.find((p) => p.id === item.id) ??
+    data.products.find(
+      (p) => item.barcode && p.barcode && canonical(p.barcode) === canonical(item.barcode),
+    ) ??
+    data.products.find((p) => item.starterId && p.starterId === item.starterId)
+  )
+}
+export function visibleProducts(data: Data) {
+  return [...data.products, ...starters.filter((p) => !findMatch(data, p))]
+}
+export function changeCategory(p: Product, c: Category): Product {
+  return {
+    ...p,
+    category: c.id,
+    basis: c.basis,
+    diaas: c.diaas,
+    diaasConfidence: c.diaasConfidence,
+    leucineMgPerG: c.leucineMgPerG,
+    leucineConfidence: c.leucineConfidence,
+    origins: {
+      ...p.origins,
+      category: 'Edited',
+      diaas: 'Category estimate',
+      leucineMgPerG: 'Category estimate',
+    },
+  }
+}
+export type Draft = {
+  p: Product
+  base?: Product
+  price: string
+  fields: Record<string, string>
+  invalid: string[]
+  editing: boolean
+  changed: boolean
+  custom?: Category
+  warning?: string
+  peer?: string
+  receipt?: { before: Data; action: string }
+}
+export const asPrice = (cents: number) => (cents / 100).toFixed(2)
+export function start(item?: Product, editing = false): Draft {
+  const p = item ?? blank()
+  const starter = p.id === p.starterId
+  return {
+    p: starter ? { ...p, id: crypto.randomUUID(), priceCents: 0 } : p,
+    base: !starter && p.priceCents ? p : undefined,
+    price: starter || !p.priceCents ? '' : asPrice(p.priceCents),
+    fields: {},
+    invalid: [],
+    editing: editing || !item,
+    changed: false,
+  }
+}
+export type Action = 'prefer' | 'label' | 'price' | 'new'
+export function save(data: Data, p: Product, action: Action): Data {
+  const old = data.products.find((o) => o.id === p.id)
+  const preferred = { ...data.preferred }
+  const now = new Date().toISOString()
+  const product = !old
+    ? { ...p, priceConfirmedAt: now }
+    : action === 'price'
+      ? { ...old, priceCents: p.priceCents, priceConfirmedAt: now }
+      : action === 'label'
+        ? { ...p, priceCents: old.priceCents, priceConfirmedAt: old.priceConfirmedAt }
+        : old
+  if (old && old.category !== product.category && preferred[old.category] === old.id)
+    delete preferred[old.category]
+  if (action === 'prefer') preferred[product.category] = p.id
+  return {
+    ...data,
+    preferred,
+    products: old ? data.products.map((o) => (o.id === p.id ? product : o)) : [...data.products, product],
+  }
+}
+export function remove(data: Data, id: string): Data {
+  return {
+    ...data,
+    products: data.products.filter((p) => p.id !== id),
+    preferred: Object.fromEntries(Object.entries(data.preferred).filter(([, v]) => v !== id)),
+  }
+}

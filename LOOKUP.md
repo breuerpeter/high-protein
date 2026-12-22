@@ -1,0 +1,21 @@
+# Barcode and Open Food Facts lookup
+
+Scanning and matching saved barcodes stay on the device. Native detection requires EAN-8, EAN-13 and UPC-A support. Otherwise the app loads its precached ZXing decoder. The camera needs HTTPS or localhost. Typing a code also supports GTIN-14.
+
+## Enabling online lookup
+
+1. See the [API usage form, terms and rate limits](https://openfoodfacts.github.io/openfoodfacts-server/api/#before-you-start). Open Food Facts asks operators to describe their use.
+2. Set `OFF_CONTACT=https://github.com/breuerpeter/high-protein` in the preview and production Pages Functions environments or in an ignored local `.dev.vars`. Use a reachable public project page or a designated contact email. This value goes to Open Food Facts in the User-Agent. Its [OpenAPI userAgentAuth definition](https://github.com/openfoodfacts/openfoodfacts-server/blob/main/docs/api/ref/api.yaml) accepts a URL or contact info. Never put secrets in this setting.
+3. Build and run `npm run pages`. With a static-only server or an absent binding, the shopper can still enter the label. An unconfigured Function returns HTTP 503 for otherwise valid inputs.
+
+### Release check
+
+Search for Skyr. No request should leave the page until you explicitly search Open Food Facts and grant consent. Inspect the network panel for a single POST to `/api/off/search` and up to ten results. Select a result with an unsaved barcode. Expect one POST to `/api/off/product`, an editable label with attribution, a blank price and an unchanged collection. Check the original package. A real label test can return odd names or inconsistent category tags.
+
+Both operations returned HTTP 200 with `Cache-Control: no-store` in a local Wrangler Pages preview using the public project contact above. The client parsed ten search results and one product label. That check covered the provider, Functions and adapter. Verify each deployed hostname separately.
+
+## Maintenance
+
+- [Official product and search guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/ref-cheatsheet/#search-for-products) and the [Search-a-licious schema](https://search.openfoodfacts.org/openapi.json) describe the two upstream services. The adapter sends a full-text POST with German and English language preferences to Search-a-licious and fetches fixed product fields by [normalized barcode](https://openfoodfacts.github.io/openfoodfacts-server/api/ref-barcode-normalization/). Product reads use the specified v2 endpoint. The provider [now recommends v3](https://openfoodfacts.github.io/openfoodfacts-server/api/#overview). Check schema and field semantics before migrating.
+- Each warm worker limits reads to 15 and searches to 10 per rolling minute. Multiple isolates may share an upstream IP. This small, in-memory guard cannot guarantee a global quota. A provider cooldown pauses requests in that worker and the affected browser, without automatic retries. Recheck allowances before increasing traffic.
+- Review [licensing and attribution guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/license-be-on-the-legal-side/) before redistributing imported data. Open Food Facts provides the database under [ODbL](https://opendatacommons.org/licenses/odbl/1-0/) and individual contents under [DbCL](https://opendatacommons.org/licenses/dbcl/1-0/). Keep personal backups private. The app does not import photos or publish collection data.
