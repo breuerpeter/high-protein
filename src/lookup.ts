@@ -1,6 +1,7 @@
 import { canonical, providerCode, validGTIN } from './gtin'
 import type { Product } from './model'
 
+export const kjOrigin = 'Open Food Facts · converted from kJ'
 export type Hit = { code: string; name: string; brand: string; quantity: string }
 type Row = Record<string, unknown>
 const unavailable = 'Online lookup unavailable. Enter the label manually.'
@@ -208,7 +209,7 @@ export async function lookupOff(code: string, signal: AbortSignal) {
     }
   }
   const origins = Object.fromEntries(Object.keys(product).map((key) => [key, 'Open Food Facts']))
-  if (converted) origins.kcal = 'Open Food Facts · converted from kJ'
+  if (converted) origins.kcal = kjOrigin
   if (category !== -1) origins.category = 'Suggested from Open Food Facts'
   product.origins = origins
   return { product, warning: notes.join(' ') }

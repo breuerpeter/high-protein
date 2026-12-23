@@ -23,11 +23,12 @@ import {
   type Action,
   start,
 } from './draft'
-import { packPrice, parsePrice, threshold } from './math'
+import { costChangePercent, packPrice, parsePrice, threshold } from './math'
 import { money, places, symbol, priceText } from './money'
+import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
 import { validGTIN } from './gtin'
-import { catName, Credit, day, packLabel, Sheet, type Write } from './ui'
+import { catName, packLabel, Sheet, type Write } from './ui'
 import Results, { labels, referenceFor } from './Results'
 import PriceRuler from './PriceRuler'
 import Scanner from './Scanner'
@@ -313,14 +314,19 @@ export default function Offer({
     !!(other && other.id !== p.id) ||
     (otherSize && !choice)
   const locked = !!receipt
+  const showingSaved = old && !changedPrice && !!inputPrice
+  const caption = d.example ? 'Example offer' : showingSaved ? 'Saved' : 'Offer'
   const info = old
-    ? 'Saved price ' + packLabel(old, fx, true) + ' · ' + day(old.priceConfirmedAt)
+    ? 'Saved ' + packLabel(old, fx, true)
     : starter && !d.price && !exampleOffer
-      ? 'Example price ' + packLabel(starter, fx)
+      ? 'Example ' + packLabel(starter, fx)
       : ''
   const includesCustom = d.custom && !snapshot.categories.some((c) => c.id === d.custom?.id)
   const categories = includesCustom ? [...snapshot.categories, d.custom!] : snapshot.categories
   const reference = referenceFor(snapshot, p, d.peer)
+  const change = reference ? costChangePercent(p, reference, fx) : 0
+  // Full tint at a 25% price difference in either direction.
+  const tone = Number.isFinite(change) ? Math.min(1, Math.max(-1, change / 25)) : 0
   const limit = reference && unit === fx.currency ? threshold(p, reference, fx).max : undefined
   const placeholder = digits ? '0.00' : '0'
   const example = !d.price && !old && starter ? packPrice(starter, fx) : NaN
@@ -363,6 +369,7 @@ export default function Offer({
     <input
       id="offer-price"
       aria-label="Offer price"
+      aria-description={editing ? undefined : showingSaved || d.example ? caption : info || undefined}
       value={inputPrice}
       placeholder={placeholder}
       inputMode={digits ? 'decimal' : 'numeric'}
@@ -452,7 +459,7 @@ export default function Offer({
       )}
       <div className="offer-grid" inert={editing} aria-hidden={editing || undefined}>
         <div className="offer-body">
-          <div className="dial">
+          <div className="dial" style={{ '--dial-tone': tone } as CSSProperties}>
             {editing ? (
               <div className="product-title">
                 <h1>{p.name || 'New product'}</h1>
@@ -478,8 +485,8 @@ export default function Offer({
                 </h1>
                 <small>
                   {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
-                  {p.grams} g {p.basis === 'as sold' ? 'pack' : p.basis} · {p.protein} g protein, {p.kcal}{' '}
-                  kcal / 100 g
+                  {p.grams} g {p.basis === 'as sold' ? 'pack' : p.basis} · {p.protein} g protein,{' '}
+                  {p.origins.kcal === kjOrigin ? Number(p.kcal.toFixed(2)) : p.kcal} kcal / 100 g
                 </small>
                 {d.warning && <small role="status">{d.warning}</small>}
                 {(p.starterId === 'p19' || p.starterId === 'p20') && (
@@ -488,7 +495,6 @@ export default function Offer({
                 {p.starterId === 'p08' && (
                   <small>Source labels differ. Check the energy and salt on this pack.</small>
                 )}
-                {p.importedAt && <Credit url={p.url} />}
               </div>
             )}
             <div className="price">
@@ -509,23 +515,17 @@ export default function Offer({
                 </div>
               </div>
               <div className="price-caption">
-                <label htmlFor={editing ? undefined : 'offer-price'}>
-                  {d.example
-                    ? 'Example offer'
-                    : old && !changedPrice && inputPrice
-                      ? 'Saved price'
-                      : 'Offer price'}
-                </label>
-                {info && <span>{old && !changedPrice && inputPrice ? day(old.priceConfirmedAt) : info}</span>}
+                <label htmlFor={editing ? undefined : 'offer-price'}>{caption}</label>
+                {!showingSaved && info && <span>{info}</span>}
+                {converted && (!old || changedPrice) && (
+                  <span>Entered {money(p.priceCents / 100, p.priceCurrency)}</span>
+                )}
                 {old && !locked && (changedPrice || !priceValid) && (
                   <button aria-label="Reset price" title="Reset price" onClick={reset}>
                     <RotateCcw size={17} />
                   </button>
                 )}
               </div>
-              {converted && (!old || changedPrice) && (
-                <small>Entered {money(p.priceCents / 100, p.priceCurrency)}</small>
-              )}
               {d.price && !priceValid && (
                 <small role="alert">
                   {partial
@@ -568,7 +568,6 @@ export default function Offer({
         <Sheet title={!p.name || loading ? heading : 'Edit label'} close={closeLabel}>
           {problem}
           {d.warning && <p role="status">{d.warning}</p>}
-          {p.importedAt && <Credit url={p.url} />}
           {(p.starterId === 'p19' || p.starterId === 'p20') && (
             <small>Variable pack weight. Check this pack’s grams.</small>
           )}

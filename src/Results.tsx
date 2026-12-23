@@ -14,9 +14,11 @@ import {
   verdict,
 } from './math'
 import { money, priceStep } from './money'
+import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
 import {
   catName,
+  Credit,
   packLabel,
   day,
   decimal,
@@ -236,7 +238,7 @@ function Facts({ p, data }: { p: Product; data: Data }) {
             </dt>
             <dd>
               {v}
-              {key === 'Protein per 100 kcal' && p.origins.kcal === 'Open Food Facts · converted from kJ' && (
+              {key === 'Protein per 100 kcal' && p.origins.kcal === kjOrigin && (
                 <small>Energy converted from kJ</small>
               )}
             </dd>
@@ -244,7 +246,11 @@ function Facts({ p, data }: { p: Product; data: Data }) {
           </div>
         ))}
       </dl>
-      {p.importedAt && <p>Imported {day(p.importedAt)}</p>}
+      {p.importedAt && (
+        <p>
+          Imported {day(p.importedAt)} · <Credit url={p.url} inline />
+        </p>
+      )}
       {p.url && /^https:\/\//i.test(p.url) && !(p.importedAt && isOffProduct(p.url)) && (
         <a target="_blank" rel="noreferrer" href={p.url}>
           Product source ↗

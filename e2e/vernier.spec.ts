@@ -144,7 +144,7 @@ test('matches the original Vernier dial on phone and the equal desktop panels', 
   await amount(page).blur()
   await page.evaluate(() => document.fonts.ready)
   await expect(page.locator('.product-title')).toContainText('450 g pack · 11 g protein, 63 kcal / 100 g')
-  await expect(page.locator('.price-caption')).toHaveText('Offer price')
+  await expect(page.locator('.price-caption')).toHaveText('Offer')
   await expect(page.locator('.offer-summary')).not.toContainText('Discard offer')
   await expect(page.locator('.price-ruler')).toHaveCSS('height', '71px')
   await expect(page.locator('.result-unit')).toHaveCSS('min-height', '66px')
@@ -166,6 +166,7 @@ test('opens the working example without seeding My Products, then reopens the la
 }) => {
   await page.goto('/')
   await expect(page.locator('.price-caption')).toHaveText('Example offer')
+  await expect(amount(page)).toHaveAccessibleDescription('Example offer')
   await expect(amount(page)).toHaveValue('1.10')
   await expect(amount(page)).not.toBeFocused()
   await expect(page.locator('.result-verdict')).toHaveText('€0.05 cheaper')
@@ -187,7 +188,7 @@ test('opens the working example without seeding My Products, then reopens the la
   await action(page, 'Done').click()
   await page.reload()
   await expect(amount(page)).toHaveValue('1.29')
-  await expect(page.locator('.price-caption')).toContainText('Saved price')
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
   await action(page, 'My Products').click()
   await page.locator('.product-row .item').filter({ hasText: 'Arla' }).click()
   await amount(page).fill('2.77')
@@ -206,8 +207,10 @@ test('editing a label opens a sheet over the dial and preserves the offer price'
   await expect(sheet).toBeVisible()
   await expect(page.locator('.dial')).toBeVisible()
   await sheet.getByLabel('Name', { exact: true }).fill('My skyr')
+  await sheet.getByLabel('Energy (kcal)', { exact: true }).fill('63.125')
   await action(page, 'Close label').click()
   await expect(page.getByRole('heading', { name: 'My skyr' })).toBeVisible()
+  await expect(page.locator('.product-title')).toContainText('63.125 kcal / 100 g')
   await expect(amount(page)).toHaveValue('1.10')
 })
 
@@ -220,7 +223,7 @@ test('starting with a usual product leaves the unedited demo behind', async ({ p
   await action(page, 'Make preferred').click()
   await action(page, 'Done').click()
   await expect(amount(page)).toHaveValue('1.29')
-  await expect(page.locator('.price-caption')).toContainText('Saved price')
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
   await expect(page.locator('.product-title')).toContainText('ja! Skyr Natur')
 })
 
@@ -240,4 +243,73 @@ test('offline status fits above the bottom controls and a missing conversion can
   await expect(action(page, 'Save product')).toBeDisabled()
   await amount(page).fill('2.25')
   await expect(action(page, 'Save product')).toBeEnabled()
+})
+
+test('a saved price and a trial offer share one uppercase caption and keep the date in Prices to beat', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await offer(page, 'ja! Skyr Natur')
+  await amount(page).fill('1.29')
+  await action(page, 'Make preferred').click()
+  await action(page, 'Done').click()
+  const caption = page.locator('.price-caption')
+  await expect(caption).toHaveText('Saved')
+  await expect(amount(page)).toHaveAccessibleDescription('Saved')
+  await amount(page).fill('0.99')
+  await expect(amount(page)).toHaveAccessibleDescription('Saved €1.29')
+  await expect(caption.locator('label')).toHaveText('Offer')
+  await expect(caption.locator('span')).toHaveText('Saved €1.29')
+  const fonts = await caption.locator('label, span').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const css = getComputedStyle(node)
+      return [css.fontFamily, css.fontSize, css.fontWeight, css.letterSpacing, css.textTransform, css.color]
+    }),
+  )
+  expect(fonts[0][4]).toBe('uppercase')
+  expect(fonts[1]).toEqual(fonts[0])
+  await action(page, 'Prices to beat').click()
+  await expect(page.locator('.result-ref')).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
+  await action(page, 'Close').click()
+  await action(page, 'Reset price').click()
+  await expect(caption).toHaveText('Saved')
+  await expect(amount(page)).toHaveValue('1.29')
+})
+
+test('dial color follows the equal-protein cost gap and the selected comparison', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const dial = page.locator('.dial')
+  const tints = () =>
+    dial.evaluate((el) =>
+      ['::before', '::after'].map((pseudo) => Number(getComputedStyle(el, pseudo).opacity)),
+    )
+  const duration = () =>
+    dial.evaluate((el) => parseFloat(getComputedStyle(el, '::before').transitionDuration))
+  expect(await duration()).toBe(0)
+  await amount(page).fill('0.80')
+  expect(await tints()).toEqual([1, 0])
+  await amount(page).fill('1.10')
+  // An 8.7% saving uses about 35% of the 25% color range.
+  expect((await tints())[0]).toBeCloseTo(0.348, 2)
+  await amount(page).fill('1.20')
+  expect((await tints())[0]).toBeGreaterThan(0)
+  await ruler(page).press('ArrowRight')
+  expect((await tints())[1]).toBeGreaterThan(0)
+  await amount(page).fill('1.80')
+  expect(await tints()).toEqual([0, 1])
+  await amount(page).fill('')
+  expect(await tints()).toEqual([0, 0])
+  await amount(page).fill('1.10')
+  await page.locator('.ranking').last().click()
+  await page
+    .getByRole('dialog', { name: 'All products' })
+    .getByRole('button', { name: /Speisequark/ })
+    .click()
+  await action(page, 'Close').click()
+  expect((await tints())[1]).toBeGreaterThan(0)
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  expect(await duration()).toBeGreaterThan(0)
+  await amount(page).fill('0.65')
+  await expect.poll(tints).toEqual([1, 0])
 })

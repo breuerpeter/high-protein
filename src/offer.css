@@ -23,6 +23,7 @@
   min-width: 0;
 }
 .dial {
+  isolation: isolate;
   color: white;
   background: linear-gradient(154deg, #2954f9 0%, #153ce9 46%, #142ad1 100%);
   overflow: hidden;
@@ -30,7 +31,29 @@
   display: flex;
   flex-direction: column;
 }
-.dial:after {
+.dial::before,
+.dial::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+.dial::before {
+  background: linear-gradient(154deg, #006971, #005d6e 46%, #005265);
+  opacity: max(0, calc(-1 * var(--dial-tone)));
+}
+.dial::after {
+  background: linear-gradient(154deg, #b81b63, #a60c55 46%, #900640);
+  opacity: max(0, var(--dial-tone));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .dial::before,
+  .dial::after {
+    transition: opacity 180ms ease-out;
+  }
+}
+.price::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -77,8 +100,7 @@
 .dial :focus-visible {
   outline-color: #daff53;
 }
-.dial small,
-.dial a {
+.dial small {
   color: #e3e8ff;
   margin: 0;
 }
@@ -165,7 +187,7 @@
 .price-box input::selection {
   background: #ffffff3f;
 }
-.price-box:has(:focus-visible) + .price-caption label {
+.price-box:has(:focus-visible) + .price-caption {
   color: #daff53;
 }
 .price-caption {
@@ -176,21 +198,18 @@
   gap: 0 9px;
   margin: 4px auto 0;
   padding-inline: 12px;
-}
-.price-caption label {
   font-size: 12px;
   color: #e1e6ff;
   font-weight: 610;
   letter-spacing: 0.13em;
   text-transform: uppercase;
   line-height: 1.35;
+}
+.price-caption label {
+  font: inherit;
+  color: inherit;
   cursor: text;
   margin: 0;
-}
-.price-caption span {
-  color: #e0e7ff;
-  font-size: 12px;
-  letter-spacing: -0.015em;
 }
 .price-caption span:before {
   content: '·';

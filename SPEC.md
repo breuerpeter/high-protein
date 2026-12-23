@@ -24,7 +24,7 @@ The default currency is EUR. This example uses p01, p03 and p04 as the saved col
                   Arla Skyr Natur ✎
          450 g pack · 11 g protein, 63 kcal / 100 g
                        €1.10
-                     Offer price
+                      OFFER
              1.00        ▼        1.20
 
 25 g protein ▾               €0.56   143 kcal   227 g  ›
@@ -80,7 +80,7 @@ Design for a supermarket aisle with no signal or an unreliable connection. The s
 
 ### Vernier interaction model
 
-Use the [original Vernier HTML](https://github.com/breuerpeter/proteinz/blob/ee22d76fe88336581cb0f9a2671fba35cc4e009b/designs/vernier/index.html) as the visual reference. Preserve its typography, spacing, cobalt dial, lime pointer, results and sheet layouts. The production calculation, storage and offline requirements below apply. See [visual checks](OPERATIONS.md#vernier-ui-checks).
+Use the [original Vernier HTML](https://github.com/breuerpeter/proteinz/blob/ee22d76fe88336581cb0f9a2671fba35cc4e009b/designs/vernier/index.html) as the visual reference. Preserve its typography, spacing, dial layout, lime pointer, results and sheet layouts. The production calculation, storage and offline requirements below apply. See [visual checks](OPERATIONS.md#vernier-ui-checks).
 
 - Keep **proteinz** lowercase in the title and installation metadata. Use the ruler icon for the tab and home screen. Omit the header, wordmark, logo and price nudge buttons.
 - Keep the offer on screen. Tap its name to edit the label in a sheet. Tap the equal-protein amounts below the ruler for Nutrition & sources, the verdict for Head to head or the threshold for Prices to beat. Sheets open from the bottom on phones and center on wider screens.
@@ -100,7 +100,7 @@ Use the [original Vernier HTML](https://github.com/breuerpeter/proteinz/blob/ee2
 
 ### Live price simulation
 
-- Use the existing **Offer price** field, with the appropriate numeric keypad for the currency. For an existing product, keep its **Saved price** and confirmation date visible as read-only context. Start the field at the saved value, select it on focus and provide “Reset price”. For a new item, start blank and keep any catalog price separate.
+- Keep **Offer price** as the accessible field name and use the numeric keypad for the currency. Use one uppercase style for the entire caption. Show **SAVED** at the saved value and **OFFER · SAVED €1.29** when trying a different amount on that product. Select the value on focus and provide “Reset price”. Keep dates in **Prices to beat** and source links in **Nutrition & sources**. For a new item, start blank with **OFFER** and keep any catalog price separate.
 - Type the amount, drag the ruler left to raise it or right to lower it, or tap a graduation. Keep the pointer fixed and mark the last winning price when it is on the scale. Omit plus and minus buttons. A tick and an arrow key change the amount by one currency increment. Page Up and Page Down move ten. A vertical scroll leaves the price alone. A cancelled drag restores the original text, currency and draft state.
 - For a starter chosen from search, center the blank offer’s ruler on its example price if available. Leave the offer unpriced until explicit input. Never substitute an example for an incomplete amount. Without a valid amount or an example, show an inactive ruler. Tap a winning row in **Prices to beat** to try its price in the draft. The receipt is read-only.
 - Enter the effective total paid for the usable pack after discounts, including any shipping cost the shopper chooses to allocate. For a multipack use the full deal price and total usable grams. Do not add coupon, shipping or basket calculators.
@@ -166,7 +166,9 @@ Keep the target on the comparison screen. Settings contains Currency, Balanced r
 
 ### Visual requirements
 
-Use a cobalt price panel, a lime needle and neutral results with quiet dividers. Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Show the trade-off, price threshold and both ranks together, without three dashboards. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
+The price panel follows the same reference as the verdict. Use cobalt at equal cost or without a usable comparison. Blend toward teal for savings and raspberry for higher costs, reaching full color at a 25% difference in either direction. Calculate the percentage from the unrounded costs for equal protein, relative to the reference. Changing the ranking method or protein target leaves the color intact. Ease color changes over 180 ms unless reduced motion is enabled. Keep the written verdict, lime needle and neutral results with quiet dividers.
+
+Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Show the trade-off, price threshold and both ranks together, without three dashboards. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
 
 **Phone interaction budget**
 
@@ -262,7 +264,7 @@ Use the shortest path to an editable draft. The local path must work without the
 - **One optional proxy.** Implement same-origin POST routes under /api/off/ for product and search using Cloudflare Pages Functions. Pass only the validated barcode or 2–80 character query and page. Allow only specific provider HTTPS endpoints and fixed fields. Do not accept user-supplied upstream URLs, log request bodies, or send prices, preferences or the collection. Use an identifying User-Agent with version and configured owner contact. Enforce timeouts, deduplicate scans, respect provider limits and Retry-After. Cancel stale requests.
 - **Provider contract.** Use the [official product guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/ref-cheatsheet/). For codes use the provider’s expected representation with GET /api/v2/product/{code}.json. For free text use Search-a-licious with German and English preferences. Verify both operations before declaring online lookup ready. See [lookup configuration](LOOKUP.md).
 - **Map carefully.** Read code, product_name_de or product_name, brands, quantity, product_quantity, product_quantity_unit and categories_tags. From nutriments map proteins_100g, energy-kcal_100g, salt_100g, fiber_100g and available optional macros. If verified energy is only kJ, divide by 4.184 and label the conversion. Do not interpret a per-100-ml label as per 100 g. Do not infer net mass from volume, gross can weight, serving size or unclear multipacks. Require review of missing or conflicting data. Suggest the category and its quality estimates. Do not infer improved confidence from a barcode.
-- **Local control.** The import fills a draft. No silent saves, price imports, background refresh or writing back to the provider. Keep edited fields intact. On permission denial, offline, timeout, quota exhaustion, bad data or missing match, preserve the draft and offer manual completion. Use one compact linked Open Food Facts and ODbL credit for results and one for an imported product. Preserve that credit when some fields are edited manually. Keep a distinct retailer link if supplied. Manual-only entries and starters do not get an import credit. Follow [licensing guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/license-be-on-the-legal-side/) before redistributing any data. Omit product photos.
+- **Local control.** The import fills a draft. No silent saves, price imports, background refresh or writing back to the provider. Keep edited fields intact. On permission denial, offline, timeout, quota exhaustion, bad data or missing match, preserve the draft and offer manual completion. Use one compact linked Open Food Facts and ODbL credit in search results and one in **Nutrition & sources** for an imported product. Keep the dial clear of attribution. Preserve that credit when some fields are edited manually. Keep a distinct retailer link if supplied. Manual-only entries and starters do not get an import credit. Follow [licensing guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/tutorials/license-be-on-the-legal-side/) before redistributing any data. Omit product photos.
 
 ## 6. One codebase, one deployment
 

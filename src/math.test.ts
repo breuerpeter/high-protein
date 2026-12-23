@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { starters, type Product } from './model'
 import { money } from './money'
 import {
+  costChangePercent,
   delta,
   energyGap,
   metrics,
@@ -70,6 +71,17 @@ describe('price entry and display', () => {
     expect(energyGap(-0.99999)).toBe('less than 1 kcal')
     expect(energyGap(1)).toBe('1 kcal')
   })
+})
+
+it('measures the signed change in cost for equal protein before rounding or ranking', () => {
+  // €1.10 for 49.5 g protein versus €1.29 for 53 g.
+  expect(costChangePercent(offer(110), usual)).toBeCloseTo(-8.7, 1)
+  expect(costChangePercent(offer(120), usual)).toBeLessThan(0)
+  expect(costChangePercent(offer(121), usual)).toBeGreaterThan(0)
+  expect(costChangePercent(usual, usual)).toBe(0)
+  expect(costChangePercent(offer(110), quark)).toBeGreaterThan(0)
+  expect(costChangePercent(offer(0), usual)).toBeNaN()
+  expect(costChangePercent(offer(110), { ...usual, priceCurrency: 'USD' })).toBeNaN()
 })
 
 describe('opening collection, unmodified starter data', () => {

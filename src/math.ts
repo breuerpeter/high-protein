@@ -68,6 +68,12 @@ export function percent(change: number, reference: number) {
   return reference > 0 ? (100 * change) / reference : NaN
 }
 
+export function costChangePercent(candidate: Product, reference: Product, fx = euros) {
+  // The target portion cancels out when comparing the two costs per gram.
+  const baseline = cost(reference, 1, fx)
+  return percent(difference(cost(candidate, 1, fx), baseline), value(baseline))
+}
+
 export function threshold(candidate: Product, reference: Product, fx = euros) {
   const step = priceStep(fx.currency)
   const parity =
