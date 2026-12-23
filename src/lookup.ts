@@ -25,6 +25,8 @@ async function post(operation: keyof typeof cooldown, body: object, signal: Abor
     const response = await fetch('/api/off/' + operation, {
       method: 'POST',
       mode: 'same-origin',
+      // WebKit sends Origin: null under the page's no-referrer policy, which the proxy rejects.
+      referrerPolicy: 'strict-origin',
       credentials: 'omit',
       cache: 'no-store',
       redirect: 'error',

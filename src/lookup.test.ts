@@ -56,6 +56,19 @@ afterEach(() => {
 })
 
 describe('lookups', () => {
+  it('sends only the site origin as referrer to the local lookup proxy', async () => {
+    const request = mock({ products: [], product: { ...row, nutriments: facts } })
+    await searchOff('Skyr', 1, signal)
+    await lookupOff(code, signal)
+    const policy = expect.objectContaining({
+      mode: 'same-origin',
+      referrerPolicy: 'strict-origin',
+      credentials: 'omit',
+      redirect: 'error',
+    })
+    expect(request).toHaveBeenCalledWith('/api/off/search', policy)
+    expect(request).toHaveBeenCalledWith('/api/off/product', policy)
+  })
   it('deduplicates hits and keeps unknown brands, without fetching details', async () => {
     const request = mock({ products: [row, { ...row, code }, { ...row, code: '123' }] })
     expect(await searchOff('Skyr', 2, signal)).toEqual([
