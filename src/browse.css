@@ -29,12 +29,21 @@
 .picker-links {
   display: flex;
   align-items: center;
-  gap: 9px;
-}
-.picker-links {
+  column-gap: 9px;
   justify-content: space-between;
   flex-wrap: wrap;
-  row-gap: 0;
+}
+.picker-links small {
+  margin: 0;
+}
+.example-filter {
+  gap: 5px;
+  color: var(--soft);
+  font-size: 13px;
+}
+.example-filter[aria-pressed='true'] {
+  color: var(--primary);
+  font-weight: 650;
 }
 .product-picker .filter {
   padding: 0;
@@ -96,7 +105,7 @@
 }
 .product-actions {
   display: grid;
-  grid-template-columns: auto auto auto;
+  grid-template-columns: 1fr 1fr;
   border-radius: 12px;
   background: var(--wash);
   margin-bottom: 10px;

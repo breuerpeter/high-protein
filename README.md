@@ -2,11 +2,11 @@
 
 [Open proteinz](https://protei.nz/) to check a pack price against your favorite, its category and your saved collection for the same amount of protein. Scan, search or enter a label. Compare before saving. Your collection lives on your device.
 
-Drag the ruler on the opening example or tap the amount to type. **Add** starts on **Scan**. Type a barcode beside the arrow, switch to **Search** for a name or code, or choose **Manual** or **Examples** in the same sheet. Next time, the app opens on the last selected saved item.
+Drag the ruler on the opening example or tap the amount to type. **Add** starts the camera. Enter a barcode, switch to **Manual** or use **Search** for a name or code. Turn on **Examples only** there to explore the starter catalog. **Compare** lets you try a label without saving it.
 
-Choose a saved product in **My Products** and try a different price. Tap the undo arrow to restore the saved price or the checkmark below it to save the new price and date immediately. **Edit** lets you change the label separately or delete the product. In **My Products**, tap **…** to show **Checked today**, **Edit** and **Delete** below that product. **Checked today** updates the date alone.
+Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark saves the new price and date. **Edit** changes the label separately. For a different pack of the same product, choose **Add → Copy for another size** and enter its weight and price.
 
-Tap another product in a ranking to compare it on the dial. Tap the verdict for a side-by-side breakdown. Use **Back to preferred** or **Clear selection** beside the sort control to end the temporary comparison.
+Pick a saved comparison in Rankings or use **Add → Add comparison** for a new one. **Save & compare** saves the new product and compares it with your original offer. A star sets a category favorite. Tap the verdict for a side-by-side breakdown.
 
 Install from the browser menu and open the app online once from its icon. Before changing devices, tap the Settings gear at the top right and choose **Export backup**. Restore with **Choose backup**.
 

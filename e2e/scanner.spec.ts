@@ -90,6 +90,8 @@ test('switching from Add to search, examples or manual entry releases the active
   for (const name of ['Search products', 'Browse 33 examples', 'Enter manually']) {
     await scan(page)
     await expect.poll(() => trackState(page)).toBe('live')
+    if (name === 'Browse 33 examples')
+      await page.getByRole('button', { name: 'Search products', exact: true }).click()
     await page.getByRole('button', { name, exact: true }).click()
     await expect.poll(() => trackState(page)).toBe('ended')
     if (name === 'Enter manually') {

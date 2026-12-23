@@ -197,6 +197,12 @@ function Facts({ p, data }: { p: Product; data: Data }) {
           : 'Category estimates come from the starter catalog.') + ' Leucine does not affect rankings.',
     'Leucine confidence': 'This records how reliable the estimate seems. It does not change the amount.',
   }
+  const missing = nutrients.filter((key) => p[key] === null)
+  const details = [
+    ['Barcode', p.barcode],
+    ['Retailer', p.retailer],
+    ['Notes', p.notes],
+  ].filter(([, value]) => value.trim())
   const facts: [string, string | number][] = [
     ['Protein per pack', decimal(m.packProtein) + ' g'],
     [
@@ -245,28 +251,30 @@ function Facts({ p, data }: { p: Product; data: Data }) {
       </dl>
       <h3>Per 100 g {p.basis}</h3>
       <dl>
-        {nutrients.map((key) => (
-          <div key={key}>
-            <dt>{labels[key]}</dt>
-            <dd>{p[key] === null ? 'Unknown' : p[key] + ' g'}</dd>
-          </div>
-        ))}
+        {nutrients.map(
+          (key) =>
+            p[key] !== null && (
+              <div key={key}>
+                <dt>{labels[key]}</dt>
+                <dd>{p[key]} g</dd>
+              </div>
+            ),
+        )}
       </dl>
-      <h3>Product details</h3>
-      <dl>
-        <div>
-          <dt>Barcode</dt>
-          <dd>{p.barcode || 'Unknown'}</dd>
-        </div>
-        <div>
-          <dt>Retailer</dt>
-          <dd>{p.retailer || 'Unknown'}</dd>
-        </div>
-        <div>
-          <dt>Notes</dt>
-          <dd>{p.notes || '—'}</dd>
-        </div>
-      </dl>
+      {missing.length > 0 && <small>Not listed · {missing.map((key) => labels[key]).join(', ')}</small>}
+      {details.length > 0 && (
+        <>
+          <h3>Product details</h3>
+          <dl>
+            {details.map(([label, value]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
       {p.importedAt && (
         <p>
           Imported {day(p.importedAt)} · <Credit url={p.url} inline />
@@ -407,6 +415,7 @@ function Direct({
   const { cost, headline, detail, summary } = verdict(p, r, data.settings.targetGrams, fx)
   const star = preferred(data, r)
   const saved = !selected && !star && r.id === p.id
+  const pack = p.name === r.name && p.grams !== r.grams ? r.grams + ' g ' + r.name : r.name
   const description = selected
     ? 'Selected product'
     : star
@@ -416,7 +425,7 @@ function Direct({
     <button
       className="direct"
       aria-haspopup="dialog"
-      aria-label={'Head to head · ' + description + ' · ' + r.name + ' · ' + summary}
+      aria-label={'Head to head · ' + description + ' · ' + pack + ' · ' + summary}
       onClick={open}
     >
       <span className="result-lines" aria-live="polite" aria-atomic="true">
@@ -426,7 +435,7 @@ function Direct({
           <span>vs</span>
           <b>
             <Preferred active={star} />
-            <span>{saved ? 'Saved price' : r.name}</span>
+            <span>{saved ? 'Saved price' : pack}</span>
           </b>
           <ChevronRight size={15} aria-hidden="true" />
         </span>
@@ -515,11 +524,15 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
     category: same.filter((r) => r.id !== p.id),
     all: products.filter((r) => r.id !== p.id),
   }
+  // Category peers are a subset of all peers. Compare membership before price or rate validation.
+  const combined = peers.category.length === peers.all.length
+  const all = rank(peers.all, p, sort, weights, fx, t)
   const rows = {
-    category: rank(peers.category, p, sort, weights, fx, t),
-    all: rank(peers.all, p, sort, weights, fx, t),
+    category: combined ? all : rank(peers.category, p, sort, weights, fx, t),
+    all,
   }
-  const scope = { category: catName(data, p.category), all: 'All products' }
+  const category = catName(data, p.category)
+  const scope = { category, all: combined ? category + ' · all products' : 'All products' }
   const hasPeers = peers.all.length > 0
   const openScope = view === 'category' || view === 'all' ? view : undefined
   function choose(id: string) {
@@ -659,7 +672,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
             <SortPicker label="Rank by" sort={sort} change={sortBy} />
           </div>
           <div className="result-scopes">
-            {ranking('category')}
+            {!combined && ranking('category')}
             {ranking('all')}
           </div>
         </section>
@@ -673,16 +686,6 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
         <Sheet title="Head to head" close={close}>
           <CompareTable p={p} r={ref} data={data} />
           <Limit p={p} refItem={ref} target={t} />
-          {hasPeers && (
-            <button className="link" onClick={() => show('all')}>
-              Choose comparison <ChevronRight size={16} />
-            </button>
-          )}
-          {!favorite && canPrefer && (
-            <button className="link" onClick={() => show('preferred')}>
-              Choose preferred
-            </button>
-          )}
         </Sheet>
       )}
       {view === 'thresholds' && (

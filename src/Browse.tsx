@@ -5,7 +5,7 @@ import {
   ChevronRight,
   ChevronDown,
   Ellipsis,
-  PenLine,
+  ListFilter,
   Star,
   Trash2,
   X,
@@ -32,19 +32,29 @@ import {
 } from './ui'
 
 type Props = {
-  catalog?: boolean
+  reference?: boolean
   data: Data
   write: Write
   mine: boolean
   online: boolean
-  choose: (item: Product, edit?: boolean) => void
+  choose: (item: Product) => void
   code: (code: string) => void
   toggle: (p: Product) => void
 }
 function normalized(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
-export default function Browse({ catalog = false, data, write, mine, online, choose, code, toggle }: Props) {
+export default function Browse({
+  reference = false,
+  data,
+  write,
+  mine,
+  online,
+  choose,
+  code,
+  toggle,
+}: Props) {
+  const [catalog, setCatalog] = useState(false)
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
@@ -63,6 +73,8 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const empty = mine && !products.length
+  // Filter visibility follows the collection, never the number of matches.
+  const canFilter = !mine || products.length > 1
   const compare = !mine && !catalog
   const searchLabel = mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products'
   const inventory = mine ? products : catalog ? starters : visibleProducts(data)
@@ -70,14 +82,19 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
   const members =
     group &&
     new Set(data.categories.filter((c) => (starterGroup(c.id) ?? c.group) === group).map((c) => c.id))
-  const filtered = inventory.filter(
-    (p) =>
-      (!filter || (members?.has(p.category) ?? String(p.category) === filter)) &&
-      (terms.every((t) =>
-        normalized([p.name, p.brand, p.barcode, catName(data, p.category), p.retailer].join(' ')).includes(t),
-      ) ||
-        (validGTIN(text) && canonical(p.barcode) === canonical(text))),
-  )
+  const filtered = !canFilter
+    ? products
+    : inventory.filter(
+        (p) =>
+          (!reference || p.id === p.starterId) &&
+          (!filter || (members?.has(p.category) ?? String(p.category) === filter)) &&
+          (terms.every((t) =>
+            normalized(
+              [p.name, p.brand, p.barcode, catName(data, p.category), p.retailer].join(' '),
+            ).includes(t),
+          ) ||
+            (validGTIN(text) && canonical(p.barcode) === canonical(text))),
+      )
   function sortedProducts() {
     if (compare) return filtered
     const usesPrice = s.sort === 'cost' || (s.sort === 'balanced' && s.weights.price > 0)
@@ -91,6 +108,9 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
   }
   const shown = sortedProducts()
   const firstStarter = shown.findIndex((p) => p.id === p.starterId)
+  const mixed = compare && firstStarter > 0
+  const packHeading =
+    mixed || !shown.length ? 'Pack prices' : firstStarter === 0 ? 'Example pack prices' : 'Saved pack prices'
   const setSort = (sort: Sort) => write({ ...data, settings: { ...s, sort } })
   function clear() {
     request.current?.abort()
@@ -146,9 +166,10 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
   }
   const isBarcode = /^\d+$/.test(text)
   const canSubmit = compare && (isBarcode || text.length >= 2)
+  const metricLabel = s.sort === 'balanced' ? 'Balanced utility' : 'Per ' + s.targetGrams + ' g protein'
   return (
     <div className="product-picker">
-      {!empty && (
+      {canFilter && (
         <form
           className="search"
           onSubmit={(event) => {
@@ -206,40 +227,58 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
         </p>
       ) : (
         <>
+          {!mine && (
+            <div className="picker-links">
+              <small>{catalog ? metricLabel : packHeading}</small>
+              <button
+                className="example-filter"
+                aria-label={`Browse ${starters.length} examples`}
+                aria-pressed={catalog}
+                onClick={() => {
+                  clear()
+                  setFilter('')
+                  setCatalog(!catalog)
+                }}
+              >
+                {catalog ? <Check size={16} /> : <ListFilter size={16} />} Examples only
+              </button>
+            </div>
+          )}
           {!compare && (
             <>
               <div className="picker-links">
-                <label className="picker filter">
-                  {group ?? (filter ? catName(data, +filter) : 'All categories')}
-                  <ChevronDown size={16} />
-                  <select
-                    aria-label="Filter products"
-                    value={filter}
-                    onChange={(e) => setFilter(e.target.value)}
-                  >
-                    <option value="">All categories</option>
-                    {mine && (
-                      <optgroup label="Food groups">
-                        {foodGroups.map((g) => (
-                          <option key={g}>{g}</option>
+                {canFilter ? (
+                  <label className="picker filter">
+                    {group ?? (filter ? catName(data, +filter) : 'All categories')}
+                    <ChevronDown size={16} />
+                    <select
+                      aria-label="Filter products"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                    >
+                      <option value="">All categories</option>
+                      {mine && (
+                        <optgroup label="Food groups">
+                          {foodGroups.map((g) => (
+                            <option key={g}>{g}</option>
+                          ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="Categories">
+                        {data.categories.map((c) => (
+                          <option key={c.id} value={c.id}>
+                            {c.name}
+                          </option>
                         ))}
                       </optgroup>
-                    )}
-                    <optgroup label="Categories">
-                      {data.categories.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  </select>
-                </label>
-                <SortPicker sort={s.sort} change={setSort} />
+                    </select>
+                  </label>
+                ) : (
+                  <small>{metricLabel}</small>
+                )}
+                <SortPicker label={canFilter ? 'Sort by' : 'Show'} sort={s.sort} change={setSort} />
               </div>
-              <small>
-                {!mine && 'Example prices · '}
-                {s.sort === 'balanced' ? 'Balanced utility' : 'Per ' + s.targetGrams + ' g protein'}
-              </small>
+              {mine && canFilter && <small>{metricLabel}</small>}
             </>
           )}
           {shown.map((p, index) => {
@@ -247,8 +286,8 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
             const expanded = mine && p.id === menuId
             return (
               <Fragment key={p.id}>
-                {compare && index === firstStarter && <small>Examples</small>}
-                {compare && index === 0 && firstStarter !== 0 && <small>Saved</small>}
+                {mixed && index === firstStarter && <small>Examples</small>}
+                {mixed && index === 0 && <small>Saved</small>}
                 <div className="product-row">
                   <button className="item" onClick={() => choose(p)}>
                     <span className="grow">
@@ -305,9 +344,6 @@ export default function Browse({ catalog = false, data, write, mine, online, cho
                   <div className="product-actions" id="product-actions" role="group" aria-label={p.name}>
                     <button disabled={pending} onClick={() => checkToday(p)}>
                       <Check size={16} /> Checked today
-                    </button>
-                    <button disabled={pending} aria-label="Edit product" onClick={() => choose(p, true)}>
-                      <PenLine size={16} /> Edit
                     </button>
                     <button
                       disabled={pending}

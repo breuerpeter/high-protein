@@ -58,3 +58,30 @@ test('offline setup failures can be retried in Settings without a banner', async
   await page.getByRole('button', { name: 'Close' }).click()
   await expect(page.locator('main')).not.toContainText('Offline setup incomplete')
 })
+
+test('a failed slider write restores the saved mix in Settings and permits another attempt', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const settings = page.getByRole('button', { name: 'Settings' })
+  await settings.click()
+  const sheet = page.getByRole('dialog', { name: 'Settings' })
+  const price = sheet.getByRole('slider', { name: 'Price' })
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    }
+  })
+  await price.fill('85')
+  await expect(sheet.getByRole('alert')).toBeVisible()
+  await expect(price).toHaveValue('40')
+  await price.fill('70')
+  await expect(sheet.getByRole('alert')).toHaveCount(0)
+  await sheet.getByRole('button', { name: 'Close' }).click()
+  await expect(sheet).toHaveCount(0)
+  await page.reload()
+  await settings.click()
+  await expect(price).toHaveValue('70')
+})

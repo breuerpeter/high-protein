@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { currencies, isCurrency } from './money'
 import { Download, Upload } from 'lucide-react'
-import { defaults, fresh, type Data } from './model'
+import { defaults, fresh, type Data, type Weights } from './model'
 import { Credit, Sheet, type Write } from './ui'
 import { exportFile, parseBackup } from './storage'
 
@@ -16,6 +16,7 @@ type Props = {
   failure: string
 }
 const names = new Intl.DisplayNames('en', { type: 'currency' })
+const factors = ['price', 'calories', 'quality'] as const
 export default function Settings({
   data,
   close,
@@ -26,11 +27,45 @@ export default function Settings({
   rates,
   retryOffline,
 }: Props) {
-  const [weights, setWeights] = useState(data.settings.weights)
+  const [pending, setPending] = useState<Data['settings']>()
+  const [saving, setSaving] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [allZero, setAllZero] = useState(false)
+  const settings = pending ?? data.settings
+  const weights = allZero ? { price: 0, calories: 0, quality: 0 } : settings.weights
   const [backup, setBackup] = useState<Data>()
   const [error, setError] = useState('')
-  const total = weights.price + weights.calories + weights.quality
   const installed = matchMedia('(display-mode: standalone)').matches
+  function changeWeights(next: Weights) {
+    const valid = factors.some((key) => next[key] > 0)
+    setAllZero(!valid)
+    if (valid) setPending({ ...settings, weights: next })
+  }
+  // Keep the last valid mix through an all-zero edit. A drag can outpace IndexedDB,
+  // so finish one write before committing the latest values or closing the sheet.
+  useEffect(() => {
+    if (saving) return
+    if (!pending) {
+      if (closing) close()
+      return
+    }
+    const save = async () => {
+      setSaving(true)
+      const ok = await write({ ...data, settings: pending })
+      setPending((latest) => (ok && latest !== pending ? latest : undefined))
+      if (!ok) {
+        setClosing(false)
+        setAllZero(false)
+      }
+      setSaving(false)
+    }
+    if (closing || pending.currency !== data.settings.currency || pending.weights === defaults) {
+      void save()
+      return
+    }
+    const timer = setTimeout(save, 120)
+    return () => clearTimeout(timer)
+  }, [pending, saving, closing, data, write, close])
   async function replace(next: Data) {
     if (
       confirm(
@@ -44,7 +79,7 @@ export default function Settings({
     }
   }
   return (
-    <Sheet title="Settings" close={close}>
+    <Sheet title="Settings" close={() => (pending ? setClosing(true) : close())}>
       {failure && <p role="alert">{failure}</p>}
       {retryOffline && (
         <div className="notice">
@@ -58,10 +93,10 @@ export default function Settings({
         </h3>
         <select
           id="currency"
-          value={data.settings.currency}
+          value={settings.currency}
           onChange={(e) => {
             const currency = e.target.value
-            if (isCurrency(currency)) void write({ ...data, settings: { ...data.settings, currency } })
+            if (isCurrency(currency)) setPending({ ...settings, currency })
           }}
         >
           {currencies.map((code) => (
@@ -74,9 +109,21 @@ export default function Settings({
         {rates}
       </section>
       <section className="settings">
-        <h3>Balanced ranking</h3>
+        <div className="line" style={{ minHeight: 44 }}>
+          <h3>Balanced ranking</h3>
+          {factors.some((key) => weights[key] !== defaults[key]) && (
+            <button
+              className="link"
+              style={{ minWidth: 44 }}
+              aria-label="Reset weights"
+              onClick={() => changeWeights(defaults)}
+            >
+              Reset
+            </button>
+          )}
+        </div>
         <small>Higher weights count more. Quality uses confidence-adjusted DIAAS.</small>
-        {(['price', 'calories', 'quality'] as const).map((key) => (
+        {factors.map((key) => (
           <label key={key} className="slider">
             {key[0].toUpperCase() + key.slice(1)}
             <input
@@ -84,24 +131,12 @@ export default function Settings({
               min="0"
               max="100"
               value={weights[key]}
-              onChange={(e) => setWeights({ ...weights, [key]: +e.target.value })}
+              onChange={(e) => changeWeights({ ...weights, [key]: +e.target.value })}
             />
             <span aria-hidden="true">{weights[key]}</span>
           </label>
         ))}
-        {!total && <p role="alert">Set at least one positive weight.</p>}
-        <div className="line">
-          <button
-            className="secondary"
-            disabled={!total}
-            onClick={async () => {
-              if (await write({ ...data, settings: { ...data.settings, weights } })) close()
-            }}
-          >
-            Apply weights
-          </button>
-          <button onClick={() => setWeights(defaults)}>Reset weights</button>
-        </div>
+        {allZero && <p role="alert">Set at least one positive weight. Your previous weights still apply.</p>}
       </section>
       <section className="settings">
         <h3>Backup &amp; recovery</h3>
@@ -112,7 +147,7 @@ export default function Settings({
           Backups are unencrypted.
         </small>
         <div className="wrap">
-          <button className="secondary" onClick={() => exportFile(data)}>
+          <button className="secondary" disabled={!!pending} onClick={() => exportFile(data)}>
             <Download size={17} />
             Export backup
           </button>
@@ -146,7 +181,7 @@ export default function Settings({
             <p>
               This replaces all products and settings. Export the current collection first to keep a copy.
             </p>
-            <button className="primary" onClick={() => replace(backup)}>
+            <button className="primary" disabled={!!pending} onClick={() => replace(backup)}>
               Restore backup
             </button>
           </div>
@@ -171,7 +206,7 @@ export default function Settings({
           <small>Open the app from its icon once online.</small>
         </section>
       )}
-      <button className="danger" onClick={() => replace(fresh())}>
+      <button className="danger" disabled={!!pending} onClick={() => replace(fresh())}>
         Reset personal data
       </button>
     </Sheet>

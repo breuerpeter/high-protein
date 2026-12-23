@@ -225,7 +225,7 @@ test('opening another copy leaves the first tab and its held comparison on the c
     await page.locator('.product-row .item').first().click()
     await field(page, 'Offer price').fill('1.10')
     await button(page, 'Add product').click()
-    await button(page, 'Add your usual product').click()
+    await button(page, 'Add comparison').click()
     deploy('valid')
     const second = await context.newPage()
     await second.goto(url)

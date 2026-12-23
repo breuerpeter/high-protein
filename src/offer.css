@@ -356,13 +356,12 @@
   height: 20px;
 }
 /* Removing filter results must not move the search field under the shopper's fingers. */
-dialog:has(.add-panel[data-mode='search']),
-dialog:has(.add-panel[data-mode='examples']) {
+dialog:has(.add-panel[data-mode='search']) {
   height: min(89svh, 840px);
 }
 .add-modes {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   border-radius: 14px;
   padding: 3px;
   gap: 2px;
@@ -394,6 +393,7 @@ dialog:has(.add-panel[data-mode='examples']) {
   margin-right: 9px;
 }
 .label-actions {
+  scroll-margin-bottom: max(20px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: 6px;
@@ -437,6 +437,23 @@ dialog:has(.add-panel[data-mode='examples']) {
 }
 .edit-price {
   margin: 12px 0;
+}
+.price-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  white-space: nowrap;
+}
+.price-label span {
+  color: var(--soft);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.price-label [role='alert'] {
+  color: var(--danger);
 }
 .digits > b {
   position: absolute;

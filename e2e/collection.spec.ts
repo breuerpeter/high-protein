@@ -268,12 +268,14 @@ test('manual entry checks bounds, creates an ungrouped category and distinguishe
   await click(page, 'Edit label')
   await input(page, 'Usable grams').fill('300')
   await expect(page.getByRole('button', { name: 'Save details' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: /New variant|Copy as new size/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /New variant|Copy for another size/ })).toHaveCount(0)
   await click(page, 'Correct existing pack')
   await expect(page.getByRole('button', { name: 'Save details' })).toBeEnabled()
   await click(page, 'Close')
   await click(page, 'Add product')
-  await click(page, 'Copy as new size')
+  await click(page, 'Copy for another size')
+  await expect(input(page, 'Usable grams')).toBeFocused()
+  await expect(input(page, 'Usable grams')).toHaveValue('')
   await expect(input(page, 'Barcode')).toHaveValue('')
   await expect(price(page)).toHaveValue('')
   await input(page, 'Usable grams').fill('300')
@@ -379,10 +381,12 @@ test('custom balanced weights reject all zero, affect only the index and persist
   await click(page, 'Settings')
   const settings = page.getByRole('dialog')
   const slider = (name: RegExp) => settings.getByRole('slider', { name })
+  await expect(settings.getByRole('button', { name: /Apply weights|Reset weights/ })).toHaveCount(0)
   for (const name of [/Price/, /Calories/, /Quality/]) await slider(name).fill('0')
-  await expect(settings.getByRole('button', { name: 'Apply weights' })).toBeDisabled()
+  await expect(settings.getByRole('alert')).toContainText('positive weight')
   await slider(/Price/).fill('100')
-  await click(page, 'Apply weights')
+  await expect(settings.getByRole('alert')).toHaveCount(0)
+  await click(page, 'Close')
   await expect(settings).toHaveCount(0)
   // Price-only utility is 45 g/€ divided by (53 g / €1.29), scaled to 100.
   await page.getByRole('button', { name: /Head to head/ }).click()
@@ -394,6 +398,38 @@ test('custom balanced weights reject all zero, affect only the index and persist
   expect((await exportBackup(page)).settings).toMatchObject({
     sort: 'balanced',
     weights: { price: 100, calories: 0, quality: 0 },
+  })
+  await click(page, 'Settings')
+  await click(page, 'Reset weights')
+  await expect(settings.getByRole('button', { name: 'Reset weights' })).toHaveCount(0)
+  await click(page, 'Close')
+  await expect(settings).toHaveCount(0)
+  await page.reload()
+  expect((await exportBackup(page)).settings).toMatchObject({
+    sort: 'balanced',
+    weights: { price: 40, calories: 40, quality: 20 },
+  })
+})
+
+test('rapid slider changes and currency survive closing even if the last mix is all zero', async ({
+  page,
+}) => {
+  await page.route('https://api.frankfurter.dev/**', (route) =>
+    route.fulfill({ json: [{ base: 'EUR', quote: 'USD', rate: 1.25, date: '2024-02-29' }] }),
+  )
+  await click(page, 'Settings')
+  const slider = (name: string) => page.getByRole('slider', { name, exact: true })
+  await slider('Price').fill('0')
+  await slider('Calories').fill('0')
+  await page.getByRole('combobox', { name: 'Currency' }).selectOption('USD')
+  await slider('Quality').fill('83')
+  await slider('Quality').fill('0')
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await page.reload()
+  expect((await exportBackup(page)).settings).toMatchObject({
+    currency: 'USD',
+    weights: { price: 0, calories: 0, quality: 83 },
   })
 })
 test('concurrent edits to the same label require a decision and can reload without losing the price', async ({

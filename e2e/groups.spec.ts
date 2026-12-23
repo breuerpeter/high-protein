@@ -14,8 +14,8 @@ async function openExample(page: Page, name: string) {
 }
 
 async function editFavorite(page: Page) {
-  await button(page, 'Manage ja! Skyr Natur').click()
-  await button(page, 'Edit product').click()
+  await page.locator('.product-row .item').filter({ hasText: 'ja! Skyr Natur' }).click()
+  await button(page, 'Edit label').click()
 }
 
 test('a new category and its food group are entered inline and saved with the product', async ({ page }) => {
@@ -32,19 +32,21 @@ test('a new category and its food group are entered inline and saved with the pr
   await field(page, 'Category name').fill('   ')
   await expect(button(page, 'Save product')).toBeDisabled()
   await expect(button(page, 'Make preferred')).toBeDisabled()
-  await expect(button(page, 'Close label')).toBeDisabled()
+  await expect(button(page, 'Compare')).toBeDisabled()
   await expect(group(page)).toHaveValue('')
   await group(page).selectOption('Dairy')
   await field(page, 'Category name').fill('  Greek yogurt  ')
-  await button(page, 'Close label').click()
+  await button(page, 'Compare').click()
   await button(page, 'Edit label').click()
   await expect(field(page, 'Category name')).toHaveValue('Greek yogurt')
   await expect(group(page)).toHaveValue('Dairy')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await button(page, 'My Products').click()
-  await filter(page).selectOption('Dairy')
+  await expect(filter(page)).toHaveCount(0)
   await expect(page.locator('.product-row')).toContainText('Greek yogurt')
+  await editFavorite(page)
+  await expect(group(page)).toHaveValue('Dairy')
 })
 
 test('cancelling a new category discards it and keeps the trial price', async ({ page }) => {

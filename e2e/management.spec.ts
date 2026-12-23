@@ -28,7 +28,8 @@ test('My Products expands actions under just one product and collapses with the 
   await expect(mine.getByText('Per 25 g protein', { exact: true })).toBeVisible()
   await expect(first).toHaveAttribute('aria-expanded', 'true')
   const actions = mine.getByRole('group', { name: 'Arla Skyr Natur' })
-  await expect(actions.getByRole('button')).toHaveText(['Checked today', 'Edit', 'Delete'])
+  await expect(actions.getByRole('button')).toHaveText(['Checked today', 'Delete'])
+  await expect(button(page, 'Edit product')).toHaveCount(0)
   const row = mine.locator('.product-row').filter({ has: first })
   expect(await row.evaluate((el) => el.nextElementSibling?.id)).toBe(
     await first.getAttribute('aria-controls'),
@@ -79,4 +80,36 @@ test('a failed price check leaves the original amount and date visible for retry
   await expect(manage).toBeFocused()
   await manage.click()
   await expect(row).toContainText('$1.61 (€1.29)')
+})
+
+test('deleting a filtered pack keeps the remaining product visible without search or filters', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await save(page, 'Arla Skyr Natur', '1.10')
+  await save(page, 'ja! Speisequark Magerstufe', '1.19')
+  await button(page, 'My Products').click()
+  const mine = page.getByRole('dialog', { name: 'My Products' })
+  const rows = mine.locator('.product-row')
+  const search = mine.getByRole('searchbox')
+  const filter = mine.getByLabel('Filter products')
+  await filter.selectOption('0')
+  await search.fill('Arla')
+  await expect(rows).toHaveCount(1)
+  await expect(filter).toBeVisible()
+  await button(page, 'Manage Arla Skyr Natur').click()
+  page.once('dialog', (d) => d.accept())
+  await button(page, 'Delete product').click()
+  await expect(search).toHaveCount(0)
+  await expect(filter).toHaveCount(0)
+  await expect(rows).toHaveCount(1)
+  await expect(rows).toContainText('Speisequark')
+  // 500 g × 11.8% yields 59 g of protein. €1.19 × 25 / 59 rounds to €0.50.
+  await expect(rows.locator('.amount b')).toHaveText('€0.50')
+  await mine.getByLabel('Show').selectOption('calories')
+  await expect(rows.locator('.amount b')).toContainText('144 kcal')
+  await rows.locator('.item').click()
+  await expect(mine).toHaveCount(0)
+  await button(page, 'Edit label').click()
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('ja! Speisequark Magerstufe')
 })

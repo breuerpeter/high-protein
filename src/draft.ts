@@ -45,6 +45,7 @@ export type Draft = {
   editing: boolean
   changed: boolean
   custom?: Category
+  copiedGrams?: number
   warning?: string
   peer?: string
   example?: true
