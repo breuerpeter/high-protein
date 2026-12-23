@@ -92,18 +92,21 @@ test('boxed selects reserve space for an inset arrow, including narrow weight fi
   await button(page, 'Edit label').click()
   await check('Category')
   await check('Weight basis')
-  const basis = select(page, 'Weight basis')
-  await basis.selectOption('variable weight')
-  const fits = await basis.evaluate((field: HTMLSelectElement) => {
-    const styles = getComputedStyle(field)
-    const context = document.createElement('canvas').getContext('2d')!
-    context.font = [styles.fontWeight, styles.fontSize, styles.fontFamily].join(' ')
-    const available = field.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight)
-    return context.measureText(field.value).width <= available
-  })
-  expect(fits, 'The longest weight basis should fit beside the chevron').toBe(true)
-  await select(page, 'Category').selectOption('new')
-  await check('Food group')
+  for (const [name, label] of [
+    ['Weight basis', 'variable weight'],
+    ['Category', 'Textured soy protein'],
+  ]) {
+    const control = select(page, name)
+    await control.selectOption({ label })
+    const fits = await control.evaluate((field: HTMLSelectElement) => {
+      const styles = getComputedStyle(field)
+      const context = document.createElement('canvas').getContext('2d')!
+      context.font = [styles.fontWeight, styles.fontSize, styles.fontFamily].join(' ')
+      const available = field.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight)
+      return context.measureText(field.selectedOptions[0].label).width <= available
+    })
+    expect(fits, label + ' should fit beside the chevron').toBe(true)
+  }
 })
 
 test('desktop option lists have insets, keyboard selection and Escape dismissal', async ({ page }) => {

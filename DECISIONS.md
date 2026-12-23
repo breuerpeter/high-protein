@@ -73,7 +73,7 @@ When a finger is on the ruler, moving the content breaks the connection between 
 
 ## 6. Keep context, evidence and ownership separate
 
-- A category answers “what do I substitute?” A group helps find products. One favorite per category, even within the same group. Enter a new category name and optional group under **Category**. Save them with the product. Changing the group affects filtering only. A temporary comparison never changes a favorite.
+- A category answers “what can I substitute?” Use that same category for filtering, ranking and choosing one favorite. Filtering and temporary comparisons leave favorites intact. Keep the picker for existing choices. Put **New** beside **Category** so shoppers can find the action without scrolling through options. Require a name inline and save the category with the full label so an abandoned draft leaves no empty category.
 - Preserve the label basis, original currency and date. Show converted prices in the same format as local prices. Keep the ECB source, date, cache status and retry in Settings. Use dated cached rates when necessary. A missing quote cannot create an invented price.
 - Use one unit heading for related nutrients. Keep category estimates and confidence distinct from label facts. Explain DIAAS and leucine at their rows, allow overrides and keep unknowns explicit. Group missing nutrients in a single line so a known zero or an upper bound stands out. Omit empty product details.
 - A submitted lookup or unknown scan requests the product. Filter locally while typing, verify locally saved codes first and retain manual entry on failure. Keep the imported product credit once in Nutrition & sources. A price never comes from lookup.

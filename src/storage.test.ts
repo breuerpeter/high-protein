@@ -34,6 +34,25 @@ function file(fields: object) {
 describe('IndexedDB collection', () => {
   beforeEach(() => clear(store))
 
+  it('drops only the obsolete V2 group on read and persists that on the next save', async () => {
+    const data = sample()
+    const category = { id: 21, name: 'Tofu', basis: 'as sold', ...unknown, diaas: 85, diaasConfidence: 74 }
+    data.categories.push(category)
+    data.products[0].category = category.id
+    data.preferred = { 21: id }
+    const previous = structuredClone(data)
+    Object.assign(previous.categories.at(-1)!, { group: 'Legumes and soy' })
+    const row = { schemaVersion: 2, revision: 3, data: previous }
+    await set('collection', row, store)
+    const loaded = await load()
+    expect(loaded).toEqual({ revision: 3, data })
+    expect(await parseBackup(file(previous))).toEqual(data)
+    expect(await get('collection', store)).toEqual(row)
+    await expect(commit(previous, 3)).rejects.toThrow()
+    await commit(loaded.data, loaded.revision)
+    expect(await get('collection', store)).toEqual({ schemaVersion: 2, revision: 4, data })
+  })
+
   it('can open, save and export a full 5 MiB legacy collection after adding currency fields', async () => {
     const data = JSON.parse(JSON.stringify(sample()))
     delete data.settings.currency
@@ -116,13 +135,15 @@ describe('IndexedDB collection', () => {
 })
 
 describe('backup validation', () => {
-  it('accepts known food groups only on custom categories and preserves ungrouped categories', async () => {
+  it('only strips valid legacy groups from custom V2 categories', async () => {
     const categories = fresh().categories
     const tofu = { id: 21, name: 'Tofu', basis: 'as sold', ...unknown }
     for (const custom of [tofu, { ...tofu, group: 'Legumes and soy' }]) {
       const restored = await parseBackup(file({ categories: [...categories, custom] }))
-      expect(restored.categories.at(-1)).toEqual(custom)
+      expect(restored.categories.at(-1)).toEqual(tofu)
     }
+    const extra = { ...tofu, group: 'Legumes and soy', draft: true }
+    await expect(parseBackup(file({ categories: [...categories, extra] }))).rejects.toThrow()
     for (const group of ['Invalid', '', null, {}, 'toString']) {
       await expect(parseBackup(file({ categories: [...categories, { ...tofu, group }] }))).rejects.toThrow()
     }

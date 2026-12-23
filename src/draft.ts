@@ -1,4 +1,4 @@
-import { blank, starters, withGroup, type Product, type Category, type Data } from './model'
+import { blank, starters, unknown, type Product, type Category, type Data } from './model'
 import { places } from './money'
 import { canonical } from './gtin'
 
@@ -44,12 +44,51 @@ export type Draft = {
   invalid: string[]
   editing: boolean
   changed: boolean
-  custom?: Category
+  custom?: { category: Category; before: Pick<Draft, 'p' | 'fields' | 'invalid' | 'peer'> }
   copiedGrams?: number
   warning?: string
   peer?: string
   example?: true
 }
+export function hasChanges(draft: Draft): boolean {
+  return draft.changed || !!draft.custom
+}
+
+// Switching categories replaces the weight basis and quality inputs together.
+const qualityKeys = Object.keys(unknown) as (keyof typeof unknown)[]
+export function selectCategory(d: Draft, category: Category, create = false): Draft {
+  const keep = (key: string) => !Object.hasOwn(unknown, key)
+  return {
+    ...d,
+    p: changeCategory(d.p, category),
+    custom: create ? { category, before: d } : undefined,
+    fields: Object.fromEntries(Object.entries(d.fields).filter(([k]) => keep(k))),
+    invalid: d.invalid.filter(keep),
+    changed: d.changed || !create,
+    peer: d.base ? d.peer : undefined,
+  }
+}
+
+// Undo only the category change. Other fields, including a trial price, stay editable.
+export function cancelCategory(d: Draft): Draft {
+  if (!d.custom) return d
+  const { before } = d.custom
+  const p = { ...d.p, category: before.p.category, basis: before.p.basis, origins: { ...d.p.origins } }
+  const fields = { ...d.fields }
+  const invalid = d.invalid.filter((key) => !Object.hasOwn(unknown, key))
+  for (const key of qualityKeys) {
+    p[key] = before.p[key]
+    if (key in before.fields) fields[key] = before.fields[key]
+    else delete fields[key]
+    if (before.invalid.includes(key)) invalid.push(key)
+  }
+  for (const key of ['category', 'basis', ...qualityKeys]) {
+    if (key in before.p.origins) p.origins[key] = before.p.origins[key]
+    else delete p.origins[key]
+  }
+  return { ...d, p, fields, invalid, peer: before.peer, custom: undefined }
+}
+
 export const asPrice = (p: Product) => (p.priceCents / 100).toFixed(places(p.priceCurrency))
 export function start(item?: Product, editing = false): Draft {
   const p = item ?? blank()
@@ -109,15 +148,10 @@ export function save(data: Data, p: Product, action: Action, custom?: Category):
   if (old && old.category !== product.category && preferred[old.category] === old.id)
     delete preferred[old.category]
   if (action === 'prefer') preferred[product.category] = p.id
-  let categories = data.categories
-  if (custom && custom.id === product.category && (!old || action === 'label')) {
-    categories = categories.some((c) => c.id === custom.id)
-      ? categories.map((c) => (c.id === custom.id ? withGroup(c, custom.group) : c))
-      : [...categories, custom]
-  }
+  const addCategory = custom && custom.id === product.category && (!old || action === 'label')
   return {
     ...data,
-    categories,
+    categories: addCategory ? [...data.categories, custom] : data.categories,
     preferred,
     products: old ? data.products.map((o) => (o.id === p.id ? product : o)) : [...data.products, product],
   }

@@ -9,22 +9,7 @@ export type Quality = {
   leucineMgPerG: number | null
   leucineConfidence: number | null
 }
-const groups = {
-  Dairy: [0, 1, 2],
-  'Legumes and soy': [3, 5, 8],
-  'Whey powders': [4, 6],
-  'Meat and fish': [7, 9],
-  'Grains and pasta': [10, 11],
-  Nuts: [12],
-}
-export type FoodGroup = keyof typeof groups
-export const foodGroups = Object.keys(groups) as FoodGroup[]
-export const starterGroup = (id: number) => foodGroups.find((group) => groups[group].includes(id))
-export type Category = Quality & { id: number; name: string; basis: string; group?: FoodGroup }
-export function withGroup(category: Category, group?: FoodGroup): Category {
-  const { group: _group, ...rest } = category
-  return group ? { ...rest, group } : rest
-}
+export type Category = Quality & { id: number; name: string; basis: string }
 export const nutrients = ['salt', 'fiber', 'fat', 'saturatedFat', 'carbohydrate', 'sugars'] as const
 export type Product = Quality &
   Record<(typeof nutrients)[number], number | string | null> & {

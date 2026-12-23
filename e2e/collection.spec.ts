@@ -228,12 +228,10 @@ test('editing a label, moving a favorite and deleting it never promote another i
   expect(remaining.products).toEqual([before.products[1]])
 })
 
-test('manual entry checks bounds, creates an ungrouped category and distinguishes a multipack', async ({
-  page,
-}) => {
+test('manual entry checks bounds, creates a category and distinguishes a multipack', async ({ page }) => {
   await openSearch(page)
   await click(page, 'Enter manually')
-  await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('new')
+  await click(page, 'New')
   await input(page, 'Category name').fill('Protein snacks')
   await input(page, 'Usable grams').fill('100')
   await input(page, 'Protein (g)').fill('101')
@@ -291,7 +289,7 @@ test('manual entry checks bounds, creates an ungrouped category and distinguishe
   expect(multi.products[1].id).not.toEqual(single.products[0].id)
   expect(multi.products[1]).toMatchObject({ barcode: '', grams: 300, priceCents: 350, category: category.id })
   await click(page, 'My Products')
-  await input(page, 'Filter products').selectOption('Dairy')
+  await input(page, 'Filter products').selectOption({ label: 'Skyr' })
   await expect(rows(page)).toHaveCount(0)
   await input(page, 'Filter products').selectOption({ label: category.name })
   await expect(rows(page)).toHaveCount(2)
@@ -303,8 +301,9 @@ test('filters stay local to My Products and a selected peer survives price edits
   await saveStarter(page, 'Speisequark', '1.19', false)
   await saveStarter(page, 'Hähnchen-Brustfilet', '6.79', false)
   await click(page, 'My Products')
-  await input(page, 'Filter products').selectOption('Dairy')
-  await expect(rows(page)).toHaveCount(3)
+  await expect(input(page, 'Filter products').locator('optgroup')).toHaveCount(0)
+  await input(page, 'Filter products').selectOption({ label: 'Low-fat quark' })
+  await expect(rows(page)).toHaveCount(1)
   await input(page, 'Filter products').selectOption('0')
   await expect(rows(page)).toHaveCount(2)
   await rows(page).filter({ hasText: 'Arla Skyr Natur' }).locator('.item').click()

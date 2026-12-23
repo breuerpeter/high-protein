@@ -163,30 +163,17 @@ Use the [one-increment rule](#4-calculation-contract) on the unrounded costs for
 
 ### My Products
 
-Show only saved products. The empty state can explain where to start. With one product, retain **Show** for metric selection and omit search and filtering. With two or more, include local search, a category or food group filter and the shared sort modes. Use the collection size before filtering so the controls stay available with zero matches. Keep acquisition, online search and Settings out of My Products.
+Show only saved products. The empty state can explain where to start. With one product, retain **Show** for metric selection and omit search and filtering. With two or more, include local search, a category filter and the shared sort modes. Use the collection size before filtering so the controls stay available with zero matches. Keep acquisition, online search and Settings out of My Products.
 
 State the comparison unit once above the list. Show each variant’s saved price and date or “Date unknown”. For a converted price, put the original directly beside it in parentheses, for example $1.38 (€1.10). Keep this information visible during a price trial.
 
 Give each row two actions. Tap the product to return to the dial or tap its star to toggle the category favorite. Reselecting the same item preserves its trial. Use **Edit** on the dial to change the label or delete the product. Removing or moving a preferred item clears its old preference without promoting another.
 
-### Categories, food groups and preferences
+### Categories and preferences
 
-A product belongs to one category. In **Edit → Category**, select **+ New category** to reveal **Category name** and optional **Food group** directly below the selector. Require a nonblank name after trimming. Save the category with the new product or **Save details**, without a separate confirmation step. A custom category starts with unknown quality. Changing a product’s category loads the new weight basis and quality defaults. A group-only change preserves those inputs.
+A product belongs to one category. The **Category** picker lists existing categories only. A **New** button beside it switches that row to a focused **Category name** field. **Cancel** restores the previous category, basis and quality inputs while preserving other edits. Require a nonblank name after trimming. Create the category only when saving the complete product or choosing **Save details**. Comparing a draft or cancelling an edit creates nothing. A custom category starts with unknown quality. Changing a product’s category loads the new weight basis and quality defaults.
 
-A star sets one preferred product per category. A second star in that category replaces its favorite. A Skyr and a low-fat quark can both be preferred in Dairy. The default head-to-head comparison uses the candidate’s category. A temporary peer selection never moves a star.
-
-Food groups only filter My Products. Show the fixed group in the editor for each built-in category. Derive it from these IDs.
-
-| Group | Category IDs |
-|---|---|
-| Dairy | 0, 1, 2 |
-| Legumes and soy | 3, 5, 8 |
-| Whey powders | 4, 6 |
-| Meat and fish | 7, 9 |
-| Grains and pasta | 10, 11 |
-| Nuts | 12 |
-
-Allow any of these groups or Ungrouped on a custom category, at creation or later in the label editor. The choice applies to every member upon saving the new product or updating the label. Discarding, saving a price or changing a star alone cannot change it. Filtering leaves both rankings, quality and favorites intact.
+A star sets one preferred product per category. A second star in that category replaces its favorite. Skyr and low-fat quark can each have a favorite. The default head-to-head comparison uses the candidate’s category. A temporary peer selection never moves a star. Category filtering changes only the visible list, leaving rankings, quality and favorites intact.
 
 ### Settings
 
@@ -333,7 +320,7 @@ type BackupV2 = {
   exportedAt: string;                  // UTC ISO 8601
   catalogVersion: string;
   products: Product[];                 // saved snapshots include priceCents and priceCurrency
-  categories: Category[];              // custom categories can include a food group
+  categories: Category[];              // starter and custom categories with stable IDs
   preferred: Record<string, string>;   // category ID -> saved product ID, optional per category
   settings: {
     currency: Currency;
@@ -344,7 +331,7 @@ type BackupV2 = {
 };
 ```
 
-- Load existing schema 1 backups and IndexedDB rows as EUR, with custom categories ungrouped. Keep IDs, dates, preferences, revisions, field sources and amounts. Upgrade in memory and persist schema 2 on the next successful write. Support 5 MiB legacy files and up to 6 MiB in schema 2 to allow for currency metadata. Validate before replacing anything.
+- Load existing schema 1 backups and IndexedDB rows as EUR. Keep IDs, dates, preferences, revisions, field sources and amounts. Upgrade in memory and persist schema 2 on the next successful write. Support 5 MiB legacy files and up to 6 MiB in schema 2 to allow for currency metadata. Validate before replacing anything.
 - Browser profiles, devices, origins and installations can have separate stores. Make “Saved on this device” clear. Anyone using the same profile can see local products.
 - Offer JSON export and restore offline. Create a dated, unencrypted UTF-8 file. Validate format, version, ranges, bounded size, IDs, category membership, references, URL safety and settings before previewing product counts. Reject duplicate IDs, dangling or cross-category preferences and unsupported formats. Offer an export before replacement. Confirm and restore atomically or leave everything unchanged. Recompute results. No merging, silent uploads or remote writes. Confirm before resetting personal data.
 
@@ -370,7 +357,7 @@ Implement with real data and functioning controls. Use the unchanged starter sna
 | Live edits | Replay €1.99 → €1.10 → €0.99 → €0.97 on p02 with the opening collection. Verify the table in section 1 on every keystroke that yields a valid amount. Balanced indices vs p01 are 84.1, 106.6, 111.2 and 112.1. Check both separators. Clearing the field or typing `1,` suppresses stale cost output. Discard leaves the saved state and dates unchanged. No request, history entry or IndexedDB write occurs while typing. |
 | Multiple thresholds | For p02 vs p01, p03 and p04 at 25 g expect winning maximums of €1.18, €2.54 and €0.97 per 450 g. At €1.10 the reduction needed to beat p04 is €0.13. At €0.99 the cost ranks are 1, 1, 3, 4. Tapping the €0.97 maximum must actually beat p04. |
 | Online offer | Synthetic whey, 1,000 g, 80 g protein and 372 kcal per 100 g, compared to saved p01, p04 and p18. Try €25, €18.75 and €15. Expect €0.78, €0.59 and €0.47 per 25 g, cost ranks 3/4, 2/4 and 1/4. Each pack contains 32 portions. The maximums to beat p01, p04 and p18 are €19.15, €15.81 and €39.04 per 1 kg pack. No preferred whey or category peers are required. |
-| Interaction and privacy | Verify tap budgets, price confirmation dates, tiny gaps, exact ties and both directions of trade-off. Group filters never change full-collection rank. A backup during simulation contains only the last committed products and prices. |
+| Interaction and privacy | Verify tap budgets, price confirmation dates, tiny gaps, exact ties and both directions of trade-off. Category filters never change full-collection rank. A backup during simulation contains only the last committed products and prices. |
 | Price threshold | p01 contains 53 g protein, p02 contains 49.5 g. At 25 g p02 wins at €1.18 and ties at €1.19. For two p01 packs, €1.29 matches exactly and €1.26 is the maximum winning price. Check a reference too cheap for any positive winning offer. |
 | Sale on a saved favorite | Check p01 at €0.99 against its saved €1.29. The comparison still uses €1.29 and each ranking contains p01 once. With no other Skyr, show the direct saving and no peer rank. Reset preserves the saved price. Try €0.99 again and tap the checkmark once. Verify one write, brief €1.29 → €0.99 feedback and no dialog. |
 | Independent edits | Save Arla at €1.10 and try €0.78. Edit the name and save details. The trial remains €0.78. Reset restores €1.10 with the original date and corrected name. Star changes never commit a trial or refresh the timestamp. Failed writes preserve the draft. |
@@ -388,7 +375,7 @@ Implement with real data and functioning controls. Use the unchanged starter sna
 | One category | With only Skyr peers, expect one combined ranking. Add quark and expect two rankings even when both ranks are first. Type, drag, clear and enter a partial price. Check positions and heights in each collection. |
 | Balanced controls | Adjust a weight and close immediately. Verify it persisted. Set all to zero. Expect an error and last valid values on reopening. Reset, reload and verify defaults and no reset action. |
 | Peer selection | With only Arla saved, open an unpriced quark offer. Expect only the All products rank, showing a dash. Choose Arla there and expect the dial. Enter a price, tap the verdict for Head to head, then close and clear the selection. With a category favorite expect Back to preferred. |
-| Groups | Choose + New category. A blank name blocks saving. Enter the name inline, save two products in this category, assign it to Dairy, remove the assignment and verify both move together. Preserve favorites, saved prices and overrides. Confirm a discarded group edit has no effect. |
+| Categories | Choose New beside Category. A blank name blocks saving. Name a category inline and discard the edit. The picker stays unchanged. Save two products in a new category. Filter to it and switch the star between them. Verify the favorite in another category stays unchanged. |
 | Display and attribution | One target picker on the comparison screen. Installation instructions visible in browser mode. Quiet offline readiness, a top-left Offline button only when disconnected, setup failure and retry in Settings. One linked credit after editing an imported item and opening Nutrition. Under the Per 100 g heading verify numeric zero and an upper bound remain separate from the missing nutrient summary. Check empty metadata is omitted and row help is accessible. |
 | Exchange precision | At 1 EUR = 1.25 USD = 0.80 GBP, packs with 53 g protein at €1.60, $2 and £1.28 tie. At T = 25 g the winning dollar price is $1.97. Against €1.29, $1.61 ties because exact parity is $1.6125. The winning maximum is $1.59. For two packs with 50 g protein at ¥199 and ¥200, costs tie at 25 g. At 50 g the ¥199 pack wins by ¥1. |
 | Currency display and failure | Preserve original currency and date through switches, label changes, reset of a draft, backup and restore. No approximation prefix on prices. Show rate details and retry only in Settings. Check offline cached rates, no cache, malformed rates, yen increments and switching during partial input. No price entry generates a provider request. |
@@ -402,6 +389,6 @@ Exclude meal diaries, shopping carts, checkout, diet targets, automatic retailer
 
 The [versioned starter fixture](src/catalog.json) holds 33 examples in 13 categories. Keep stable IDs, including category 0. Prices are illustrative EUR amounts in cents. Some examples were promotional or variable-weight listings. Preserve bounds, missing values, zeros and the examples used above. See [catalog review](CATALOG.md) for retailer links, conflicts, uncertain weights and the history of the two overrides.
 
-DIAAS, leucine and confidence defaults came from the original prototype’s category assumptions, including analogies to other proteins. They have no supplied brand-specific lab evidence. Open Food Facts supplies label data and category suggestions only. For example, Skyr starts with DIAAS 141 at 50% confidence and leucine 96 mg/g at 50%. Custom categories start with unknown quality even if assigned to Dairy.
+DIAAS, leucine and confidence defaults came from the original prototype’s category assumptions, including analogies to other proteins. They have no supplied brand-specific lab evidence. Open Food Facts supplies label data and category suggestions only. For example, Skyr starts with DIAAS 141 at 50% confidence and leucine 96 mg/g at 50%. Custom categories start with unknown quality.
 
 The only starter leucine overrides are Bodylab Whey Protein Bio (p13, 115 mg/g) and Sportness Clear Whey Pfirsich (p16, 106 mg/g), with initial model confidence 100. Their listed amino acid and protein quantities support those ratios. Confidence is editable. Reset to the new category defaults when changing categories or creating a separate variant. Never silently replace saved facts during a catalog update.

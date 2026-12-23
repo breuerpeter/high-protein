@@ -3,7 +3,7 @@ import { Input } from '@/components/ui/input'
 import { Item, ItemActions } from '@/components/ui/item'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, ChevronDown, ListFilter, Star, X } from 'lucide-react'
-import { foodGroups, starterGroup, starters, type Data, type Product, type Sort } from './model'
+import { starters, type Data, type Product, type Sort } from './model'
 import { rank, metrics } from './math'
 import { money, quote } from './money'
 import { useExchange } from './exchange'
@@ -55,16 +55,12 @@ export default function Browse({
   const compare = !mine && !catalog
   const searchLabel = mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products'
   const inventory = mine ? products : catalog ? starters : visibleProducts(data)
-  const group = foodGroups.find((g) => g === filter)
-  const members =
-    group &&
-    new Set(data.categories.filter((c) => (starterGroup(c.id) ?? c.group) === group).map((c) => c.id))
   const filtered = !canFilter
     ? products
     : inventory.filter(
         (p) =>
           (!reference || p.id === p.starterId) &&
-          (!filter || (members?.has(p.category) ?? String(p.category) === filter)) &&
+          (!filter || String(p.category) === filter) &&
           (terms.every((t) =>
             normalized(
               [p.name, p.brand, p.barcode, catName(data, p.category), p.retailer].join(' '),
@@ -210,7 +206,7 @@ export default function Browse({
               <div className="picker-links">
                 {canFilter ? (
                   <label className="picker filter">
-                    {group ?? (filter ? catName(data, +filter) : 'All categories')}
+                    {filter ? catName(data, +filter) : 'All categories'}
                     <ChevronDown size={16} />
                     <select
                       aria-label="Filter products"
@@ -218,20 +214,11 @@ export default function Browse({
                       onChange={(e) => setFilter(e.target.value)}
                     >
                       <option value="">All categories</option>
-                      {mine && (
-                        <optgroup label="Food groups">
-                          {foodGroups.map((g) => (
-                            <option key={g}>{g}</option>
-                          ))}
-                        </optgroup>
-                      )}
-                      <optgroup label="Categories">
-                        {data.categories.map((c) => (
-                          <option key={c.id} value={c.id}>
-                            {c.name}
-                          </option>
-                        ))}
-                      </optgroup>
+                      {data.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
                     </select>
                   </label>
                 ) : (

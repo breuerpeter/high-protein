@@ -3,24 +3,14 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronDown, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
-import {
-  foodGroups,
-  starterGroup,
-  starters,
-  nutrients,
-  unknown,
-  withGroup,
-  type Category,
-  type Data,
-  type FoodGroup,
-  type Product,
-  type Quality,
-} from './model'
+import { starters, nutrients, unknown, type Data, type Product, type Quality } from './model'
 import {
   asPrice,
   exampleComparison,
-  changeCategory,
+  selectCategory,
+  cancelCategory,
   findMatch,
+  hasChanges,
   readNumber,
   type Draft,
   type Action,
@@ -91,22 +81,6 @@ type Props = {
 const qualityMax = { diaas: 300, diaasConfidence: 100, leucineMgPerG: 1000, leucineConfidence: 100 }
 type NumberKey = keyof Quality | (typeof nutrients)[number] | 'protein' | 'grams' | 'kcal'
 const qualityKeys = Object.keys(qualityMax) as (keyof Quality)[]
-function GroupPicker({ group, change }: { group?: FoodGroup; change: (group?: FoodGroup) => void }) {
-  return (
-    <label>
-      Food group
-      <NativeSelect
-        value={group ?? ''}
-        onChange={(e) => change(foodGroups.find((g) => g === e.target.value))}
-      >
-        <NativeSelectOption value="">Ungrouped</NativeSelectOption>
-        {foodGroups.map((g) => (
-          <NativeSelectOption key={g}>{g}</NativeSelectOption>
-        ))}
-      </NativeSelect>
-    </label>
-  )
-}
 function OfferGrid({
   change,
   referenceId,
@@ -239,21 +213,18 @@ export default function Offer({
   const otherSize = !!old && !!p.grams && p.grams !== old.grams
   const [choice, decide] = useState<'correct' | ''>('')
   const [validation, setValidation] = useState('')
-  const savedCategory = snapshot.categories.find((c) => c.id === p.category)
-  const selected = d.custom?.id === p.category ? d.custom : savedCategory
-  const newCategory = savedCategory ? undefined : selected
-  const fixedGroup = starterGroup(p.category)
+  const custom = d.custom
+  const selected = custom?.category ?? snapshot.categories.find((c) => c.id === p.category)
   const labelChanged =
     old &&
-    (selected?.group !== savedCategory?.group ||
-      Object.keys(p).some(
-        (key) =>
-          key !== 'priceCents' &&
-          key !== 'priceCurrency' &&
-          key !== 'priceConfirmedAt' &&
-          key !== 'origins' &&
-          p[key as keyof Product] !== old[key as keyof Product],
-      ))
+    Object.keys(p).some(
+      (key) =>
+        key !== 'priceCents' &&
+        key !== 'priceCurrency' &&
+        key !== 'priceConfirmedAt' &&
+        key !== 'origins' &&
+        p[key as keyof Product] !== old[key as keyof Product],
+    )
   const fx = useExchange()
   const [finishingPrice, setFinishingPrice] = useState(false)
   const field = priceView(d, old, fx, finishingPrice)
@@ -274,7 +245,7 @@ export default function Offer({
     ((p.starterId && p.starterId === held.p.starterId) ||
       (validGTIN(p.barcode) && canonical(p.barcode) === canonical(held.p.barcode)))
   const canCompare = valid && !sameSize && !sameOffer && (!other || other.id === p.id)
-  const category = selected?.name || (newCategory ? 'New category' : 'Choose category')
+  const category = selected?.name || (custom ? 'New category' : 'Choose category')
   useEffect(() => {
     if (!idle && !editing && valid) focusPriceOnDesktop()
   }, [editing, valid, p.id])
@@ -306,29 +277,13 @@ export default function Offer({
       : String(cents / 100)
     price(raw)
   }
-  function selectCategory(value: string) {
-    let c: Category | undefined
-    if (value === 'new') {
-      // Avoid reusing a category ID from a draft held while adding a reference.
-      let id: number
-      do {
-        id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
-      } while (data.categories.some((c) => c.id === id))
-      c = { ...unknown, id, name: '', basis: 'as sold' }
-    } else {
-      c = snapshot.categories.find((c) => String(c.id) === value)
-      if (!c) return
-    }
-    const keep = (key: string) => !qualityKeys.includes(key as keyof Quality)
-    set({
-      ...d,
-      p: changeCategory(p, c),
-      custom: value === 'new' ? c : undefined,
-      fields: Object.fromEntries(Object.entries(d.fields).filter(([k]) => keep(k))),
-      invalid: d.invalid.filter(keep),
-      changed: true,
-      peer: old ? d.peer : undefined,
-    })
+  function createCategory() {
+    // A held offer and a new comparison can both have an unsaved category.
+    let id: number
+    do {
+      id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
+    } while (data.categories.some((c) => c.id === id) || held?.custom?.category.id === id)
+    set(selectCategory(d, { ...unknown, id, name: '', basis: 'as sold' }, true))
   }
   function number(key: NumberKey, label: string, max: number, optional = false) {
     const previousWeight = key === 'grams' ? d.copiedGrams : undefined
@@ -436,7 +391,7 @@ export default function Offer({
       set(withTrial(old, d))
     } else if (canCompare) {
       set({ ...d, editing: false })
-    } else if (!d.changed || confirm('Discard this incomplete label?')) finish()
+    } else if (!hasChanges(d) || confirm('Discard this incomplete label?')) finish()
     window.scrollTo(0, 0)
   }
   const PriceField = editing ? Input : 'input'
@@ -631,7 +586,9 @@ export default function Offer({
               data={{
                 ...snapshot,
                 settings,
-                categories: dial.custom ? [...snapshot.categories, dial.custom] : snapshot.categories,
+                categories: dial.custom
+                  ? [...snapshot.categories, dial.custom.category]
+                  : snapshot.categories,
               }}
               peer={dial.peer}
               tryPrice={display.unit !== fx.currency ? undefined : selectPrice}
@@ -727,54 +684,57 @@ export default function Offer({
               <div className="editor">
                 {text('name', 'Name')}
                 {validation && <small role="alert">{validation}</small>}
-                <label>
-                  Category
-                  <NativeSelect
-                    aria-label="Category"
-                    value={newCategory ? 'new' : p.category}
-                    onChange={(e) => selectCategory(e.target.value)}
+                <div className="category-row">
+                  {custom ? (
+                    <label>
+                      Category name
+                      <Input
+                        autoFocus
+                        maxLength={500}
+                        required
+                        defaultValue={custom.category.name}
+                        aria-invalid={!custom.category.name}
+                        onChange={(e) =>
+                          set({
+                            ...d,
+                            custom: {
+                              ...custom,
+                              category: { ...custom.category, name: e.target.value.trim() },
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  ) : (
+                    <label>
+                      Category
+                      <NativeSelect
+                        aria-label="Category"
+                        value={p.category}
+                        onChange={(e) => {
+                          const category = snapshot.categories.find((c) => c.id === Number(e.target.value))
+                          if (category) set(selectCategory(d, category))
+                        }}
+                      >
+                        <NativeSelectOption disabled value={-1}>
+                          Choose category
+                        </NativeSelectOption>
+                        {snapshot.categories.map((c) => (
+                          <NativeSelectOption key={c.id} value={c.id}>
+                            {c.name}
+                          </NativeSelectOption>
+                        ))}
+                      </NativeSelect>
+                    </label>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={custom ? () => set(cancelCategory(d)) : createCategory}
                   >
-                    <NativeSelectOption disabled value={-1}>
-                      Choose category
-                    </NativeSelectOption>
-                    {snapshot.categories.map((c) => (
-                      <NativeSelectOption key={c.id} value={c.id}>
-                        {c.name}
-                      </NativeSelectOption>
-                    ))}
-                    <NativeSelectOption value="new">+ New category</NativeSelectOption>
-                  </NativeSelect>
-                </label>
-                {newCategory && (
-                  <label>
-                    Category name
-                    <Input
-                      autoFocus
-                      maxLength={500}
-                      required
-                      defaultValue={newCategory.name}
-                      aria-invalid={!newCategory.name}
-                      onChange={(e) => set({ ...d, custom: { ...newCategory, name: e.target.value.trim() } })}
-                    />
-                  </label>
-                )}
-                {selected && !fixedGroup && (
-                  <GroupPicker
-                    group={selected.group}
-                    change={(group) =>
-                      set({
-                        ...d,
-                        changed: true,
-                        custom:
-                          savedCategory && savedCategory.group === group
-                            ? undefined
-                            : withGroup(selected, group),
-                      })
-                    }
-                  />
-                )}
-                {fixedGroup && <small>Food group · {fixedGroup}</small>}
-                {savedCategory && !fixedGroup && <small>Group changes apply to the whole category.</small>}
+                    {custom ? 'Cancel' : 'New'}
+                  </Button>
+                </div>
                 <div className="fields pack-fields">
                   {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
                   <label>
@@ -932,7 +892,7 @@ export default function Offer({
                   </div>
                 </>
               )}
-              {!old && !held && canCompare && (!d.example || d.changed || d.peer) && (
+              {!old && !held && canCompare && (!d.example || hasChanges(d) || d.peer) && (
                 <div className="offer-exit">
                   <button onClick={() => finish()}>Discard offer</button>
                 </div>

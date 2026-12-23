@@ -1,16 +1,7 @@
 import { createStore, get, update } from 'idb-keyval'
 import { canonical, validGTIN } from './gtin'
 import { isCurrency, priceStep } from './money'
-import {
-  foodGroups,
-  fresh,
-  nutrients,
-  starterGroup,
-  starters,
-  type Data,
-  type Product,
-  type Quality,
-} from './model'
+import { fresh, nutrients, starters, type Data, type Product, type Quality } from './model'
 
 const store = createStore('protein-compare', 'data')
 const format = 'protein-compare-collection'
@@ -134,10 +125,7 @@ export function validate(data: unknown): asserts data is Data {
   check(Array.isArray(categories) && Array.isArray(products) && record(preferred))
   const categoryIds = new Set<number>()
   for (const category of categories) {
-    if (record(category) && Object.hasOwn(category, 'group')) {
-      shape(category, { ...template.categories[0], group: foodGroups[0] })
-      check(!starterGroup(category.id) && foodGroups.includes(category.group), 'Invalid food group.')
-    } else shape(category, template.categories[0])
+    shape(category, template.categories[0])
     checkLabel(category)
     check(
       Number.isSafeInteger(category.id) && category.id >= 0 && !categoryIds.has(category.id),
@@ -182,21 +170,33 @@ export function validate(data: unknown): asserts data is Data {
   check(new Blob([backup(data)]).size <= maxBytes, 'The collection exceeds 6 MiB.')
 }
 
-// A V1 collection can only contain EUR. Migrate the clone returned by IndexedDB or
-// the parsed file in memory. An invalid input must never rewrite the stored row.
+// Migrate only the clone returned by IndexedDB or the parsed file in memory.
+// An invalid input must never rewrite the stored row.
 function decode(data: unknown, version: unknown): Data {
   if (version === 1) {
     check(record(data) && record(data.settings) && Array.isArray(data.products))
-    check(
-      Array.isArray(data.categories) && data.categories.every((c) => record(c) && !Object.hasOwn(c, 'group')),
-    )
     check(!Object.hasOwn(data.settings, 'currency'))
     data.settings.currency = 'EUR'
     for (const product of data.products) {
       check(record(product) && !Object.hasOwn(product, 'priceCurrency'))
       product.priceCurrency = 'EUR'
     }
-  } else check(version === 2, 'Unsupported collection version.')
+  } else {
+    check(version === 2, 'Unsupported collection version.')
+    check(record(data) && Array.isArray(data.categories))
+    // Earlier V2 collections could assign one of these groups to a custom category.
+    const groups = ['Dairy', 'Legumes and soy', 'Whey powders', 'Meat and fish', 'Grains and pasta', 'Nuts']
+    for (const category of data.categories) {
+      if (!record(category) || !Object.hasOwn(category, 'group')) continue
+      check(
+        !template.categories.some((c) => c.id === category.id) &&
+          text(category.group) &&
+          groups.includes(category.group),
+        'Invalid food group.',
+      )
+      delete category.group
+    }
+  }
   validate(data)
   return data
 }

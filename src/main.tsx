@@ -8,6 +8,7 @@ import {
   changeCategory,
   exampleOffer,
   findMatch,
+  hasChanges,
   save,
   start,
   withTrial,
@@ -73,7 +74,8 @@ function App() {
       !writing.current &&
       !temporary &&
       !settings &&
-      (!active || (!!active.base && !active.changed && !active.editing && !active.peer && !active.warning)) &&
+      (!active ||
+        (!!active.base && !hasChanges(active) && !active.editing && !active.peer && !active.warning)) &&
       !held &&
       !error &&
       !conflict
@@ -171,7 +173,7 @@ function App() {
     setDraft(d)
   }
   function leave() {
-    return !draft.changed || confirm('Discard the edited offer to start another?')
+    return !hasChanges(draft) || confirm('Discard the edited offer to start another?')
   }
   function finish(comparison?: Product, favorite = false) {
     setMine(false)
@@ -251,7 +253,7 @@ function App() {
           !!held ||
           !(
             merged.category >= 0 &&
-            (!d.custom || d.custom.name.trim()) &&
+            (!d.custom || d.custom.category.name.trim()) &&
             merged.grams &&
             merged.kcal &&
             merged.protein &&
@@ -284,7 +286,7 @@ function App() {
   async function submit(action: Action) {
     if (draft.example || stale || writing.current) return
     const p = { ...draft.p, name: draft.p.name.trim() }
-    const next = save(data, p, action, draft.custom)
+    const next = save(data, p, action, draft.custom?.category)
     const saved = next.products.find((item) => item.id === p.id)!
     if (!(await write(next))) return
     const amount = (item: Product) => money(item.priceCents / 100, item.priceCurrency)
@@ -314,14 +316,14 @@ function App() {
   function switchAdd(mode?: AddMode) {
     if (mode === adding) return
     if (held && !mode) {
-      if (active?.changed && !confirm('Discard this comparison?')) return
+      if (active && hasChanges(active) && !confirm('Discard this comparison?')) return
       return finish()
     }
     if (mode === 'manual') {
       if (!held && !leave()) return
       change(start())
     } else if (adding === 'manual') {
-      if (draft.changed && !confirm('Discard this label?')) return
+      if (hasChanges(draft) && !confirm('Discard this label?')) return
       change()
     }
     setAdding(mode)
