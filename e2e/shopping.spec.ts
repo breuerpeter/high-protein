@@ -348,3 +348,26 @@ test('starting a usual product never offers to copy an unrelated saved pack', as
   await action(page, 'Close').click()
   await expect(price(page)).toHaveValue('1.29')
 })
+
+test('returning to the saved amount lets shoppers switch products without discarding changes', async ({
+  page,
+}) => {
+  await saveSample(page)
+  const messages: string[] = []
+  page.on('dialog', async (dialog) => {
+    messages.push(dialog.message())
+    await dialog.dismiss()
+  })
+  await price(page).fill('1.42')
+  await price(page).fill('1,1')
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await skyr(page)
+  expect(messages).toEqual([])
+  await expect(page.getByRole('heading', { name: 'ja! Skyr Natur' })).toBeVisible()
+  await price(page).fill('1.28')
+  await action(page, 'My Products').click()
+  await page.locator('.product-row .item').first().click()
+  expect(messages).toEqual(['Discard the edited offer to start another?'])
+  await action(page, 'Close').click()
+  await expect(price(page)).toHaveValue('1.28')
+})

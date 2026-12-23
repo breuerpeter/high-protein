@@ -19,7 +19,7 @@ A sale is often temporary. Correcting a pack weight should not establish a new u
 
 | Intent | Contract |
 |---|---|
-| Try or reset | Keep the trial in memory. Reset restores the exact original amount and currency, including after a conversion. Keep the label, peer, favorite and date. |
+| Try or reset | Keep the trial in memory. Reset restores the exact original amount and currency, including after a conversion. Typing or dragging back to that amount in the original currency also ends the trial. There is then no change to discard. Keep the label, peer, favorite and date. |
 | Save price | One tap on the checkmark writes the amount, currency and date only. Disable saving an invalid or unavailable amount. Block stale writes until the shopper reviews the conflict. |
 | Edit details | Keep **Edit** in the same bottom position during trials. Save details inside Edit. Keep the saved price, currency, date and trial intact. The close button cancels changes to a saved label. |
 | Delete a saved product | Place the trash action at the bottom right of Edit. Confirm before deleting the record, including any preference that points to it. |

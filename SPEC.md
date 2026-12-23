@@ -123,7 +123,7 @@ Keep [trying, saving and checking](DECISIONS.md#2-separate-trying-a-price-mainta
 | Reset price | Restore the saved amount in its original currency without a write. Preserve label, date, preference and selected peer. Remain available for an unfinished or cleared trial. |
 | Make preferred | For an existing item, change only its category preference, even during a trial. Explicitly making a valid new item preferred saves it and sets the preference atomically. |
 | Checked today | Under the expanded product in My Products, refresh the date of the stored price alone. An unchanged amount needs no primary confirmation action. |
-| Discard offer | In Edit, let the shopper abandon a new draft when closing would leave the offer active. For saved price trials use Reset. When adding a usual product, **Back to offer** in Edit returns to the held comparison. Preserve all committed changes. |
+| Discard offer | In Edit, let the shopper abandon a new draft when closing would leave the offer active. For saved price trials use Reset. Typing or dragging back to the exact saved amount and currency lets the shopper switch products without a discard prompt. Protect actual changes, including a new currency. When adding a usual product, **Back to offer** in Edit returns to the held comparison. Preserve all committed changes. |
 
 After a successful write, acknowledge it briefly and leave the comparison editable. Use the actual saved benchmark and keep a selected peer when still valid. Avoid a locked receipt or a separate Done tap. Prevent duplicate writes. Keep validation and conflict checks before every write. If saving fails, keep the draft available for correction or retry.
 

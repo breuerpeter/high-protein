@@ -237,12 +237,13 @@ export default function Offer({
     set({ ...d, p: { ...p, ...patch, origins }, fields, invalid, changed: true })
   }
   function price(raw: string) {
+    const priceCents = parsePrice(raw, unit) ?? 0
     setFinishingPrice(!!raw && unit !== fx.currency)
     set({
       ...d,
       price: raw,
-      p: { ...p, priceCurrency: unit, priceCents: parsePrice(raw, unit) ?? 0 },
-      changed: true,
+      p: { ...p, priceCurrency: unit, priceCents },
+      changed: !d.base || priceCents !== d.base.priceCents || unit !== d.base.priceCurrency,
     })
   }
   function selectPrice(cents: number) {
