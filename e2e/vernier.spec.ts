@@ -12,9 +12,7 @@ async function offer(page: Page, name = 'Arla Skyr Natur') {
   await expect(amount(page)).toBeFocused()
 }
 
-test('the tab and install icons carry the identity and the controls sit below the comparison', async ({
-  page,
-}) => {
+test('Settings sits top right and My Products and Add anchor the thumb row', async ({ page }) => {
   await page.goto('/')
   await expect(page).toHaveTitle('proteinz')
   await expect(page.locator('header button, .brand, img[src="/mark.svg"]')).toHaveCount(0)
@@ -26,12 +24,23 @@ test('the tab and install icons carry the identity and the controls sit below th
     page.getByRole('button', { name: /one cent|add a cent|subtract a cent|^[+−-]$/i }),
   ).toHaveCount(0)
   const nav = page.getByRole('navigation')
-  for (const width of [320, 390, 430]) {
+  const gear = action(page, 'Settings')
+  await expect(page.locator('.dial').getByRole('button', { name: 'Settings' })).toHaveCount(1)
+  await expect(nav.getByRole('button').first()).toHaveText('My Products')
+  await expect(nav.getByRole('button').last()).toHaveAccessibleName('Add product')
+  for (const width of [320, 366, 390, 430]) {
     await page.setViewportSize({ width, height: 740 })
     const rects = await nav
       .locator('button')
       .evaluateAll((nodes) => nodes.map((el) => el.getBoundingClientRect().toJSON()))
-    expect(rects).toHaveLength(5)
+    expect(rects).toHaveLength(4)
+    const settings = (await gear.boundingBox())!
+    const name = (await page.getByRole('heading', { level: 1 }).boundingBox())!
+    expect(settings.width).toBeGreaterThanOrEqual(44)
+    expect(settings.height).toBeGreaterThanOrEqual(44)
+    expect(settings.y).toBeLessThanOrEqual(name.y)
+    expect(settings.x).toBeGreaterThanOrEqual(name.x + name.width)
+    expect(settings.x + settings.width).toBeLessThanOrEqual(width)
     for (const r of rects) {
       expect(r.width).toBeGreaterThanOrEqual(44)
       expect(r.height).toBeGreaterThanOrEqual(44)
@@ -42,7 +51,8 @@ test('the tab and install icons carry the identity and the controls sit below th
     }
   }
   await expect(nav.getByRole('button').first()).toHaveAccessibleName('My Products')
-  await expect(action(page, 'Save product').locator('svg.lucide-check')).toBeVisible()
+  await expect(action(page, 'Save product')).toHaveText('Save')
+  await expect(action(page, 'Reset price')).toHaveCount(0)
   await action(page, 'Settings').click()
   await action(page, 'Close').click()
   await action(page, 'My Products').click()

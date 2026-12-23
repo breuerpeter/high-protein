@@ -25,7 +25,6 @@
   border-bottom: 1px solid var(--line);
   min-height: 66px;
   gap: 6px;
-  flex-wrap: wrap;
   letter-spacing: -0.035em;
 }
 .results .picker {
@@ -47,11 +46,12 @@
   display: none;
 }
 .results .metrics {
+  --column-gap: clamp(9px, 3vw, 16px);
   min-width: 0;
   flex: auto;
   flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 3px clamp(9px, 3vw, 16px);
+  gap: 3px var(--column-gap);
   font: inherit;
   font-weight: 590;
   letter-spacing: inherit;
@@ -59,8 +59,12 @@
 .results .metrics strong {
   font-weight: 670;
 }
+.results .metrics span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: max(3px, var(--column-gap) - 7px);
+}
 .results .metrics svg {
-  margin-left: -7px;
   color: var(--soft);
 }
 .results .direct {
@@ -284,15 +288,17 @@
     margin-top: 6px;
   }
 }
+@media (min-width: 900px) and (max-width: 966px) {
+  .results .metrics {
+    --column-gap: 10px;
+  }
+}
 @media (max-width: 365px) {
   .results .result-unit {
     font-size: 12px;
   }
   .results .metrics {
-    column-gap: 8px;
-  }
-  .results .metrics svg {
-    margin-left: -5px;
+    --column-gap: 8px;
   }
   .results .result-reference {
     font-size: 13px;

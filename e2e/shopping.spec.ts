@@ -13,7 +13,8 @@ async function saveSample(page: Page) {
 test('saving keeps the comparison live and edit never takes over a trial price', async ({ page }) => {
   await saveSample(page)
   await expect(page.getByRole('button', { name: /Done|Confirm saved price/ })).toHaveCount(0)
-  await expect(page.locator('.product-title button,.product-title svg')).toHaveCount(0)
+  await expect(page.locator('.dial button')).toHaveCount(1)
+  await expect(page.locator('.dial button')).toHaveAccessibleName('Settings')
   await price(page).fill('0.78')
   await action(page, 'Edit label').click()
   const editor = page.getByRole('dialog', { name: 'Edit label' })
@@ -51,6 +52,7 @@ test('fixed dial layout keeps controls and verdict still across same, cheaper, d
   for (const [width, height] of [
     [320, 680],
     [390, 844],
+    [900, 810],
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height })
@@ -78,17 +80,65 @@ test('fixed dial layout keeps controls and verdict still across same, cheaper, d
         const digits = (await price(page).boundingBox())!
         const save = (await page.getByRole('button', { name: /Update saved price/ }).boundingBox())!
         const reset = (await action(page, 'Reset price').boundingBox())!
+        const dial = (await page.locator('.dial').boundingBox())!
         for (const rect of [save, reset]) {
           expect(rect.width).toBeGreaterThanOrEqual(44)
           expect(rect.height).toBeGreaterThanOrEqual(44)
           expect(rect.x).toBeGreaterThanOrEqual(digits.x + digits.width - 1)
-          expect(rect.x + rect.width).toBeLessThanOrEqual(width)
+          expect(rect.x + rect.width).toBeLessThanOrEqual(dial.x + dial.width)
+          expect(rect.x - (digits.x + digits.width)).toBeLessThanOrEqual(10)
         }
-        expect(Math.abs(reset.y - save.y)).toBeGreaterThanOrEqual(44)
+        expect(reset.y + reset.height).toBeLessThanOrEqual(save.y)
+        expect(reset.x).toBe(save.x)
       }
     }
     await price(page).fill('1.10')
   }
+})
+
+test('the upper undo and lower check follow the price in keyboard order', async ({ page }) => {
+  await saveSample(page)
+  await price(page).fill('0.78')
+  const reset = action(page, 'Reset price')
+  const save = page.getByRole('button', {
+    name: /Update saved price.*€1.10.*€0.78/,
+  })
+  await page.keyboard.press('Tab')
+  await expect(reset).toBeFocused()
+  await expect(reset).toHaveAccessibleDescription(/€1.10/)
+  await expect(reset.locator('svg')).toBeVisible()
+  await expect(reset).toHaveText('')
+  await page.keyboard.press('Tab')
+  await expect(save).toBeFocused()
+  await expect(save.locator('svg.lucide-check')).toBeVisible()
+  await expect(save).toHaveText('')
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Enter')
+  await expect(price(page)).toHaveValue('1.10')
+  await expect(reset).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Update saved price/ })).toHaveCount(0)
+})
+
+test('one click after typing a whole price saves or resets before formatting can move the action', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await action(page, 'Add product').click()
+  await action(page, 'Use this example').click()
+  await price(page).fill('2')
+  await action(page, 'Save product').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await price(page).fill('3')
+  await action(page, 'Reset price').click()
+  await expect(price(page)).toHaveValue('2.00')
+  await price(page).fill('4')
+  page.once('dialog', async (dialog) => {
+    expect(dialog.message()).toContain('from €2.00 to €4.00')
+    await dialog.accept()
+  })
+  await page.getByRole('button', { name: /Update saved price/ }).click()
+  await expect(price(page)).toHaveValue('4.00')
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
 })
 
 test('the arrow, price to beat and cost ranks agree across the whole tie range', async ({ page }) => {

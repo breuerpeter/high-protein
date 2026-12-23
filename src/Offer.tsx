@@ -1,5 +1,16 @@
 import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react'
-import { Check, ChevronDown, PenLine, Star, RotateCcw, Search, Plus, BookOpen, Copy } from 'lucide-react'
+import {
+  Check,
+  ChevronDown,
+  PenLine,
+  Star,
+  Undo2,
+  Settings,
+  Search,
+  Plus,
+  BookOpen,
+  Copy,
+} from 'lucide-react'
 import {
   foodGroups,
   starterGroup,
@@ -38,8 +49,6 @@ import './offer.css'
 // Original Vernier toolbar paths, at the same stroke and size as the dial.
 const symbols = {
   products: 'm2 8 10-5 10 5-10 5zM2 12.5l10 5 10-5M2 17l10 5 10-5',
-  settings:
-    'M3 7h3m5 0h10M3 17h10m5 0h3M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0m7 10a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0',
   scan: 'M3 8V5q0-2 2-2h3m8 0h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3M7 8v8m3-8v8m4-8v8m3-8v8',
 }
 function ToolIcon({ name }: { name: keyof typeof symbols }) {
@@ -333,6 +342,7 @@ export default function Offer({
     old && priceValid
       ? 'Update saved price · ' + packLabel(old, fx, true) + ' → ' + packLabel(p, fx, true)
       : 'Update saved price'
+  const resetLabel = old ? 'Reset to ' + packLabel(old, fx, true) : ''
   const heading =
     p.name ||
     (loading ? 'Looking up barcode…' : p.barcode ? 'Not saved yet — enter label' : 'Enter product label')
@@ -385,11 +395,8 @@ export default function Offer({
   )
   const actions = (
     <nav className="offer-actions" aria-label="Offer actions">
-      <button aria-label="My Products" title="My Products" onClick={navigate}>
-        <ToolIcon name="products" />
-      </button>
-      <button aria-label="Settings" title="Settings" onClick={openSettings}>
-        <ToolIcon name="settings" />
+      <button className="library" onClick={navigate}>
+        <ToolIcon name="products" /> My Products
       </button>
       {star}
       <button
@@ -425,6 +432,9 @@ export default function Offer({
             ) : (
               <div className="product-title">
                 <h1>{heading}</h1>
+                <button className="gear" aria-label="Settings" title="Settings" onClick={openSettings}>
+                  <Settings size={22} />
+                </button>
                 <small>
                   {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
                   {p.grams} g {p.basis === 'as sold' ? 'pack' : p.basis} · {p.protein} g protein,{' '}
@@ -451,30 +461,41 @@ export default function Offer({
                 <span aria-hidden="true" className={sign.length > 1 ? 'code' : ''}>
                   {sign}
                 </span>
-                <div className="digits">
-                  <span aria-hidden="true">{amount}</span>
-                  {editing ? <b>{amount}</b> : priceInput}
-                </div>
-                {!editing && !d.example && (!old || changedPrice) && (
-                  <div className="price-actions">
-                    <button
-                      className="commit-price"
-                      aria-label={old ? updatePrice : 'Save product'}
-                      title={old ? 'Save price' : 'Save product'}
-                      disabled={disabled}
-                      onClick={() => check(old ? 'price' : 'new')}
-                    >
-                      <Check size={21} />
-                      <span>Save</span>
-                    </button>
-                    {old && (
-                      <button aria-label="Reset price" title="Reset price" onClick={reset}>
-                        <RotateCcw size={19} />
-                        <span>Reset</span>
-                      </button>
-                    )}
+                <div className="price-group">
+                  <div className="digits">
+                    <span aria-hidden="true">{amount}</span>
+                    {editing ? <b>{amount}</b> : priceInput}
                   </div>
-                )}
+                  {!editing && !d.example && (!old || changedPrice) && (
+                    <div
+                      className="price-actions"
+                      onPointerDown={(event) => {
+                        // A blur here would expand “2” to “2.00” and move the button before pointer up.
+                        if (document.activeElement === input.current) event.preventDefault()
+                      }}
+                    >
+                      {old && (
+                        <button
+                          aria-label="Reset price"
+                          aria-description={resetLabel}
+                          title={resetLabel}
+                          onClick={reset}
+                        >
+                          <Undo2 size={21} />
+                        </button>
+                      )}
+                      <button
+                        className="commit-price"
+                        aria-label={old ? updatePrice : 'Save product'}
+                        title={old ? 'Save price' : 'Save product'}
+                        disabled={disabled}
+                        onClick={() => check(old ? 'price' : 'new')}
+                      >
+                        {old ? <Check size={21} /> : 'Save'}
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
               <div className="price-caption">
                 {d.price && !priceValid ? (

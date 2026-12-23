@@ -591,8 +591,8 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
           <span>{decimal(m.calories, 0)} kcal</span>
           <span>
             {decimal(m.foodGrams, 0)} g{p.basis === 'as sold' ? '' : ' ' + p.basis}
+            <ChevronRight size={17} aria-hidden="true" />
           </span>
-          <ChevronRight size={17} aria-hidden="true" />
         </button>
       </div>
       <div className="comparison">

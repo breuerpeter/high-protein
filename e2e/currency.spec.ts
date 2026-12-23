@@ -173,3 +173,33 @@ test('My Products sorts the available prices before products without a quote', a
   await expect(page.locator('.product-row').first()).toContainText('Arla Der Cremige')
   await expect(page.locator('.product-row').last()).toContainText('€1.29')
 })
+
+test('a wider cost in rupiah keeps the price controls and verdict still in split view', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 750 })
+  await page.route(feed, (route) =>
+    route.fulfill({ json: [{ base: 'EUR', quote: 'IDR', rate: 18672, date: '2024-02-29' }] }),
+  )
+  await page.goto('/')
+  await button(page, 'Add product').click()
+  await button(page, 'Use this example').click()
+  await button(page, 'Save product').click()
+  await switchTo(page, 'IDR')
+  await expect(price(page)).toHaveValue('20539.20')
+  await page.evaluate(() => document.fonts.ready)
+  const positions = () =>
+    page.evaluate(() =>
+      ['.price-ruler', '.direct', '.commit-price'].map(
+        (selector) => document.querySelector(selector)!.getBoundingClientRect().top,
+      ),
+    )
+  await price(page).fill('20000.00')
+  const baseline = await positions()
+  // 60,000 × 25 g / 49.5 g per pack.
+  await price(page).fill('60000.00')
+  await expect(page.locator('.metrics')).toContainText('IDR 30303.03')
+  expect(await positions()).toEqual(baseline)
+  const grams = (await page.locator('.metrics span').last().boundingBox())!
+  const chevron = (await page.locator('.metrics svg').boundingBox())!
+  expect(chevron.y).toBeLessThan(grams.y + grams.height)
+  expect(chevron.y + chevron.height).toBeGreaterThan(grams.y)
+})

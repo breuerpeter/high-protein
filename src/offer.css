@@ -23,6 +23,7 @@
   min-width: 0;
 }
 .dial {
+  container-type: inline-size;
   isolation: isolate;
   color: white;
   background: linear-gradient(154deg, #2954f9 0%, #153ce9 46%, #142ad1 100%);
@@ -70,12 +71,27 @@
 }
 
 .product-title {
-  margin: calc(env(safe-area-inset-top) + clamp(20px, 2.7svh, 32px)) var(--edge) 0;
+  position: relative;
+  margin-top: calc(env(safe-area-inset-top) + clamp(20px, 2.7svh, 32px));
+  padding: 0 12px;
   flex-direction: column;
   gap: 6px;
   text-align: center;
 }
+.gear {
+  position: absolute;
+  top: -8px;
+  right: 9px;
+  width: 44px;
+  height: 44px;
+  color: white;
+  border-radius: 50%;
+}
+.gear svg {
+  stroke-width: 1.75;
+}
 .product-title h1 {
+  max-width: calc(100% - 88px);
   font-size: clamp(21px, 6.2vw, 28px);
   font-weight: 620;
   letter-spacing: -0.045em;
@@ -97,9 +113,6 @@
   color: #e3e8ff;
   margin: 0;
 }
-.product-title h1 {
-  max-width: 100%;
-}
 .product-title small {
   line-height: 1.35;
 }
@@ -113,15 +126,18 @@
   justify-content: center;
   gap: 0.065em;
   height: clamp(92px, 27vw, 108px);
-  margin: clamp(11px, 2.25svh, 22px) var(--edge) 0;
-  font-size: max(18px, min(105px, (100vw - 122px) / var(--units)));
-  font-feature-settings: 'tnum' 0;
+  /* Reserve the same space on both sides, even while the trial controls are hidden. */
+  margin: clamp(11px, 2.25svh, 22px) 56px 0;
+  --max-price: 104px;
+  font-size: clamp(18px, (100cqw - 120px) / var(--units), var(--max-price));
+  font-variant-numeric: tabular-nums;
   font-weight: 565;
   letter-spacing: -0.08em;
   line-height: 1.1;
   scroll-margin-block-start: 10px;
 }
 .price-box > span {
+  flex: none;
   font-size: 0.48em;
   font-weight: 445;
   margin-top: -17px;
@@ -132,46 +148,62 @@
 .price-box > span.code {
   font-size: 0.33em;
 }
-.price-actions {
-  position: absolute;
-  right: min(0px, 12px - var(--edge));
-  top: 50%;
-  transform: translateY(-50%);
-  display: grid;
-  gap: 3px;
-  font-size: 11px;
-  z-index: 1;
-}
-.price-actions button {
-  flex-direction: column;
-  gap: 1px;
-  font-size: inherit;
-  font-weight: 600;
-  min-width: 46px;
-  min-height: 44px;
-  border-radius: 13px;
-  color: white;
-  background: #ffffff19;
-  box-shadow: inset 0 0 0 1px #ffffff38;
-}
-.price-actions .commit-price {
-  background: white;
-  color: #141d38;
-}
-.price-actions .commit-price:disabled {
-  opacity: 0.6;
-}
-@media (min-width: 900px) {
-  .price-actions {
-    right: 20px;
-  }
+.price-group {
+  position: relative;
+  display: flex;
+  align-items: center;
 }
 .price-box .digits {
   position: relative;
-  max-width: 90%;
-  padding: 0 0.14em 0 0;
+  padding-right: 0.1em;
   overflow: hidden;
   white-space: pre;
+}
+.price-actions {
+  position: absolute;
+  left: calc(100% + 6px);
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 2px;
+  z-index: 1;
+}
+.price-actions button {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  color: #ffffffe3;
+  font-size: 13px;
+  font-weight: 625;
+}
+.price-actions svg {
+  stroke-width: 1.9;
+}
+.price-actions .commit-price {
+  color: white;
+}
+.commit-price svg {
+  stroke-width: 2.25;
+}
+.commit-price::before {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 20px;
+  background: #ffffff26;
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.commit-price:only-child::before {
+  inset: 7px -1px;
+  background: #ffffff20;
+}
+.price-actions button:focus-visible {
+  outline: 2px solid #daff53;
+  outline-offset: -2px;
+}
+.price-actions button:active:not(:disabled) {
+  background: #ffffff26;
 }
 .digits span {
   visibility: hidden;
@@ -201,7 +233,7 @@
 .price-box input::selection {
   background: #ffffff3f;
 }
-.price-box:has(:focus-visible) + .price-caption {
+.price-box:has(input:focus-visible) + .price-caption {
   color: #daff53;
 }
 .price-caption {
@@ -265,39 +297,36 @@
   height: 54px;
   border-radius: 16px;
   background: var(--wash);
-  gap: 7px;
-  min-width: 50px;
-  max-width: 55px;
-  flex: 1.15;
+  gap: 6px;
+  min-width: 44px;
+  flex: 1 0 auto;
+  padding: 0 10px;
   font-size: 15px;
-  letter-spacing: -0.025em;
-  font-weight: 615;
+  letter-spacing: -0.03em;
+  font-weight: 595;
+  white-space: nowrap;
 }
 .offer-actions svg {
   height: 22px;
   width: 22px;
   stroke-width: 1.8;
 }
+.offer-actions .library {
+  flex-grow: 1.5;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+.offer-actions .library svg {
+  width: 19px;
+  height: 19px;
+}
 .offer-actions .favorite {
-  color: var(--primary);
+  flex: 0 0 52px;
+  padding: 0;
 }
-.offer-actions .edit-offer,
 .offer-actions .scan-offer {
-  min-width: max-content;
-  max-width: none;
-  white-space: nowrap;
-}
-.offer-actions .edit-offer {
   background: var(--blue);
   color: white;
-  flex: 3;
-  padding: 0 4px;
-}
-.offer-actions .scan-offer {
-  background: var(--ink);
-  color: var(--paper);
-  flex: 2;
-  padding: 0 7px;
 }
 .offer-actions .edit-offer svg,
 .offer-actions .scan-offer svg {
@@ -396,12 +425,6 @@
   .offer-actions {
     gap: 7px;
   }
-  .offer-actions button {
-    min-width: 46px;
-  }
-  .offer-actions .scan-offer {
-    padding: 0 4px;
-  }
 }
 @media (max-width: 365px) {
   .offer {
@@ -410,31 +433,36 @@
   .product-title small {
     font-size: 12px;
   }
+  .gear {
+    top: -10px;
+    right: 6px;
+  }
+  .price-actions {
+    left: calc(100% + 3px);
+    gap: 0;
+  }
   .offer-actions {
     gap: 6px;
   }
   .offer-actions button {
-    min-width: 44px;
-    max-width: 46px;
+    border-radius: 13px;
     gap: 4px;
-    font-size: 14px;
+    font-size: 13px;
+    padding-inline: 6px;
   }
-  .offer-actions .edit-offer,
-  .offer-actions .scan-offer {
-    padding: 0 3px;
-    max-width: none;
+  .offer-actions .favorite {
+    flex-basis: 44px;
+  }
+  .offer-actions .library {
+    font-size: 13px;
+    padding-inline: 5px;
+  }
+  .offer-actions .library svg {
+    width: 16px;
   }
   .offer-actions .edit-offer svg,
   .offer-actions .scan-offer svg {
     width: 17px;
-  }
-}
-@media (max-width: 340px) {
-  .offer-actions {
-    gap: 4px;
-  }
-  .offer-actions button {
-    font-size: 13px;
   }
 }
 @media (max-width: 899px) and (max-height: 829px) {
@@ -451,7 +479,8 @@
   }
   .price-box {
     margin-top: 8px;
-    height: 88px;
+    height: 92px;
+    --max-price: 90px;
   }
 }
 @media (max-width: 899px) and (max-height: 667px) {
@@ -459,8 +488,8 @@
     padding: 9px 0 max(9px, env(safe-area-inset-bottom));
   }
   .price-box {
-    height: 88px;
-    font-size: max(18px, min(69px, (100vw - 122px) / var(--units)));
+    height: 90px;
+    --max-price: 75px;
   }
   .offer-actions button {
     height: 47px;
@@ -487,9 +516,6 @@
     overflow: clip;
     box-shadow: 0 22px 65px #121e4616;
   }
-  .price-box {
-    font-size: max(18px, min(105px, 445px / var(--units)));
-  }
 }
 @media (min-width: 900px) {
   .offer {
@@ -506,11 +532,20 @@
     justify-content: space-between;
   }
   .product-title {
+    position: static;
     margin: 0 40px;
+    padding: 0;
+  }
+  .product-title h1 {
+    max-width: 100%;
+  }
+  .gear {
+    top: 16px;
+    right: 16px;
   }
   .price-box {
     margin-top: 0;
-    font-size: max(18px, min(105px, min(44vw - 92px, 375px) / var(--units)));
+    --max-price: 105px;
   }
   .price-caption {
     margin: -28px auto 0;
@@ -527,9 +562,6 @@
     gap: 6px;
   }
   .offer-actions button {
-    min-width: 44px;
-  }
-  .offer-actions .scan-offer {
-    padding-inline: 4px;
+    padding-inline: 5px;
   }
 }
