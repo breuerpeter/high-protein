@@ -105,8 +105,7 @@ p {
 a,
 .star,
 .link,
-.back,
-.icon:hover {
+.back {
   color: var(--active);
 }
 svg {
@@ -149,7 +148,7 @@ label {
   font-weight: 550;
 }
 label input,
-label select {
+label [data-slot='native-select-wrapper'] {
   display: block;
   margin-top: 5px;
   color: var(--ink);
@@ -184,39 +183,10 @@ button:disabled {
   opacity: 0.52;
   cursor: default;
 }
-.primary,
-.secondary {
-  padding: 10px 16px;
-  border-radius: 11px;
-  font-weight: 610;
-}
-.primary {
-  background: #2144ff;
-  color: #fff;
-}
-.secondary {
-  color: var(--active);
-  background: var(--paper);
-  border: 1px solid var(--line);
-}
 .link,
 .back {
   font-size: 13px;
   gap: 6px;
-}
-.icon {
-  width: 44px;
-  height: 44px;
-  flex-shrink: 0;
-  border-radius: 50%;
-  color: var(--soft);
-}
-.icon svg {
-  width: 21px;
-  height: 21px;
-}
-.full {
-  width: 100%;
 }
 button:active:not(:disabled) {
   filter: brightness(0.93);
@@ -246,9 +216,6 @@ button:active:not(:disabled) {
   margin: 0;
   height: 100%;
 }
-.picker select option {
-  background: var(--paper);
-}
 .target,
 .filter {
   gap: 7px;
@@ -267,9 +234,7 @@ button:active:not(:disabled) {
   margin-bottom: 12px;
 }
 .line,
-.wrap,
-.item,
-.product-row {
+.wrap {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -288,69 +253,54 @@ button:active:not(:disabled) {
 .search {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 15px;
-  border: 1px solid var(--field);
+  height: 48px;
+  padding: 0 2px 0 13px;
   border-radius: 12px;
-  background: var(--paper);
-  color: var(--soft);
-  height: 52px;
-  flex: 1;
+  background: var(--wash);
 }
 .search input {
+  flex: 1;
   padding: 0;
   border: 0;
   color: var(--ink);
-  outline: none;
   background: none;
-  min-height: 44px;
+  letter-spacing: -0.025em;
+}
+.search input:focus-visible {
+  box-shadow: none;
 }
 .search:focus-within {
-  border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--outline);
 }
-.search .icon {
-  margin-right: -12px;
-}
-.search .search-submit {
-  color: var(--paper);
-  background: var(--primary);
-}
-.product-row {
-  gap: 0;
-  padding: 0 12px;
-}
-.product-row + .product-row,
-.remote .item + .item {
-  border-top: 1px solid var(--line);
+.search:has(input[aria-invalid='true']) {
+  box-shadow: 0 0 0 2px var(--danger);
 }
 .item {
-  text-align: left;
   justify-content: flex-start;
-  flex: 1;
-  width: 100%;
-  padding: 14px 0;
-  letter-spacing: -0.013em;
-  font-size: 14px;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.025em;
 }
 .item small {
-  font-size: 12px;
-  letter-spacing: 0;
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
 }
-.amount {
-  text-align: right;
-}
-.amount b {
-  font-size: 16px;
+.item b {
   font-weight: 670;
 }
-.amount small {
-  font-size: 12px;
+.item .amount {
+  text-align: right;
+  max-width: 43%;
 }
 .remote {
   margin-top: 16px;
 }
-.remote small {
+.remote > small {
   margin-block: 8px;
 }
 .remote .item {
@@ -367,7 +317,7 @@ button:active:not(:disabled) {
   color: inherit;
   font: inherit;
 }
-#currency {
+.settings [data-slot='native-select-wrapper'] {
   margin-block: 4px;
 }
 summary {
@@ -449,7 +399,7 @@ dt {
   margin: 8px 0 16px;
   font-size: 14px;
 }
-.notice button {
+.notice button:not([data-slot]) {
   margin-left: 10px;
   color: var(--active);
 }
@@ -475,6 +425,7 @@ dialog {
   max-height: min(89svh, 840px);
   box-shadow: 0 -16px 70px #08093324;
   overscroll-behavior: contain;
+  scroll-padding-block: 76px 8px;
   letter-spacing: -0.025em;
   font-weight: 500;
   line-height: 1.35;
@@ -500,23 +451,11 @@ dialog > section > .line:first-child h2 {
   letter-spacing: -0.055em;
   font-weight: 650;
 }
-dialog input:not([type='range']),
-dialog select:not(.picker select) {
-  background: var(--wash);
-  border-color: transparent;
-  border-radius: 12px;
-}
 @media (min-width: 570px) {
   dialog {
     border-radius: 23px;
     margin: auto;
   }
-}
-dialog form > .primary {
-  margin-top: 16px;
-}
-dialog form > label + label {
-  margin-top: 14px;
 }
 .settings {
   border-block-start: 1px solid var(--line);
@@ -547,75 +486,21 @@ body:has(dialog[open]) {
   overflow: hidden;
 }
 @media (hover: hover) {
-  .primary:hover:not(:disabled) {
-    background: #1235db;
-  }
-  .item:hover:not(:disabled),
-  .product-row:hover,
-  .secondary:hover,
-  .icon:hover {
-    background: var(--tint);
-  }
-  .product-row:first-child {
-    border-radius: var(--radius) var(--radius) 0 0;
-  }
-  .product-row:last-child {
-    border-bottom-left-radius: var(--radius);
-    border-bottom-right-radius: var(--radius);
-  }
   .link:hover,
   .back:hover {
     color: var(--primary);
     text-decoration: underline;
   }
 }
-@media (max-width: 699px) {
-  .product-row:has(.icon) {
-    padding-right: 2px;
-  }
-  .product-row:has(.icon) .item {
-    gap: 5px;
-  }
-}
 @media (max-width: 374px) {
   :root {
     --pad: 12px;
-  }
-  .product-row {
-    padding-inline: 9px;
-  }
-  .item {
-    gap: 8px;
-    font-size: 13px;
-  }
-  .item small {
-    font-size: 11px;
   }
 }
 @media (min-width: 700px) {
   :root {
     --pad: 30px;
   }
-  .search {
-    height: 56px;
-  }
-  .product-row {
-    padding-inline: 22px;
-  }
-  .item {
-    font-size: 15px;
-    padding-block: 15px;
-    gap: 15px;
-  }
-  .item small {
-    font-size: 13px;
-  }
-  .amount b {
-    font-size: 17px;
-  }
-}
-.icon.star {
-  color: var(--primary);
 }
 .detail dt button {
   margin-block: -8px;

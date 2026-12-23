@@ -1,3 +1,4 @@
+import { Item } from '@/components/ui/item'
 import { Check, ChevronRight, Flag, Info } from 'lucide-react'
 import { type CSSProperties, useId, useState } from 'react'
 import { type Data, type Product, type Sort, nutrients } from './model'
@@ -346,27 +347,28 @@ function Thresholds({
         const canTry = tryPrice && max > 0 && Number.isSafeInteger(max)
         const details = listId + '-' + index
         return (
-          <button
-            key={r.id}
-            className="item result-ref"
-            disabled={!canTry}
-            aria-label={canTry ? 'Try ' + price : undefined}
-            aria-describedby={canTry ? details + ' ' + details + '-amount' : undefined}
-            onClick={() => tryPrice?.(max)}
-          >
-            <span className="grow" id={details}>
-              {r.name} <Preferred active={preferred(data, r)} />
-              <small>
-                {catName(data, r.category)} · {r.grams} g · {packLabel(r, fx, true)}
-              </small>
-              {!isExample(r) && <small>{day(r.priceConfirmedAt)}</small>}
-            </span>
-            <span className="amount" id={details + '-amount'}>
-              <b>{max > 0 ? price : 'No lower price'}</b>
-              {match !== null && <small>Matches at {money(match / 100, fx.currency)}</small>}
-              <Reduction reduction={reduction} />
-            </span>
-          </button>
+          <Item asChild key={r.id}>
+            <button
+              className="item result-ref"
+              disabled={!canTry}
+              aria-label={canTry ? 'Try ' + price : undefined}
+              aria-describedby={canTry ? details + ' ' + details + '-amount' : undefined}
+              onClick={() => tryPrice?.(max)}
+            >
+              <span className="grow" id={details}>
+                {r.name} <Preferred active={preferred(data, r)} />
+                <small>
+                  {catName(data, r.category)} · {r.grams} g · {packLabel(r, fx, true)}
+                </small>
+                {!isExample(r) && <small>{day(r.priceConfirmedAt)}</small>}
+              </span>
+              <span className="amount" id={details + '-amount'}>
+                <b>{max > 0 ? price : 'No lower price'}</b>
+                {match !== null && <small>Matches at {money(match / 100, fx.currency)}</small>}
+                <Reduction reduction={reduction} />
+              </span>
+            </button>
+          </Item>
         )
       })}
     </div>
@@ -485,19 +487,21 @@ function RankingList({
                 ? '+' + energyGap(change.calories)
                 : decimal(relativeScore(r, first, w, fx) - 100) + '%'
         return (
-          <button key={r.id} disabled={p.id === r.id} className="item" onClick={() => choose(r.id)}>
-            <b>{n}</b>
-            <span className="grow">
-              {r.name || 'This offer'} <Preferred active={preferred(data, r)} />
-              <small>
-                {catName(data, r.category)} · {r.grams} g{r.basis === 'as sold' ? '' : ' ' + r.basis}
-              </small>
-            </span>
-            <span className="amount">
-              <b>{metric(r, data.settings, fx)}</b>
-              <small>{gap}</small>
-            </span>
-          </button>
+          <Item asChild key={r.id} variant={p.id === r.id ? 'muted' : 'default'}>
+            <button disabled={p.id === r.id} className="item" onClick={() => choose(r.id)}>
+              <b>{n}</b>
+              <span className="grow">
+                {r.name || 'This offer'} <Preferred active={preferred(data, r)} />
+                <small>
+                  {catName(data, r.category)} · {r.grams} g{r.basis === 'as sold' ? '' : ' ' + r.basis}
+                </small>
+              </span>
+              <span className="amount">
+                <b>{metric(r, data.settings, fx)}</b>
+                <small>{gap}</small>
+              </span>
+            </button>
+          </Item>
         )
       })}
     </div>
@@ -711,16 +715,18 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
       {view === 'preferred' && (
         <Sheet title="Choose preferred" close={close}>
           {same.map((r) => (
-            <button
-              className="item"
-              key={r.id}
-              onClick={() => {
-                make?.(r)
-                close()
-              }}
-            >
-              {r.name} · {r.grams} g
-            </button>
+            <Item asChild key={r.id}>
+              <button
+                className="item"
+
+                onClick={() => {
+                  make?.(r)
+                  close()
+                }}
+              >
+                {r.name} · {r.grams} g
+              </button>
+            </Item>
           ))}
         </Sheet>
       )}
@@ -732,15 +738,17 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
             <div className="result-peers">
               <p>{unavailable(openScope)} Choose a comparison.</p>
               {peers[openScope].map((r) => (
-                <button className="item" key={r.id} onClick={() => choose(r.id)}>
-                  <span className="grow">
-                    {r.name} <Preferred active={preferred(data, r)} />
-                    <small>
-                      {catName(data, r.category)} · {r.grams} g
-                    </small>
-                  </span>
-                  <ChevronRight size={17} aria-hidden="true" />
-                </button>
+                <Item asChild key={r.id}>
+                  <button className="item" onClick={() => choose(r.id)}>
+                    <span className="grow">
+                      {r.name} <Preferred active={preferred(data, r)} />
+                      <small>
+                        {catName(data, r.category)} · {r.grams} g
+                      </small>
+                    </span>
+                    <ChevronRight size={17} aria-hidden="true" />
+                  </button>
+                </Item>
               ))}
             </div>
           )}

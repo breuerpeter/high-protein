@@ -1,0 +1,139 @@
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import { openSearch } from './navigation'
+
+const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
+const select = (page: Page, name: string) => page.getByRole('combobox', { name, exact: true })
+
+async function checkSurface(row: Locator, start: Locator, end: Locator) {
+  const box = (await row.boundingBox())!
+  const left = (await start.boundingBox())!
+  const right = (await end.boundingBox())!
+  expect(left.x - box.x).toBeGreaterThanOrEqual(10)
+  expect(box.x + box.width - right.x - right.width).toBeGreaterThanOrEqual(10)
+  const radii = await row.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return [
+      s.borderTopLeftRadius,
+      s.borderTopRightRadius,
+      s.borderBottomLeftRadius,
+      s.borderBottomRightRadius,
+    ]
+  })
+  expect(new Set(radii).size).toBe(1)
+  expect(parseFloat(radii[0])).toBeGreaterThan(0)
+}
+
+test('product highlights inset the label and star on every row without moving content', async ({ page }) => {
+  await page.goto('/')
+  for (const name of ['Arla Skyr Natur', 'ja! Skyr Natur']) {
+    await openSearch(page)
+    await page.getByRole('searchbox').fill(name)
+    await page.locator('.product-row .item').first().click()
+    await page.getByLabel('Offer price', { exact: true }).fill('1.10')
+    await button(page, 'Save product').click()
+    await expect(page.locator('.price-caption')).toHaveText('Saved')
+  }
+  await button(page, 'My Products').click()
+  const rows = page.locator('.product-row')
+  await expect(rows).toHaveCount(2)
+  for (const row of await rows.all()) {
+    const main = row.locator('.item')
+    await main.hover()
+    await expect(row).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+    await checkSurface(row, main.locator('.grow'), row.locator('svg'))
+    const text = await main.boundingBox()
+    await row.locator('svg').hover()
+    expect(await main.boundingBox()).toEqual(text)
+    await expect(main).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  }
+})
+
+test('rank columns remain aligned when highlighted and prices have space on both sides', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('.ranking').last().click()
+  const rows = page.locator('.result-peers .item')
+  await expect(rows).toHaveCount(4)
+  const positions = []
+  for (const row of await rows.all()) {
+    const rank = row.locator('b').first()
+    const amount = row.locator('.amount')
+    await row.hover()
+    await expect(row).toHaveCSS('opacity', '1')
+    await checkSurface(row, rank, amount)
+    const box = (await amount.boundingBox())!
+    positions.push([(await rank.boundingBox())!.x, box.x + box.width])
+  }
+  for (const pos of positions) expect(pos).toEqual(positions[0])
+})
+
+test('boxed selects reserve space for an inset arrow, including narrow weight fields', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/')
+  async function check(name: string) {
+    const field = select(page, name)
+    await expect(field.locator('..').locator('svg')).toBeVisible()
+    // Sample both boxes in the same frame while the sheet slides into view.
+    const { inset, offset, padding } = await field.evaluate((el) => {
+      const field = el.getBoundingClientRect()
+      const icon = el.parentElement!.querySelector('svg')!.getBoundingClientRect()
+      return {
+        inset: field.right - icon.right,
+        offset: icon.y + icon.height / 2 - field.y - field.height / 2,
+        padding: parseFloat(getComputedStyle(el).paddingRight),
+      }
+    })
+    expect(inset).toBeGreaterThanOrEqual(10)
+    expect(offset).toBeCloseTo(0, 0)
+    expect(padding).toBeGreaterThanOrEqual(32)
+  }
+  await button(page, 'Settings').click()
+  await check('Currency')
+  await button(page, 'Close').click()
+  await button(page, 'Edit label').click()
+  await check('Category')
+  await check('Weight basis')
+  const basis = select(page, 'Weight basis')
+  await basis.selectOption('variable weight')
+  const fits = await basis.evaluate((field: HTMLSelectElement) => {
+    const styles = getComputedStyle(field)
+    const context = document.createElement('canvas').getContext('2d')!
+    context.font = [styles.fontWeight, styles.fontSize, styles.fontFamily].join(' ')
+    const available = field.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight)
+    return context.measureText(field.value).width <= available
+  })
+  expect(fits, 'The longest weight basis should fit beside the chevron').toBe(true)
+  await select(page, 'Category').selectOption('new')
+  await check('Food group')
+})
+
+test('desktop option lists have insets, keyboard selection and Escape dismissal', async ({ page }) => {
+  await page.goto('/')
+  test.skip(
+    !(await page.evaluate(
+      () =>
+        CSS.supports('appearance', 'base-select') &&
+        CSS.supports('selector(::picker(select))') &&
+        matchMedia('(hover: hover) and (pointer: fine)').matches,
+    )),
+  )
+  const target = select(page, 'Protein target')
+  await target.click()
+  const option = target.locator('option').last()
+  await expect(option).toBeVisible()
+  const [left, right] = await option.evaluate((el) => {
+    const s = getComputedStyle(el)
+    return [parseFloat(s.paddingLeft), parseFloat(s.paddingRight)]
+  })
+  expect(Math.min(left, right)).toBeGreaterThanOrEqual(10)
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(target).toHaveValue('30')
+  await expect(target).toBeFocused()
+  await button(page, 'Settings').click()
+  const currency = select(page, 'Currency')
+  await currency.click()
+  await expect(currency.locator('option').first()).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(currency).toBeVisible()
+  await expect(currency).toHaveValue('EUR')
+})

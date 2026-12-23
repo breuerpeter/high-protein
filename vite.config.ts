@@ -2,13 +2,16 @@ import { createHash } from 'node:crypto'
 import { appendFileSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
+import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  resolve: { tsconfigPaths: true },
   build: { assetsDir: 'static' },
   plugins: [
     react(),
+    tailwindcss(),
     {
       name: 'pages-cache-headers',
       apply: 'build',

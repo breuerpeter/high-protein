@@ -1,31 +1,3 @@
-.product-picker .search {
-  display: flex;
-  align-items: center;
-  height: 48px;
-  padding: 0 2px 0 13px;
-  border: 0;
-  border-radius: 12px;
-  background: var(--wash);
-  gap: 0;
-}
-.product-picker .search input {
-  flex: 1;
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 500;
-  letter-spacing: -0.025em;
-  padding: 0;
-  background: none;
-  border: 0;
-}
-.product-picker .search .icon {
-  margin: 0;
-}
-.product-picker .search .search-submit {
-  color: #fff;
-  background: var(--blue);
-  border-radius: 11px;
-}
 .picker-links {
   display: flex;
   align-items: center;
@@ -58,53 +30,20 @@
   letter-spacing: -0.025em;
   gap: 4px;
 }
-.product-picker > .product-row {
-  display: flex;
-  align-items: center;
-  gap: 0;
-  min-height: 56px;
-  padding: 0;
-}
 .product-picker > .product-row + small {
   margin: 15px 0 2px;
 }
-.product-picker .item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.product-row .item {
   flex: 1;
-  width: 100%;
-  min-width: 0;
-  min-height: 56px;
-  padding: 10px 0;
-  text-align: left;
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.35;
-  letter-spacing: -0.025em;
-  gap: 13px;
+  align-self: stretch;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: inherit;
 }
-.product-picker .item small {
-  font-size: 13px;
-  font-weight: 500;
-  margin-top: 2px;
-  letter-spacing: -0.01em;
-  line-height: 1.35;
-}
-.product-picker .amount {
-  text-align: right;
-  max-width: 42%;
-}
-.product-picker .amount b {
-  font-size: 15px;
-  font-weight: 670;
-}
-.product-picker .product-row .icon svg {
-  width: 18px;
-  height: 18px;
-}
-.product-picker .icon.star {
-  margin-right: -10px;
+@media (hover: hover) {
+  .product-row:hover {
+    background: var(--tint);
+  }
 }
 @media (max-width: 364px) {
   .picker-links .link {

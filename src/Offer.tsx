@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronDown, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
 import {
@@ -92,12 +95,15 @@ function GroupPicker({ group, change }: { group?: FoodGroup; change: (group?: Fo
   return (
     <label>
       Food group
-      <select value={group ?? ''} onChange={(e) => change(foodGroups.find((g) => g === e.target.value))}>
-        <option value="">Ungrouped</option>
+      <NativeSelect
+        value={group ?? ''}
+        onChange={(e) => change(foodGroups.find((g) => g === e.target.value))}
+      >
+        <NativeSelectOption value="">Ungrouped</NativeSelectOption>
         {foodGroups.map((g) => (
-          <option key={g}>{g}</option>
+          <NativeSelectOption key={g}>{g}</NativeSelectOption>
         ))}
-      </select>
+      </NativeSelect>
     </label>
   )
 }
@@ -342,7 +348,7 @@ export default function Offer({
     return (
       <label key={key}>
         {label}
-        <input
+        <Input
           inputMode={nutrients.some((k) => k === key) ? 'text' : 'decimal'}
           value={raw}
           onChange={(e) => update(e.target.value)}
@@ -357,10 +363,11 @@ export default function Offer({
     return (
       <label>
         {label}
-        <input
+        <Input
           maxLength={key === 'notes' ? 5000 : key === 'url' ? 2048 : 500}
           inputMode={key === 'barcode' ? 'numeric' : 'text'}
           value={p[key]}
+          aria-invalid={key === 'barcode' && !!p.barcode && !validGTIN(p.barcode)}
           onChange={(e) => edit({ [key]: e.target.value })}
         />
       </label>
@@ -432,8 +439,9 @@ export default function Offer({
     } else if (!d.changed || confirm('Discard this incomplete label?')) finish()
     window.scrollTo(0, 0)
   }
+  const PriceField = editing ? Input : 'input'
   const priceInput = (
-    <input
+    <PriceField
       id="offer-price"
       aria-label="Offer price"
       aria-description={editing ? undefined : showingSaved || d.example ? caption : info || undefined}
@@ -721,26 +729,26 @@ export default function Offer({
                 {validation && <small role="alert">{validation}</small>}
                 <label>
                   Category
-                  <select
+                  <NativeSelect
                     aria-label="Category"
                     value={newCategory ? 'new' : p.category}
                     onChange={(e) => selectCategory(e.target.value)}
                   >
-                    <option disabled value={-1}>
+                    <NativeSelectOption disabled value={-1}>
                       Choose category
-                    </option>
+                    </NativeSelectOption>
                     {snapshot.categories.map((c) => (
-                      <option key={c.id} value={c.id}>
+                      <NativeSelectOption key={c.id} value={c.id}>
                         {c.name}
-                      </option>
+                      </NativeSelectOption>
                     ))}
-                    <option value="new">+ New category</option>
-                  </select>
+                    <NativeSelectOption value="new">+ New category</NativeSelectOption>
+                  </NativeSelect>
                 </label>
                 {newCategory && (
                   <label>
                     Category name
-                    <input
+                    <Input
                       autoFocus
                       maxLength={500}
                       required
@@ -767,14 +775,14 @@ export default function Offer({
                 )}
                 {fixedGroup && <small>Food group · {fixedGroup}</small>}
                 {savedCategory && !fixedGroup && <small>Group changes apply to the whole category.</small>}
-                <div className="fields">
+                <div className="fields pack-fields">
                   {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
                   <label>
                     Weight basis
-                    <select value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
-                      <option value="" disabled>
+                    <NativeSelect value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
+                      <NativeSelectOption value="" disabled>
                         Choose basis
-                      </option>
+                      </NativeSelectOption>
                       {[
                         'as sold',
                         'dry',
@@ -785,9 +793,9 @@ export default function Offer({
                         'edible',
                         'variable weight',
                       ].map((b) => (
-                        <option key={b}>{b}</option>
+                        <NativeSelectOption key={b}>{b}</NativeSelectOption>
                       ))}
-                    </select>
+                    </NativeSelect>
                   </label>
                 </div>
                 {sameSize && <small role="alert">Enter a different pack weight.</small>}
@@ -877,14 +885,12 @@ export default function Offer({
               )}
               {old ? (
                 <div className="label-actions">
-                  <button
-                    className="primary"
-                    disabled={invalidLabel || !labelChanged}
-                    onClick={() => check('label')}
-                  >
+                  <Button disabled={invalidLabel || !labelChanged} onClick={() => check('label')}>
                     Save details
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon"
                     className="danger"
                     aria-label="Delete product"
                     title="Delete product"
@@ -892,7 +898,7 @@ export default function Offer({
                     onClick={() => deleteProduct(data, old, write)}
                   >
                     <Trash2 size={20} />
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <>
@@ -911,16 +917,16 @@ export default function Offer({
                   </div>
                   <div className="label-actions">
                     {!held && (
-                      <button className="secondary" disabled={invalidLabel} onClick={closeLabel}>
+                      <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
                         Compare
-                      </button>
+                      </Button>
                     )}
                     {!d.example && (
                       <>
                         {star}
-                        <button className="primary" disabled={disabled} onClick={() => check('new')}>
+                        <Button disabled={disabled} onClick={() => check('new')}>
                           {held ? 'Save & compare' : 'Save product'}
-                        </button>
+                        </Button>
                       </>
                     )}
                   </div>

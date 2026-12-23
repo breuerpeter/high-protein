@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useEffect, useState, type ReactNode } from 'react'
 import { currencies, isCurrency } from './money'
 import { Download, Upload } from 'lucide-react'
@@ -91,7 +93,7 @@ export default function Settings({
         <h3>
           <label htmlFor="currency">Currency</label>
         </h3>
-        <select
+        <NativeSelect
           id="currency"
           value={settings.currency}
           onChange={(e) => {
@@ -100,11 +102,11 @@ export default function Settings({
           }}
         >
           {currencies.map((code) => (
-            <option key={code} value={code}>
+            <NativeSelectOption key={code} value={code}>
               {code} · {names.of(code)}
-            </option>
+            </NativeSelectOption>
           ))}
-        </select>
+        </NativeSelect>
         <small>Saved prices keep their original currency.</small>
         {rates}
       </section>
@@ -147,30 +149,32 @@ export default function Settings({
           Backups are unencrypted.
         </small>
         <div className="wrap">
-          <button className="secondary" disabled={!!pending} onClick={() => exportFile(data)}>
+          <Button variant="outline" disabled={!!pending} onClick={() => exportFile(data)}>
             <Download size={17} />
             Export backup
-          </button>
-          <label className="picker secondary">
-            <Upload size={17} />
-            Choose backup
-            <input
-              type="file"
-              accept=".json,application/json"
-              onChange={async (e) => {
-                const file = e.target.files?.[0]
-                e.target.value = ''
-                if (!file) return
-                setError('')
-                setBackup(undefined)
-                try {
-                  setBackup(await parseBackup(file))
-                } catch (e) {
-                  setError((e as Error).message)
-                }
-              }}
-            />
-          </label>
+          </Button>
+          <Button asChild variant="outline">
+            <label className="picker">
+              <Upload size={17} />
+              Choose backup
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0]
+                  e.target.value = ''
+                  if (!file) return
+                  setError('')
+                  setBackup(undefined)
+                  try {
+                    setBackup(await parseBackup(file))
+                  } catch (e) {
+                    setError((e as Error).message)
+                  }
+                }}
+              />
+            </label>
+          </Button>
         </div>
         {error && <p role="alert">{error}</p>}
         {backup && (
@@ -181,9 +185,9 @@ export default function Settings({
             <p>
               This replaces all products and settings. Export the current collection first to keep a copy.
             </p>
-            <button className="primary" disabled={!!pending} onClick={() => replace(backup)}>
+            <Button disabled={!!pending} onClick={() => replace(backup)}>
               Restore backup
-            </button>
+            </Button>
           </div>
         )}
       </section>

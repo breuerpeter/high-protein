@@ -1,3 +1,6 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Item, ItemActions } from '@/components/ui/item'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, ChevronDown, ListFilter, Star, X } from 'lucide-react'
 import { foodGroups, starterGroup, starters, type Data, type Product, type Sort } from './model'
@@ -138,7 +141,7 @@ export default function Browse({
             else if (canSubmit) void search(1)
           }}
         >
-          <input
+          <Input
             ref={searchInput}
             autoFocus={compare}
             aria-label={searchLabel}
@@ -153,9 +156,10 @@ export default function Browse({
             }}
           />
           {query && (
-            <button
+            <Button
               type="button"
-              className="icon"
+              variant="ghost"
+              size="icon"
               aria-label="Clear search"
               onClick={() => {
                 clear()
@@ -164,17 +168,17 @@ export default function Browse({
               }}
             >
               <X size={18} />
-            </button>
+            </Button>
           )}
           {canSubmit && (isBarcode || online) && (
-            <button
+            <Button
               type="submit"
-              className="icon search-submit"
+              size="icon"
               disabled={loading}
               aria-label={isBarcode ? 'Use barcode' : 'Search Open Food Facts'}
             >
               <ArrowRight />
-            </button>
+            </Button>
           )}
         </form>
       )}
@@ -244,7 +248,7 @@ export default function Browse({
               <Fragment key={p.id}>
                 {mixed && index === firstStarter && <small>Examples</small>}
                 {mixed && index === 0 && <small>Saved</small>}
-                <div className="product-row">
+                <Item className="product-row" size="split">
                   <button className="item" onClick={() => choose(p)}>
                     <span className="grow">
                       {p.name} {!mine && <Preferred active={preferred(data, p)} />}
@@ -268,15 +272,19 @@ export default function Browse({
                     </span>
                   </button>
                   {mine && (
-                    <button
-                      className="icon star"
-                      aria-label={(preferred(data, p) ? 'Unset preferred ' : 'Make preferred ') + p.name}
-                      onClick={() => toggle(p)}
-                    >
-                      <Star size={18} fill={preferred(data, p) ? 'currentColor' : 'none'} />
-                    </button>
+                    <ItemActions>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="star"
+                        aria-label={(preferred(data, p) ? 'Unset preferred ' : 'Make preferred ') + p.name}
+                        onClick={() => toggle(p)}
+                      >
+                        <Star size={18} fill={preferred(data, p) ? 'currentColor' : 'none'} />
+                      </Button>
+                    </ItemActions>
                   )}
-                </div>
+                </Item>
               </Fragment>
             )
           })}
@@ -291,15 +299,17 @@ export default function Browse({
               <Credit />
               {hits.length === 0 && <p>No matches on this page.</p>}
               {hits.map((h) => (
-                <button key={h.code} className="item" onClick={() => code(h.code)}>
-                  <span>
-                    <b>{h.name || 'Unnamed product'}</b>
-                    <small>
-                      {h.brand || 'Unknown brand'} · {h.quantity || 'Unknown size'} · {h.code}
-                    </small>
-                  </span>
-                  <ChevronRight />
-                </button>
+                <Item asChild key={h.code}>
+                  <button className="item" onClick={() => code(h.code)}>
+                    <span>
+                      <b>{h.name || 'Unnamed product'}</b>
+                      <small>
+                        {h.brand || 'Unknown brand'} · {h.quantity || 'Unknown size'} · {h.code}
+                      </small>
+                    </span>
+                    <ChevronRight />
+                  </button>
+                </Item>
               ))}
               {page > 1 && <button onClick={() => search(page - 1)}>Previous</button>}
               {hits.length > 0 && page < 100 && <button onClick={() => search(page + 1)}>Next page</button>}

@@ -28,6 +28,12 @@ Use the [product decisions](DECISIONS.md) to review trade-offs and the [specific
 - `src/storage.ts` validates the complete state and checks its revision in one IndexedDB transaction. If a second tab changes the same label, review the conflict. Reload its current facts to keep your offer price. The explicit overwrite path can replace those facts.
 - `src/sw.ts` precaches the production shell, bundled catalog, local font, icons and decoder. API calls bypass the cache. Readiness requires a controlling worker, a complete cache and working storage. Retry repairs missing files online. Keep asset bodies unchanged at the edge for integrity checks. Workbox uses a patched glob override for the build. Retest precaching when updating dependencies.
 
+### Shared controls
+
+The [local components](src/components/ui) come from the official shadcn registry at `https://ui.shadcn.com/r/styles/new-york-v4/{name}.json` for `item`, `native-select`, `button`, `input` and `separator`. When refreshing them, preserve the local theme, direct Radix package imports and [license](src/components/ui/LICENSE.md). [Tailwind](src/registry.css) scans only that directory and omits Preflight. Plain CSS owns the dial and page layout.
+
+Use `appearance: base-select` to style the open picker on supported desktops. Keep the system picker on touch devices and in browsers without support.
+
 ## Exchange rates
 
 The browser reads [one ECB table](https://api.frankfurter.dev/v2/providers/ecb/rates) from [Frankfurter](https://frankfurter.dev/) when it needs conversion. No key or Pages Function is involved. Keep the specific connect-src origin in public/_headers. No collection fields or prices go in the request.
@@ -52,7 +58,11 @@ Use **Settings → Export backup** to save `proteinz-YYYY-MM-DD.json` before cle
 
 ## Vernier UI checks
 
-After `npm run build`, run `npx playwright test e2e/shopping.spec.ts e2e/add.spec.ts e2e/scanner.spec.ts e2e/management.spec.ts e2e/collection.spec.ts e2e/groups.spec.ts e2e/currency.spec.ts e2e/vernier.spec.ts e2e/vernier-results.spec.ts e2e/visual.spec.ts`. Compare the light and dark screenshots with the [pinned Vernier reference and approved changes](SPEC.md#vernier-interaction-model). Set `SCREENSHOTS` to keep captures outside the Playwright output directory.
+After `npm run build`, run `npx playwright test e2e/components.spec.ts e2e/affordances.spec.ts e2e/shopping.spec.ts e2e/add.spec.ts e2e/scanner.spec.ts e2e/management.spec.ts e2e/collection.spec.ts e2e/groups.spec.ts e2e/currency.spec.ts e2e/vernier.spec.ts e2e/vernier-results.spec.ts e2e/visual.spec.ts`. Compare the light and dark screenshots with the [pinned Vernier reference and approved changes](SPEC.md#vernier-interaction-model). Set `SCREENSHOTS` to keep captures outside the Playwright output directory.
+
+- Hover from a product name to its star. Expect one rounded highlight with space at both ends and stable, readable prices. Tab to each action separately. Check Currency and Category for one inset chevron and test arrow keys on desktop and the system picker on touch.
+- In Add → Search, type Skyr and Tab to Clear. Its ring must stop before Submit. In Edit, enter 120 g protein and Tab away. Expect a visible error border. Expand More label fields and Shift+Tab back from the last field. The focused disclosure must stay below the header.
+- Export a disposable backup and select it through Choose backup. Check that the **Restore backup** label has at least 4.5:1 contrast in light and dark themes. Close without restoring.
 
 - Start with a clean profile. Expect **Example offer** at €1.10, the keyboard closed, €0.05 cheaper and an empty My Products sheet. Close it and move to €1.18. Expect a saving. Move through €1.19–€1.22 and expect “Same cost”, 10 fewer kcal and Skyr rank 1/3. At €1.23 expect €0.01 more and 2/3. Vertical scrolling must preserve the amount.
 - At 25 g, move the example up one cent at a time from €1.18 to €1.23, then back down. At €1.19–€1.22 the dial and equals sign must keep the teal shade from €1.18 going up and the raspberry shade from €1.23 coming down. Expect an immediate hue change only at €1.23 going up and €1.18 coming down. Drag between €0.80 and €1.80 to check smooth shading within each hue. With reduced motion enabled, each change takes effect immediately. At 50 g check that trying the new maximum of €1.19 actually shows a saving. Restore the 25 g target.

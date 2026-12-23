@@ -21,6 +21,7 @@ import Browse from './Browse'
 import Settings from './Settings'
 import Offer, { type AddMode } from './Offer'
 import './style.css'
+import './registry.css'
 
 const selectionKey = 'proteinz.lastProduct'
 function lastSelection() {

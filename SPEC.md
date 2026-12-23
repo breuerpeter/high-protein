@@ -208,6 +208,8 @@ Keep the amount centered on the ruler as the controls appear and disappear. Keep
 
 Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Keep the trade-off, threshold and applicable ranks together. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
 
+In My Products, Search, Rankings and Prices to beat, use one rounded highlight per hovered row. Inset the text, amount and any star. Keep columns aligned across hover, focus and selection. Give boxed selects padding on both sides and reserve space for one inset chevron. Keep focus rings clear of neighboring controls and sticky headers. Invalid fields stay visibly marked after focus leaves.
+
 **Phone interaction budget**
 
 Start scanning via Add, open Edit, save a valid price or change a favorite in one tap from the dial, excluding typing and system prompts. Allow two taps to select a saved item through My Products. At 390 × 844 CSS px with the keyboard dismissed and standard text size, fit the editable price, target metrics, preferred comparison, applicable threshold and ranks, and action row before scrolling. With the keyboard open prioritize the price, live cost delta and threshold. Keep other results reachable. Verify with a real phone.
@@ -312,7 +314,7 @@ Use the shortest path to an editable draft. The local path must work without the
 
 ## 6. One codebase, one deployment
 
-Use **React + TypeScript + Vite** with plain CSS, a web manifest and a service worker (vite-plugin-pwa or equivalent). Design for one phone first, with Android Chrome and iPhone Safari as primary targets. Keep the same English PWA usable on desktop. Use metric units, English UI text and original product names.
+Use **React + TypeScript + Vite** with [shadcn registry components](OPERATIONS.md#shared-controls), plain CSS for the comparison layout, a web manifest and a service worker (vite-plugin-pwa or equivalent). Design for one phone first, with Android Chrome and iPhone Safari as primary targets. Keep the same English PWA usable on desktop. Use metric units, English UI text and original product names.
 
 Keep calculation functions pure. Put camera access, online lookup, exchange rates, local persistence and backup file operations in small modules. Use browser implementations. Avoid a framework layer for every service, a global state library or speculative native code. Use a single page with a persistent dial and task sheets.
 

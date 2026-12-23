@@ -1,3 +1,5 @@
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { ArrowRight, Barcode } from 'lucide-react'
 import { validGTIN } from './gtin'
@@ -143,7 +145,7 @@ export default function Scanner({ onCode, onClose }: Props) {
       )}
       <div className="search code-entry">
         <Barcode size={20} aria-hidden="true" />
-        <input
+        <Input
           aria-label="Barcode"
           inputMode="numeric"
           autoComplete="off"
@@ -155,9 +157,9 @@ export default function Scanner({ onCode, onClose }: Props) {
           }}
           aria-invalid={error}
         />
-        <button type="submit" className="icon search-submit" aria-label="Use barcode" disabled={!code.trim()}>
+        <Button type="submit" size="icon" aria-label="Use barcode" disabled={!code.trim()}>
           <ArrowRight />
-        </button>
+        </Button>
       </div>
       {error && <p role="alert">Check the barcode length and digits.</p>}
     </form>

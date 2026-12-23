@@ -415,8 +415,8 @@ dialog:has(.add-panel[data-mode='search']) {
   font-size: 13px;
   gap: 4px;
 }
-.label-actions .primary,
-.label-actions .secondary {
+.label-actions [data-size='default'] {
+  white-space: normal;
   flex: 1;
   padding-inline: 8px;
 }
@@ -426,12 +426,8 @@ dialog:has(.add-panel[data-mode='search']) {
   border-radius: 11px;
   color: var(--primary);
 }
-.label-actions .danger {
-  width: 44px;
-  height: 44px;
-}
 @media (hover: hover) {
-  .offer button:hover:not(:disabled) {
+  .offer button:hover:not(:disabled, dialog *) {
     opacity: 0.74;
   }
 }
@@ -464,9 +460,8 @@ dialog:has(.add-panel[data-mode='search']) {
 .editor {
   margin-bottom: 20px;
 }
-.editor input,
-.editor select {
-  scroll-margin: 72px 0 8px;
+.fields.pack-fields {
+  grid-template-columns: minmax(0, 1fr) minmax(176px, 1fr);
 }
 .save-feedback {
   position: fixed;

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ChevronDown, Star, Target, X } from 'lucide-react'
 import type { Data, Product, Settings, Sort } from './model'
@@ -27,9 +28,9 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
       <section>
         <div className="line">
           <h2>{title}</h2>
-          <button className="icon" aria-label="Close" onClick={close}>
+          <Button variant="ghost" size="icon" aria-label="Close" onClick={close}>
             <X />
-          </button>
+          </Button>
         </div>
         {children}
       </section>
