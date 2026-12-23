@@ -254,7 +254,9 @@ function App() {
           !(
             merged.category >= 0 &&
             (!d.custom || d.custom.category.name.trim()) &&
+            !d.invalid.length &&
             merged.grams &&
+            merged.grams !== d.copiedGrams &&
             merged.kcal &&
             merged.protein &&
             merged.name

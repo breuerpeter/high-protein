@@ -393,12 +393,16 @@ dialog:has(.add-panel[data-mode='search']) {
   margin-right: 9px;
 }
 .label-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding-block: 8px;
   scroll-margin-bottom: max(20px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
-  margin-top: 12px;
 }
 .capture-options {
   display: flex;
@@ -431,9 +435,6 @@ dialog:has(.add-panel[data-mode='search']) {
     opacity: 0.74;
   }
 }
-.edit-price {
-  margin: 12px 0;
-}
 .price-label {
   display: flex;
   align-items: baseline;
@@ -458,20 +459,96 @@ dialog:has(.add-panel[data-mode='search']) {
   letter-spacing: inherit;
 }
 .editor {
-  margin-bottom: 20px;
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+.label-core {
+  background: var(--wash);
+  border-radius: 14px;
+}
+.label-core > * + * {
+  border-top: 1px solid var(--line);
+}
+.label-core label {
+  padding-top: 7px;
+  font-size: 12px;
+  line-height: 16px;
+}
+.label-core label > span {
+  display: block;
+  padding-inline: 12px;
+}
+.label-core input,
+.label-core select {
+  display: block;
+  background: transparent;
+  margin: 0;
+  border-radius: 10px;
+  min-height: 44px;
+  height: 44px;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+.label-core [data-slot='native-select-wrapper'] {
+  margin: 0;
+}
+.label-core .fields {
+  gap: 0;
+}
+.label-core .fields label + label {
+  border-left: 1px solid var(--line);
 }
 .category-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) 1px 60px;
   align-items: end;
-  gap: 10px;
 }
 .category-row button {
-  height: 48px;
-  padding-inline: 10px;
+  color: var(--active);
+  padding-inline: 0;
 }
+.category-row [data-slot='separator'] {
+  max-height: 22px;
+  margin-bottom: 11px;
+  background: var(--field);
+}
+.label-facts > small {
+  margin: 0 0 6px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.editor details + details {
+  border-top: 1px solid var(--line);
+}
+.editor summary {
+  font-size: 14px;
+  font-weight: 520;
+  letter-spacing: -0.02em;
+}
+.optional-fields {
+  display: grid;
+  gap: 12px;
+  padding-block: 4px 16px;
+}
+.section-issue {
+  color: var(--danger);
+  font-size: 12px;
+}
+details[open] .section-issue {
+  display: none;
+}
+.label-core [role='alert'] {
+  margin: 0;
+  padding: 2px 12px 8px;
+  font-size: 12px;
+}
+dialog:has(.editor) {
+  scroll-padding-bottom: 76px;
+}
+
 .fields.pack-fields {
-  grid-template-columns: minmax(0, 1fr) minmax(176px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(170px, 1fr);
 }
 .save-feedback {
   position: fixed;

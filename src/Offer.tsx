@@ -1,14 +1,13 @@
+import CategoryField from './CategoryField'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
-import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, ChevronDown, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
-import { starters, nutrients, unknown, type Data, type Product, type Quality } from './model'
+import { starters, nutrients, type Data, type Product, type Quality } from './model'
 import {
   asPrice,
   exampleComparison,
-  selectCategory,
-  cancelCategory,
   findMatch,
   hasChanges,
   readNumber,
@@ -19,6 +18,7 @@ import {
 } from './draft'
 import { costChangePercent, packPrice, parsePrice, threshold } from './math'
 import { money, places, symbol, priceText, type Exchange } from './money'
+import { sourceUrl } from './storage'
 import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
 import { canonical, validGTIN } from './gtin'
@@ -81,6 +81,48 @@ type Props = {
 const qualityMax = { diaas: 300, diaasConfidence: 100, leucineMgPerG: 1000, leucineConfidence: 100 }
 type NumberKey = keyof Quality | (typeof nutrients)[number] | 'protein' | 'grams' | 'kcal'
 const qualityKeys = Object.keys(qualityMax) as (keyof Quality)[]
+// Reveal the message once on entry into an invalid state, preserving input focus.
+function FieldError({ id, children }: { id: string; children: ReactNode }) {
+  const error = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    if (document.activeElement?.getAttribute('aria-describedby') === id) {
+      error.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [id])
+  return (
+    <small role="alert" id={id} ref={error}>
+      {children}
+    </small>
+  )
+}
+
+function LabelSection({
+  title,
+  issue,
+  reveal,
+  children,
+}: {
+  title: string
+  issue?: string
+  reveal?: boolean
+  children: ReactNode
+}) {
+  const section = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (reveal) section.current!.open = true
+  }, [reveal])
+  return (
+    <details ref={section}>
+      <summary>
+        {title}
+        {issue && <span className="section-issue">Check {issue}</span>}
+        <ChevronDown />
+      </summary>
+      <div className="optional-fields">{children}</div>
+    </details>
+  )
+}
+
 function OfferGrid({
   change,
   referenceId,
@@ -212,7 +254,11 @@ export default function Offer({
   const other = findMatch(data, { barcode: p.barcode, starterId: p.starterId })
   const otherSize = !!old && !!p.grams && p.grams !== old.grams
   const [choice, decide] = useState<'correct' | ''>('')
-  const [validation, setValidation] = useState('')
+  const [validation, setValidation] = useState<'name' | 'url'>()
+  const badCode = !!p.barcode && !validGTIN(p.barcode)
+  const invalidNutrient = [...nutrients, ...qualityKeys].find((key) => d.invalid.includes(key))
+  const showCode = loading || (!old && !!p.barcode && !p.importedAt)
+  const codeIssue = badCode || (other && other.id !== p.id && other.barcode) ? 'barcode' : undefined
   const custom = d.custom
   const selected = custom?.category ?? snapshot.categories.find((c) => c.id === p.category)
   const labelChanged =
@@ -236,7 +282,7 @@ export default function Offer({
     selected?.name.trim() &&
     p.basis.trim() &&
     !d.invalid.length &&
-    (!p.barcode || validGTIN(p.barcode))
+    !badCode
   )
   const sameSize = d.copiedGrams !== undefined && d.copiedGrams === p.grams
   const sameOffer =
@@ -255,7 +301,7 @@ export default function Offer({
     input.current?.closest('dialog')?.querySelector('.label-actions')?.scrollIntoView({ block: 'nearest' })
   }, [p.id, p.importedAt])
   function edit(patch: Partial<Product>, fields = d.fields, invalid = d.invalid) {
-    setValidation('')
+    if (validation && validation in patch) setValidation(undefined)
     const origins = { ...p.origins }
     for (const key of Object.keys(patch)) origins[key] = 'Edited'
     set({ ...d, p: { ...p, ...patch, origins }, fields, invalid, changed: true })
@@ -277,14 +323,6 @@ export default function Offer({
       : String(cents / 100)
     price(raw)
   }
-  function createCategory() {
-    // A held offer and a new comparison can both have an unsaved category.
-    let id: number
-    do {
-      id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
-    } while (data.categories.some((c) => c.id === id) || held?.custom?.category.id === id)
-    set(selectCategory(d, { ...unknown, id, name: '', basis: 'as sold' }, true))
-  }
   function number(key: NumberKey, label: string, max: number, optional = false) {
     const previousWeight = key === 'grams' ? d.copiedGrams : undefined
     const raw = d.fields[key] ?? (optional ? String(p[key] ?? '') : String(p[key] || ''))
@@ -300,29 +338,44 @@ export default function Offer({
         errors,
       )
     }
+    const invalid = d.invalid.includes(key)
     return (
       <label key={key}>
-        {label}
+        <span>{label}</span>
         <Input
           inputMode={nutrients.some((k) => k === key) ? 'text' : 'decimal'}
           value={raw}
           onChange={(e) => update(e.target.value)}
-          aria-invalid={d.invalid.includes(key) || (key === 'grams' && sameSize)}
+          aria-label={label}
+          aria-invalid={invalid || (key === 'grams' && sameSize)}
+          aria-describedby={invalid ? key + '-error' : key === 'grams' && sameSize ? 'size-error' : undefined}
           autoFocus={!!previousWeight}
           placeholder={previousWeight ? 'Was ' + previousWeight + ' g' : optional ? 'Unknown' : '0'}
         />
+        {invalid && (
+          <FieldError id={key + '-error'}>
+            {key === 'grams'
+              ? 'Enter a positive weight.'
+              : optional && key !== 'diaas'
+                ? 'Use 0–' + max + '.'
+                : 'Use a positive value up to ' + max + '.'}
+          </FieldError>
+        )}
       </label>
     )
   }
   function text(key: 'barcode' | 'name' | 'brand' | 'url' | 'notes' | 'retailer', label: string) {
+    const invalid = key === validation || (key === 'barcode' && badCode)
     return (
       <label>
-        {label}
+        <span>{label}</span>
         <Input
           maxLength={key === 'notes' ? 5000 : key === 'url' ? 2048 : 500}
           inputMode={key === 'barcode' ? 'numeric' : 'text'}
           value={p[key]}
-          aria-invalid={key === 'barcode' && !!p.barcode && !validGTIN(p.barcode)}
+          id={'label-' + key}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? key + '-error' : undefined}
           onChange={(e) => edit({ [key]: e.target.value })}
         />
       </label>
@@ -346,10 +399,16 @@ export default function Offer({
     set({ ...start(next, true), copiedGrams, custom: d.custom, changed: true })
   }
   function check(action: Action) {
-    if (!p.name.trim()) {
+    const issue = !p.name.trim() ? 'name' : !sourceUrl(p.url) ? 'url' : undefined
+    if (issue) {
       set({ ...d, editing: true })
-      setValidation('Enter a name before saving.')
-      requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.editor input')?.focus())
+      setValidation(issue)
+      requestAnimationFrame(() => {
+        const input = document.getElementById('label-' + issue)
+        const section = input?.closest('details')
+        if (section) section.open = true
+        input?.focus()
+      })
       return
     }
     if (
@@ -387,6 +446,7 @@ export default function Offer({
     focusPriceOnDesktop()
   }
   function closeLabel() {
+    setValidation(undefined)
     if (old) {
       set(withTrial(old, d))
     } else if (canCompare) {
@@ -682,131 +742,114 @@ export default function Offer({
                 <small>Source labels differ. Check the energy and salt on this pack.</small>
               )}
               <div className="editor">
-                {text('name', 'Name')}
-                {validation && <small role="alert">{validation}</small>}
-                <div className="category-row">
-                  {custom ? (
+                <div className="label-core">
+                  {text('name', 'Name')}
+                  {validation === 'name' && (
+                    <FieldError id="name-error">Enter a name before saving.</FieldError>
+                  )}
+                  <CategoryField
+                    draft={d}
+                    categories={snapshot.categories}
+                    heldId={held?.custom?.category.id}
+                    set={set}
+                  />
+                  <div className="fields pack-fields">
+                    {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
                     <label>
-                      Category name
-                      <Input
-                        autoFocus
-                        maxLength={500}
-                        required
-                        defaultValue={custom.category.name}
-                        aria-invalid={!custom.category.name}
-                        onChange={(e) =>
-                          set({
-                            ...d,
-                            custom: {
-                              ...custom,
-                              category: { ...custom.category, name: e.target.value.trim() },
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                  ) : (
-                    <label>
-                      Category
-                      <NativeSelect
-                        aria-label="Category"
-                        value={p.category}
-                        onChange={(e) => {
-                          const category = snapshot.categories.find((c) => c.id === Number(e.target.value))
-                          if (category) set(selectCategory(d, category))
-                        }}
-                      >
-                        <NativeSelectOption disabled value={-1}>
-                          Choose category
+                      <span>Weight basis</span>
+                      <NativeSelect value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
+                        <NativeSelectOption value="" disabled>
+                          Choose basis
                         </NativeSelectOption>
-                        {snapshot.categories.map((c) => (
-                          <NativeSelectOption key={c.id} value={c.id}>
-                            {c.name}
-                          </NativeSelectOption>
+                        {[
+                          'as sold',
+                          'dry',
+                          'drained',
+                          'powder',
+                          'raw',
+                          'shelled',
+                          'edible',
+                          'variable weight',
+                        ].map((b) => (
+                          <NativeSelectOption key={b}>{b}</NativeSelectOption>
                         ))}
                       </NativeSelect>
                     </label>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={custom ? () => set(cancelCategory(d)) : createCategory}
+                  </div>
+                </div>
+                {sameSize && <FieldError id="size-error">Enter a different pack weight.</FieldError>}
+                <div className="label-facts" role="group" aria-labelledby="label-unit">
+                  <small id="label-unit">Per 100 g</small>
+                  <div className="label-core">
+                    <div className="fields">
+                      {number('protein', 'Protein (g)', 100)}
+                      {number('kcal', 'Energy (kcal)', 1000)}
+                    </div>
+                  </div>
+                </div>
+                {!old && (
+                  <div className="edit-price">
+                    <div className="price-label">
+                      <label htmlFor="offer-price">Offer price ({field.sign})</label>
+                      {d.price && !priceValid ? (
+                        <span role="alert">
+                          {digits ? 'Positive · up to 2 decimals' : 'Positive whole amount'}
+                        </span>
+                      ) : (
+                        <span>{field.info}</span>
+                      )}
+                    </div>
+                    {priceInput}
+                  </div>
+                )}
+                <div className="label-extras" key={p.id}>
+                  <LabelSection
+                    title="Barcode &amp; details"
+                    issue={codeIssue || (validation === 'url' ? 'source URL' : undefined)}
+                    reveal={showCode || !!codeIssue}
                   >
-                    {custom ? 'Cancel' : 'New'}
-                  </Button>
+                    {text('barcode', 'Barcode')}
+                    {badCode && (
+                      <FieldError id="barcode-error">Check the barcode length and digits.</FieldError>
+                    )}
+                    {loading ? (
+                      <button className="link" onClick={() => set({ ...d })}>
+                        Cancel lookup
+                      </button>
+                    ) : (
+                      !old &&
+                      !p.importedAt &&
+                      validGTIN(p.barcode) &&
+                      !other &&
+                      online && (
+                        <button className="link" onClick={lookup}>
+                          Look up barcode online
+                        </button>
+                      )
+                    )}
+                    <div className="fields">
+                      {text('brand', 'Brand')}
+                      {text('retailer', 'Retailer')}
+                    </div>
+                    {text('url', 'Source URL (HTTPS)')}
+                    {validation === 'url' && (
+                      <FieldError id="url-error">Enter a valid HTTPS link without credentials.</FieldError>
+                    )}
+                    {text('notes', 'Notes')}
+                  </LabelSection>
+                  <LabelSection
+                    title="Nutrients &amp; quality"
+                    issue={invalidNutrient && labels[invalidNutrient]}
+                    reveal={!!invalidNutrient}
+                  >
+                    <small>Grams per 100 g · Use &lt; for an upper bound.</small>
+                    <div className="fields">{nutrients.map((k) => number(k, labels[k], 100, true))}</div>
+                    <small>Quality estimates · {category}</small>
+                    <div className="fields">
+                      {qualityKeys.map((k) => number(k, labels[k], qualityMax[k], true))}
+                    </div>
+                  </LabelSection>
                 </div>
-                <div className="fields pack-fields">
-                  {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
-                  <label>
-                    Weight basis
-                    <NativeSelect value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
-                      <NativeSelectOption value="" disabled>
-                        Choose basis
-                      </NativeSelectOption>
-                      {[
-                        'as sold',
-                        'dry',
-                        'drained',
-                        'powder',
-                        'raw',
-                        'shelled',
-                        'edible',
-                        'variable weight',
-                      ].map((b) => (
-                        <NativeSelectOption key={b}>{b}</NativeSelectOption>
-                      ))}
-                    </NativeSelect>
-                  </label>
-                </div>
-                {sameSize && <small role="alert">Enter a different pack weight.</small>}
-                <small>Per 100 g</small>
-                <div className="fields">
-                  {number('protein', 'Protein (g)', 100)}
-                  {number('kcal', 'Energy (kcal)', 1000)}
-                </div>
-                {text('barcode', 'Barcode')}
-                {!!p.barcode && !validGTIN(p.barcode) && (
-                  <small role="alert">Check the barcode length and digits.</small>
-                )}
-                {loading ? (
-                  <button className="link" onClick={() => set({ ...d })}>
-                    Cancel lookup
-                  </button>
-                ) : (
-                  !old &&
-                  !p.importedAt &&
-                  validGTIN(p.barcode) &&
-                  !other &&
-                  online && (
-                    <button className="link" onClick={lookup}>
-                      Look up barcode online
-                    </button>
-                  )
-                )}
-                <details>
-                  <summary>
-                    More label fields
-                    <ChevronDown />
-                  </summary>
-                  <div className="fields">
-                    {text('brand', 'Brand')}
-                    {text('retailer', 'Retailer')}
-                  </div>
-                  {text('url', 'Source URL (HTTPS)')}
-                  {text('notes', 'Notes')}
-                  <p>Nutrients in g per 100 g. Use &lt; for an upper bound.</p>
-                  <div className="fields">{nutrients.map((k) => number(k, labels[k], 100, true))}</div>
-                  <p>Quality estimates · {category}</p>
-                  <div className="fields">
-                    {qualityKeys.map((k) => number(k, labels[k], qualityMax[k], true))}
-                  </div>
-                </details>
-                {d.invalid.length > 0 && (
-                  <small role="alert">
-                    Check the highlighted values. Use positive grams, up to 100 g protein and 1,000 kcal per
-                    100 g.
-                  </small>
-                )}
               </div>
               {sameOffer && <p role="alert">This is the current offer. Choose a different product.</p>}
               {other && other.id !== p.id && (
@@ -861,36 +904,21 @@ export default function Offer({
                   </Button>
                 </div>
               ) : (
-                <>
-                  <div className="edit-price">
-                    <div className="price-label">
-                      <label htmlFor="offer-price">Offer price ({field.sign})</label>
-                      {d.price && !priceValid ? (
-                        <span role="alert">
-                          {digits ? 'Positive · up to 2 decimals' : 'Positive whole amount'}
-                        </span>
-                      ) : (
-                        <span>{field.info}</span>
-                      )}
-                    </div>
-                    {priceInput}
-                  </div>
-                  <div className="label-actions">
-                    {!held && (
-                      <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
-                        Compare
+                <div className="label-actions">
+                  {!held && (
+                    <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
+                      Compare
+                    </Button>
+                  )}
+                  {!d.example && (
+                    <>
+                      {star}
+                      <Button disabled={disabled} onClick={() => check('new')}>
+                        {held ? 'Save & compare' : 'Save product'}
                       </Button>
-                    )}
-                    {!d.example && (
-                      <>
-                        {star}
-                        <Button disabled={disabled} onClick={() => check('new')}>
-                          {held ? 'Save & compare' : 'Save product'}
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </>
+                    </>
+                  )}
+                </div>
               )}
               {!old && !held && canCompare && (!d.example || hasChanges(d) || d.peer) && (
                 <div className="offer-exit">

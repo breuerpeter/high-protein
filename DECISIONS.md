@@ -33,6 +33,8 @@ A sale is often temporary. The date tells the shopper when the price was saved. 
 
 **Why skip confirmation?** The shopper can already see the trial and saved amounts together. A second prompt repeats that choice. A mistaken tap can replace a price, so briefly announce the old → new amounts after success and keep the dial editable for corrections. Keep the selected peer wherever still valid. Report failures in place, keep the draft and prevent duplicate submissions. Confirm destructive actions such as deletion, backup replacement and collection reset.
 
+**Why keep Edit short?** A shopper correcting one number should see the pack, its weight basis, the per-100 g values and Save together. A drained weight can change the result, so keep its basis visible. Separate [product details and nutrient estimates](SPEC.md#label-editor) into two independent disclosures. A shopper checking a barcode can skip every optional nutrient. A closed section must still explain why saving is blocked.
+
 **Check.** Try €0.78 against €1.10, correct the name, then reset. The corrected name survives. The stored €1.10 and its date have never changed. Repeat and tap the checkmark once. Expect brief €1.10 → €0.78 feedback, a new date and no prompt. The next drag works immediately.
 
 ## 3. Give product acquisition one entrance

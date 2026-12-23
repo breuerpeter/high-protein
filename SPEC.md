@@ -119,7 +119,7 @@ Keep [price trials, price saves and label edits](DECISIONS.md#2-separate-price-t
 |---|---|
 | Compare | Use the same action for new scans, imports, copied sizes and manual labels, with or without a price. Return the valid label to the dial as an unsaved draft. Require a name only to save. Confirm before discarding an incomplete edited label. |
 | Save product | For a new item, show **Save** alone by the amount and **Save product** in the editor. Save the valid label and first price together. Never silently commit a scan, search, starter, trial or sample peer. |
-| Save details | For an existing item, keep the offer field out of Edit. Commit corrected details inside the editor, leaving the saved amount, currency, date and current trial intact. The top-right close button cancels changes to a saved label. Omit a separate Cancel button. |
+| Save details | For an existing item, keep the offer field out of Edit. Commit corrected details inside the editor, leaving the saved amount, currency, date and current trial intact. The top-right close button cancels changes to a saved label. Reserve Cancel for inline category creation. |
 | Delete product | Offer individual deletion only in Edit. Put the **Delete product** trash button at bottom right beside **Save details**. Require confirmation. Declining preserves the label edits and trial. |
 | Save price | One tap on the lower checkmark updates only the amount, currency and date. Skip the routine confirmation dialog. Briefly show the old → new amounts with currencies after success. Never save an invisible converted price. |
 | Reset price | Restore the saved amount in its original currency without a write. Preserve label, date, preference and selected peer. Remain available for an unfinished or cleared trial. |
@@ -169,9 +169,22 @@ State the comparison unit once above the list. Show each variant’s saved price
 
 Give each row two actions. Tap the product to return to the dial or tap its star to toggle the category favorite. Reselecting the same item preserves its trial. Use **Edit** on the dial to change the label or delete the product. Removing or moving a preferred item clears its old preference without promoting another.
 
+### Label editor
+
+Keep four directly editable rows in one sheet. Show Name, Category with **New**, Usable grams alongside Weight basis, then Protein and Energy together under **Per 100 g**. Show a first price field only for a new product. On a routine saved edit at 320 × 640 CSS px with the keyboard closed, fit these rows and the actions without scrolling.
+
+Keep two independent, initially collapsed sections in the same sheet. Neither opens another dialog or contains a nested disclosure.
+
+- **Barcode & details** contains the barcode, lookup actions, brand, retailer, source URL and notes. Reveal the code and relevant actions when a scan or lookup needs attention.
+- **Nutrients & quality** contains the optional per-100 g nutrients, DIAAS, leucine and their confidence values.
+
+Explain errors at the affected field. If a section closes with invalid input, mark its heading so the shopper can find the problem. Keep edits when toggling sections and clear each error when corrected.
+
 ### Categories and preferences
 
-A product belongs to one category. The **Category** picker lists existing categories only. A **New** button beside it switches that row to a focused **Category name** field. **Cancel** restores the previous category, basis and quality inputs while preserving other edits. Require a nonblank name after trimming. Create the category only when saving the complete product or choosing **Save details**. Comparing a draft or cancelling an edit creates nothing. A custom category starts with unknown quality. Changing a product’s category loads the new weight basis and quality defaults.
+A product belongs to one category. The **Category** picker lists existing categories only. Integrate **New** into the same surface as a shadcn ghost button with its own 44 × 44 CSS px minimum target. It replaces the picker with a focused **Category name** field and changes to **Cancel**. Require a nonblank name after trimming, but show no error on first opening. **Cancel** restores the previous category, basis and quality inputs, preserves other edits and returns focus to the category row.
+
+Create the category only when saving the complete product or choosing **Save details**. Comparing a draft or cancelling an edit creates nothing. A custom category starts with unknown quality. Changing a product’s category loads the new weight basis and quality defaults.
 
 A star sets one preferred product per category. A second star in that category replaces its favorite. Skyr and low-fat quark can each have a favorite. The default head-to-head comparison uses the candidate’s category. A temporary peer selection never moves a star. Category filtering changes only the visible list, leaving rankings, quality and favorites intact.
 
@@ -193,7 +206,7 @@ When trying a different price on a saved product, stack two icons just to the ri
 
 Keep the amount centered on the ruler as the controls appear and disappear. Keep the targets clear of the amount and ruler even with long currency codes. When the price field loses focus, formatting the amount must never cancel or redirect a tap. Reserve space for the caption, validation and comparison symbol. Use stable lines for the money verdict and the calorie comparison with the named reference. Make the full reference available in details and to assistive technology. At any given viewport and zoom, changing the price alone must preserve the positions and heights of the ruler, verdict, threshold, ranks and bottom controls, including at ties and during invalid input.
 
-Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Keep the trade-off, threshold and applicable ranks together. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
+Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Keep the trade-off, threshold and applicable ranks together. Open technical nutrition details from the dial’s metrics. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
 
 In My Products, Search, Rankings and Prices to beat, use one rounded highlight per hovered row. Inset the text, amount and any star. Keep columns aligned across hover, focus and selection. Give boxed selects padding on both sides and reserve space for one inset chevron. Keep focus rings clear of neighboring controls and sticky headers. Invalid fields stay visibly marked after focus leaves.
 
@@ -276,7 +289,7 @@ Rank **all products by utility**, never by a mix of scores with different refere
 
 DIAAS is an estimate unless the exact product has documented evidence. With missing data use neutral Q = 1 and show “Unknown”. Confidence is a model input on 0–100. It pulls both low and high estimates toward neutral. Preserve per-product DIAAS and leucine overrides with separate confidences in Details. Show raw and adjusted DIAAS (100 × Q), leucine in mg/g protein and estimated grams at T (T × mg/g ÷ 1000), salt, fiber, grams of protein per pack, X, Y, a product link and import date when available. Leucine, salt and fiber never affect ranking. T has no effect on Balanced utility or calorie order. Avoid counting cost and calorie ratios twice.
 
-In **Nutrition & sources**, group optional nutrients under one **Per 100 g** heading with the label basis. Show measured values, including zeros and upper bounds. Combine missing optional nutrient names on one “Not listed” line. Show nonblank barcode, retailer and notes under **Product details**. Omit an empty section. Keep source links and import credit independent of those fields. Put the explanations next to DIAAS, its confidence, the adjusted value, leucine and its confidence. Explain where the estimates come from, the neutral fallback and which factors affect Balanced. Keep the table free of an introductory paragraph and per-field provenance list. Use **Edit → More label fields** to change the product’s values.
+In **Nutrition & sources**, group optional nutrients under one **Per 100 g** heading with the label basis. Show measured values, including zeros and upper bounds. Combine missing optional nutrient names on one “Not listed” line. Show nonblank barcode, retailer and notes under **Product details**. Omit an empty section. Keep source links and import credit independent of those fields. Put the explanations next to DIAAS, its confidence, the adjusted value, leucine and its confidence. Explain where the estimates come from, the neutral fallback and which factors affect Balanced. Keep the table free of an introductory paragraph and per-field provenance list. Change estimates in [Edit → Nutrients & quality](#label-editor).
 
 ## 5. Capture and validate a product
 

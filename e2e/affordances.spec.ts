@@ -12,10 +12,11 @@ test('tabbing back through a long label keeps the disclosure clear of the sticky
 }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await button(page, 'Edit label').click()
-  const disclosure = page.getByText('More label fields', { exact: true })
+  const disclosure = page.getByText('Barcode & details', { exact: true })
   await disclosure.click()
+  await page.getByText('Nutrients & quality', { exact: true }).click()
   await page.getByLabel('Leucine confidence (%)').focus()
-  await page.getByLabel('Brand').focus()
+  await page.getByLabel('Barcode', { exact: true }).focus()
   await page.keyboard.press('Shift+Tab')
   await expect(disclosure).toBeFocused()
   expect(

@@ -12,6 +12,7 @@ const label = {
 }
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
+const section = (page: Page, name: string) => page.locator('summary').filter({ hasText: name })
 
 async function typeBarcode(page: Page) {
   await button(page, 'Add product').click()
@@ -201,6 +202,7 @@ test('an edit during lookup wins over a late response and keeps the original cod
   await pending
   await expect(page.getByRole('heading', { name: 'Looking up barcode…' })).toBeVisible()
   await expect(button(page, 'Cancel lookup')).toBeVisible()
+  await expect(field(page, 'Barcode')).toBeVisible()
   const cancelled = page.waitForEvent('requestfailed', {
     predicate: (req) => req.url().endsWith('/api/off/product'),
   })
@@ -231,6 +233,7 @@ for (const failure of ['network', '429', '404']) {
     await expect(
       page.getByText(failure === '429' ? /Try again in/ : /Enter the label manually/i),
     ).toBeVisible()
+    await expect(field(page, 'Barcode')).toBeVisible()
     if (failure === '429') await lookup.click()
     await expect(field(page, 'Barcode')).toHaveValue(code)
     await field(page, 'Name').fill('My Skyr')
@@ -255,6 +258,7 @@ test('lookup fills missing fields while retaining prior package corrections', as
   await page.goto('/')
   await openSearch(page)
   await button(page, 'Enter manually').click()
+  await section(page, 'Barcode & details').click()
   await field(page, 'Barcode').fill(code)
   await field(page, 'Name').fill('Different label')
   await field(page, 'Usable grams').fill('500')
@@ -268,8 +272,60 @@ test('lookup fills missing fields while retaining prior package corrections', as
   if (await edit.isVisible()) await edit.click()
   await expect(field(page, 'Usable grams')).toHaveValue('500')
   await expect(field(page, 'Protein (g)')).toHaveValue('11')
+  await section(page, 'Barcode & details').click()
+  await expect(field(page, 'Barcode')).toBeVisible()
   await expect(field(page, 'Barcode')).toHaveValue(code)
   await expect(field(page, 'Offer price')).toHaveValue('')
+})
+
+test('a successful lookup keeps an invalid optional nutrient editable with prior corrections intact', async ({
+  page,
+}) => {
+  await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
+  await page.goto('/')
+  await button(page, 'Add product').click()
+  await button(page, 'Enter manually').click()
+  await field(page, 'Name').fill('Different label')
+  await field(page, 'Offer price').fill('1.10')
+  await section(page, 'Nutrients & quality').click()
+  await field(page, 'Salt').fill('101')
+  await section(page, 'Barcode & details').click()
+  await field(page, 'Barcode').fill(code)
+  await button(page, 'Look up barcode online').click()
+  await expect(field(page, 'Protein (g)')).toHaveValue('11')
+  await expect(field(page, 'Name')).toHaveValue('Different label')
+  await expect(field(page, 'Offer price')).toHaveValue('1.10')
+  await expect(field(page, 'Salt')).toBeVisible()
+  await expect(field(page, 'Salt')).toHaveValue('101')
+  await expect(field(page, 'Salt')).toHaveAttribute('aria-invalid', 'true')
+  await expect(button(page, 'Save product')).toBeDisabled()
+  await expect(button(page, 'Compare')).toBeDisabled()
+  await field(page, 'Salt').fill('0.12')
+  await expect(button(page, 'Save product')).toBeEnabled()
+})
+
+test('a successful lookup returning the original pack weight keeps the copy open for correction', async ({
+  page,
+}) => {
+  await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
+  await page.goto('/')
+  await button(page, 'Add product').click()
+  await button(page, 'Use this example').click()
+  await button(page, 'Save product').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await button(page, 'Add product').click()
+  await button(page, 'Copy for another size').click()
+  await field(page, 'Offer price').fill('2.20')
+  await section(page, 'Barcode & details').click()
+  await field(page, 'Barcode').fill(code)
+  await button(page, 'Look up barcode online').click()
+  await expect(field(page, 'Usable grams')).toHaveValue('450')
+  await expect(field(page, 'Usable grams')).toHaveAttribute('aria-invalid', 'true')
+  await expect(field(page, 'Offer price')).toHaveValue('2.20')
+  await expect(button(page, 'Save product')).toBeDisabled()
+  await expect(button(page, 'Compare')).toBeDisabled()
+  await field(page, 'Usable grams').fill('900')
+  await expect(button(page, 'Save product')).toBeEnabled()
 })
 
 test.describe('touch barcode lookup', () => {

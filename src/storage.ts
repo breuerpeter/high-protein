@@ -40,7 +40,7 @@ function utc(value: unknown) {
   return iso === value || iso.replace('.000Z', 'Z') === value
 }
 
-function sourceUrl(value: string) {
+export function sourceUrl(value: string) {
   if (value === '') return true
   if (!text(value, 2048) || !/^https:\/\/[^\s\\]+$/i.test(value)) return false
   try {
