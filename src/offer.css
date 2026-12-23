@@ -260,8 +260,12 @@
 .price-caption {
   display: flex;
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
+  justify-content: safe center;
+  min-height: 20px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 0 9px;
   margin: 4px auto 0;
   padding-inline: 12px;
@@ -287,15 +291,12 @@
   font-size: 11px;
   letter-spacing: 0.06em;
 }
-.price-caption {
-  min-height: 20px;
-}
-.price-caption:has(span + span) {
-  font-size: clamp(10px, 2.7vw, 12px);
+.price-caption:is([data-compact], :has(span + span)) {
+  font-size: clamp(10px, 2.7cqw, 12px);
   letter-spacing: 0.04em;
   gap: 0 4px;
 }
-.price-caption:has(span + span) span:before {
+.price-caption:is([data-compact], :has(span + span)) span:before {
   margin-right: 4px;
 }
 .offer-exit {
@@ -354,19 +355,44 @@
   width: 20px;
   height: 20px;
 }
-.scan-fallback {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  margin: 0 0 14px;
-  gap: 6px;
+/* Removing filter results must not move the search field under the shopper's fingers. */
+dialog:has(.add-panel[data-mode='search']),
+dialog:has(.add-panel[data-mode='examples']) {
+  height: min(89svh, 840px);
 }
-.scan-fallback button {
-  font-size: 13px;
-  gap: 4px;
+.add-modes {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-radius: 14px;
+  padding: 3px;
+  gap: 2px;
+  margin-bottom: 14px;
+  background: var(--wash);
 }
-.capture-options,
+.add-modes button {
+  min-width: 0;
+  padding: 0;
+  font-size: clamp(12px, 3.5vw, 14px);
+  border-radius: 11px;
+  color: var(--soft);
+}
+.add-modes [aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--primary);
+  box-shadow: 0 1px 5px #07144116;
+}
+.add-panel video {
+  display: block;
+  margin-bottom: 12px;
+}
+.add-panel .camera-status {
+  text-align: center;
+  margin-bottom: 12px;
+}
+.add-panel .code-entry > svg {
+  color: var(--soft);
+  margin-right: 9px;
+}
 .label-actions {
   display: flex;
   align-items: center;
@@ -375,10 +401,19 @@
   margin-top: 12px;
 }
 .capture-options {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
+  margin-top: 6px;
+  column-gap: 6px;
+}
+.capture-options .link:only-child {
+  margin-inline: auto;
 }
 .capture-options .link {
   font-size: 13px;
+  gap: 4px;
 }
 .label-actions .primary,
 .label-actions .secondary {
@@ -394,12 +429,6 @@
 .label-actions .danger {
   width: 44px;
   height: 44px;
-}
-.scan-fallback button {
-  flex: 1;
-  border-radius: 16px;
-  background: var(--wash);
-  height: 54px;
 }
 @media (hover: hover) {
   .offer button:hover:not(:disabled) {

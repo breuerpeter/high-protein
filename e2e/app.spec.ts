@@ -36,15 +36,13 @@ test('new profile and all examples', async ({ page }) => {
   await button(page, 'Browse 33 examples').click()
   await expect(page.locator('.product-row')).toHaveCount(33)
   await page.getByLabel('Filter products').selectOption('0')
-  await button(page, 'Back').click()
+  await button(page, 'Search products').click()
   await expect(page.locator('.product-row')).toHaveCount(33)
   await button(page, 'Browse 33 examples').click()
   await chooseInPicker(page, 'Arla Skyr Natur', '1,10')
   await expect(page.getByText('€0.56', { exact: true }).first()).toBeVisible()
-  await expect(page.locator('.result-scopes strong')).toHaveText(['—', '—'])
-  await expect(page.locator('.result-scopes button').last()).toHaveAccessibleDescription(
-    'No other saved products yet',
-  )
+  await expect(page.locator('.result-scopes')).toHaveCount(0)
+  await expect(page.getByLabel('Rank by')).toHaveCount(0)
   await expect(page.getByText('1 of 1')).toHaveCount(0)
   await discard(page)
   await page.getByRole('button', { name: 'My Products', exact: true }).click()
@@ -176,10 +174,8 @@ test('a saved barcode entered while reviewing another label never duplicates a p
   page.once('dialog', (d) => d.accept())
   await button(page, 'Open saved product').click()
   await expect(price(page)).toHaveValue('1.10')
-  await expect(page.locator('.result-scopes strong')).toHaveText(['—', '—'])
-  await expect(page.locator('.result-scopes button').last()).toHaveAccessibleDescription(
-    'No other saved products yet',
-  )
+  await expect(page.locator('.result-scopes')).toHaveCount(0)
+  await expect(page.getByLabel('Rank by')).toHaveCount(0)
 })
 test('live edits one key at a time preserve the exact cents and updated ranks', async ({ page }) => {
   await seed(page)

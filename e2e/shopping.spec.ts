@@ -61,7 +61,7 @@ test('fixed dial layout keeps controls and verdict still across same, cheaper, d
     await price(page).focus()
     const bounds = () =>
       page.evaluate(() =>
-        ['.price-ruler', '.direct', '.limit', '.rankings', '.offer-actions'].map((selector) => {
+        ['.price-ruler', '.direct', '.limit', '.offer-actions'].map((selector) => {
           const { y, height } = document.querySelector(selector)!.getBoundingClientRect()
           return [y, height]
         }),
@@ -201,7 +201,7 @@ test('cancelled category change preserves a selected comparison', async ({ page 
     .getByRole('dialog')
     .getByRole('button', { name: /Arla Skyr Natur/ })
     .click()
-  await action(page, 'Close').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.direct')).toContainText('Arla Skyr Natur')
   await action(page, 'Edit label').click()
   await page.getByLabel('Category', { exact: true }).selectOption('1')
@@ -336,4 +336,15 @@ test('a fresh tie starts cobalt and remembers a direction only within this compa
   await page.reload()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   expect(await color()).toBe(cobalt)
+})
+
+test('starting a usual product never offers to copy an unrelated saved pack', async ({ page }) => {
+  await saveSample(page)
+  await skyr(page)
+  await action(page, 'Add product').click()
+  await action(page, 'Add your usual product').click()
+  await action(page, 'Scan barcode').click()
+  await expect(action(page, 'Copy as new size')).toHaveCount(0)
+  await action(page, 'Close').click()
+  await expect(price(page)).toHaveValue('1.29')
 })

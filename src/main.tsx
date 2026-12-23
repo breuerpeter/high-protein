@@ -19,7 +19,7 @@ import { useOffline } from './offline'
 import { ExchangeContext, useRates } from './exchange'
 import Browse from './Browse'
 import Settings from './Settings'
-import Offer from './Offer'
+import Offer, { type AddMode } from './Offer'
 import './style.css'
 
 const selectionKey = 'proteinz.lastProduct'
@@ -36,8 +36,7 @@ function App() {
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
   const [mine, setMine] = useState(false)
-  const [search, setSearch] = useState(false)
-  const [catalog, setCatalog] = useState(false)
+  const [adding, setAdding] = useState<AddMode>()
   const [selected, setSelected] = useState(lastSelection)
   function remember(id: string | null) {
     setSelected(id)
@@ -63,7 +62,7 @@ function App() {
   const selectedProduct = store?.data.products.find((p) => p.id === selected) ?? store?.data.products.at(-1)
   const home = useMemo(() => (selectedProduct ? start(selectedProduct) : exampleOffer()), [selectedProduct])
   const draft = active ?? home
-  const browsing = mine || search || (usual && !active)
+  const browsing = mine || !!adding
   const [online, setOnline] = useState(navigator.onLine)
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
@@ -169,6 +168,7 @@ function App() {
   }
   function change(d?: Draft) {
     cancelRequest()
+    if (!d?.editing || adding !== 'manual') setAdding(undefined)
     if (!conflict) setError('')
     setDraft(d)
   }
@@ -176,8 +176,7 @@ function App() {
     return !draft.changed || confirm('Discard the edited offer to start another?')
   }
   function finish() {
-    setSearch(false)
-    setCatalog(false)
+    setAdding(undefined)
     setMine(false)
     change(held)
     setHeld(undefined)
@@ -186,8 +185,7 @@ function App() {
   }
   function reset() {
     remember(null)
-    setSearch(false)
-    setCatalog(false)
+    setAdding(undefined)
     setHeld(undefined)
     setUsual(false)
     cancelRequest()
@@ -195,28 +193,26 @@ function App() {
     setMine(false)
     setSettings(false)
   }
-  function choose(p?: Product, edit = false) {
-    if (edit && p?.id === draft.p.id) {
+  function choose(p: Product, edit = false) {
+    if (edit && p.id === draft.p.id) {
       change({ ...draft, editing: true })
       setMine(false)
       return
     }
     if (!leave()) return
-    const item = p && (findMatch(data, p) ?? p)
-    if (item && data.products.some((p) => p.id === item.id)) remember(item.id)
-    setSearch(false)
-    setCatalog(false)
+    const item = findMatch(data, p) ?? p
+    if (data.products.some((p) => p.id === item.id)) remember(item.id)
+    setAdding(undefined)
     setSelection((n) => n + 1)
     change(start(item, edit))
     setMine(false)
     window.scrollTo(0, 0)
   }
   function usualProduct() {
-    setSearch(false)
-    setCatalog(false)
     setHeld(active)
     change()
     setUsual(true)
+    setAdding('search')
     setMine(false)
     window.scrollTo(0, 0)
   }
@@ -246,11 +242,19 @@ function App() {
           leucineMgPerG: d.p.leucineMgPerG,
           leucineConfidence: d.p.leucineConfidence,
         })
+      setAdding(undefined)
       setDraft({
         ...d,
         p: merged,
         warning,
-        editing: !(merged.category >= 0 && merged.grams && merged.kcal && merged.protein && merged.name),
+        editing: !(
+          merged.category >= 0 &&
+          (!d.custom || d.custom.name.trim()) &&
+          merged.grams &&
+          merged.kcal &&
+          merged.protein &&
+          merged.name
+        ),
       })
     } catch (e) {
       if (!controller.signal.aborted) setDraft({ ...d, warning: (e as Error).message })
@@ -259,6 +263,8 @@ function App() {
     }
   }
   function useCode(barcode: string) {
+    // Consuming a scan stops the camera, but keeps any offer held for comparison.
+    if (adding === 'scan') setAdding(undefined)
     const local = findMatch(data, { barcode })
     if (local) {
       choose(local)
@@ -266,8 +272,8 @@ function App() {
     }
     if (!leave()) return
     setMine(false)
-    setSearch(false)
-    setCatalog(false)
+    setAdding(undefined)
+    setSelection((n) => n + 1)
     const d = start({ ...blank(), barcode }, true)
     change(d)
     window.scrollTo(0, 0)
@@ -303,29 +309,23 @@ function App() {
     void write({ ...data, preferred })
   }
   const ready = offline.ready && !temporary
-  function closePicker() {
-    setCatalog(false)
-    if (mine) setMine(false)
-    else if (search) setSearch(false)
-    else finish()
-  }
-  function openSearch(examples = false) {
-    setCatalog(examples)
-    setMine(false)
-    setSearch(true)
+  function switchAdd(mode?: AddMode) {
+    if (mode === adding) return
+    if (!mode && usual && !active) return finish()
+    if (mode === 'manual') {
+      if (!leave()) return
+      change(start())
+    } else if (adding === 'manual') {
+      if (draft.changed && !confirm('Discard this label?')) return
+      change()
+    }
+    setAdding(mode)
   }
   function openSettings() {
     cancelRequest()
     if (mine) setMine(false)
     setSettings(true)
   }
-  const title = catalog
-    ? 'Starter catalog'
-    : mine
-      ? 'My Products'
-      : search
-        ? 'Compare another'
-        : 'Add your usual product'
   const problem = (error || stale) && (
     <div className="notice error" role="alert">
       {error}
@@ -347,8 +347,8 @@ function App() {
     <ExchangeContext value={fx}>
       <main
         className="offer"
-        inert={browsing || settings}
-        aria-hidden={browsing || settings || undefined}
+        inert={mine || settings}
+        aria-hidden={mine || settings || undefined}
         title={ready ? 'Ready offline' : undefined}
       >
         {temporary && (
@@ -370,12 +370,13 @@ function App() {
           </div>
         )}
         <Offer
-          key={(picker ?? 'compare') + draft.p.id + selection}
+          key={(picker ?? 'compare') + selection}
           draft={draft}
           problem={problem}
           idle={!active}
-          search={openSearch}
-          manual={() => choose()}
+          mode={adding}
+          switchAdd={switchAdd}
+          choose={choose}
           data={data}
           write={write}
           set={change}
@@ -396,18 +397,13 @@ function App() {
           online={online}
         />
       </main>
-      {browsing && (
-        <Sheet key={mine ? 'mine' : (picker ?? 'search')} title={title} close={closePicker}>
+      {mine && (
+        <Sheet title="My Products" close={() => setMine(false)}>
           <Browse
-            key={mine ? 'mine' : (picker ?? 'compare')}
-            onCatalog={setCatalog}
-            catalog={catalog}
             data={data}
             write={write}
-            mine={mine}
-            picker={picker}
+            mine
             choose={choose}
-            cancel={closePicker}
             code={useCode}
             online={online}
             toggle={toggle}

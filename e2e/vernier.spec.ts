@@ -59,7 +59,7 @@ test('Settings sits top right and My Products and Add anchor the thumb row', asy
   await action(page, 'Close').click()
   await expect(amount(page)).toHaveValue('1.10')
   await action(page, 'Add product').click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click()
   await expect(amount(page)).toHaveValue('1.10')
 })
 
@@ -333,7 +333,7 @@ test('dial color follows the equal-protein cost gap and the selected comparison'
     .getByRole('dialog', { name: 'All products' })
     .getByRole('button', { name: /Speisequark/ })
     .click()
-  await action(page, 'Close').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await base()).toBe(dearer)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   expect(await duration()).toBeGreaterThan(0)

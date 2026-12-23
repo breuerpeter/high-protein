@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
+import { ArrowRight, Barcode } from 'lucide-react'
 import { validGTIN } from './gtin'
 
 type Detector = { detect(video: HTMLVideoElement): Promise<{ rawValue: string }[]> }
@@ -135,17 +136,18 @@ export default function Scanner({ onCode, onClose }: Props) {
           style={{ width: '100%', maxHeight: '35dvh', borderRadius: 12, background: '#131e1f' }}
         />
       )}
-      <p role="status">
-        {unavailable
-          ? 'Camera unavailable. Enter the barcode below.'
-          : 'Center the barcode in the camera view or type its digits.'}
-      </p>
-      <label>
-        Barcode
+      {unavailable && (
+        <p className="camera-status" role="status">
+          Camera unavailable
+        </p>
+      )}
+      <div className="search code-entry">
+        <Barcode size={20} aria-hidden="true" />
         <input
+          aria-label="Barcode"
           inputMode="numeric"
           autoComplete="off"
-          placeholder="8, 12, 13 or 14 digits"
+          placeholder="Barcode"
           value={code}
           onChange={(event) => {
             setCode(event.target.value)
@@ -153,16 +155,11 @@ export default function Scanner({ onCode, onClose }: Props) {
           }}
           aria-invalid={error}
         />
-      </label>
-      {error && <p role="alert">Check the barcode length and digits.</p>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 16 }}>
-        <button type="submit" className="primary">
-          Use barcode
-        </button>
-        <button type="button" className="secondary" onClick={() => finish()}>
-          Cancel
+        <button type="submit" className="icon search-submit" aria-label="Use barcode" disabled={!code.trim()}>
+          <ArrowRight />
         </button>
       </div>
+      {error && <p role="alert">Check the barcode length and digits.</p>}
     </form>
   )
 }

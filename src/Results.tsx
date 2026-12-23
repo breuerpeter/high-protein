@@ -114,10 +114,7 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
             <td colSpan={2}>
               {d.cost === 0 ? 'Same cost' : gap(d.cost, b.cost, (n) => moneyGap(n, fx.currency))}
               {d.cost === 0 && money(a.cost, fx.currency) !== money(b.cost, fx.currency) && (
-                <small>
-                  Differences below {money(priceStep(fx.currency) / 100, fx.currency)} per {t} g protein count
-                  as equal.
-                </small>
+                <small>Gaps below {money(priceStep(fx.currency) / 100, fx.currency)} count as equal.</small>
               )}
             </td>
           </tr>
@@ -159,7 +156,7 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           </tr>
         </tbody>
       </table>
-      <small>A preference index with {r.name} at 100. Higher values fit your weights better.</small>
+      <small>Higher Balanced scores fit your weights better.</small>
     </div>
   )
 }
@@ -216,13 +213,6 @@ function Facts({ p, data }: { p: Product; data: Data }) {
       'Leucine per ' + t + ' g protein',
       Number.isFinite(m.leucineGrams) ? decimal(m.leucineGrams, 2) + ' g' : 'Unknown',
     ],
-    ...nutrients.map((k): [string, string] => [
-      labels[k] + ' per 100 g',
-      p[k] === null ? 'Unknown' : p[k] + ' g',
-    ]),
-    ['Barcode', p.barcode || 'Unknown'],
-    ['Retailer', p.retailer || 'Unknown'],
-    ['Notes', p.notes || '—'],
   ]
   return (
     <div className="detail">
@@ -252,6 +242,30 @@ function Facts({ p, data }: { p: Product; data: Data }) {
             {expanded === key && <dd className="fact-help">{help[key]}</dd>}
           </div>
         ))}
+      </dl>
+      <h3>Per 100 g {p.basis}</h3>
+      <dl>
+        {nutrients.map((key) => (
+          <div key={key}>
+            <dt>{labels[key]}</dt>
+            <dd>{p[key] === null ? 'Unknown' : p[key] + ' g'}</dd>
+          </div>
+        ))}
+      </dl>
+      <h3>Product details</h3>
+      <dl>
+        <div>
+          <dt>Barcode</dt>
+          <dd>{p.barcode || 'Unknown'}</dd>
+        </div>
+        <div>
+          <dt>Retailer</dt>
+          <dd>{p.retailer || 'Unknown'}</dd>
+        </div>
+        <div>
+          <dt>Notes</dt>
+          <dd>{p.notes || '—'}</dd>
+        </div>
       </dl>
       {p.importedAt && (
         <p>
@@ -314,8 +328,8 @@ function Thresholds({
   return (
     <div className="thresholds">
       <p>
-        Highest price for this {p.grams} g pack to beat each {examples ? 'example' : 'product'} per{' '}
-        {data.settings.targetGrams} g protein.{tryPrice && ' Tap to try a price.'}
+        Maximum for this {p.grams} g pack to beat each {examples ? 'example' : 'product'} per{' '}
+        {data.settings.targetGrams} g protein.{tryPrice && ' Tap to try.'}
       </p>
       {rows.size < data.products.length && <p>Some prices need exchange rates.</p>}
       {Array.from(rows, (r, index) => {
@@ -443,13 +457,12 @@ function RankingList({
   return (
     <div className="result-peers">
       <p>
-        {sorts[sort]} per {t} g protein. Tap{' '}
-        {data.products.some(isExample) ? 'an example' : 'a saved product'} to compare.
+        {sorts[sort]} per {t} g protein · Includes your offer
       </p>
       {sort === 'cost' && rows.some((row, i) => row.rank === rows[i - 1]?.rank) && (
         <small>
-          Rank starts at 1. Each product at least {money(priceStep(fx.currency) / 100, fx.currency)} cheaper
-          per {t} g protein moves it down one place.
+          Each product at least {money(priceStep(fx.currency) / 100, fx.currency)} cheaper lowers your rank by
+          one.
         </small>
       )}
       {rows.map(({ product: r, rank: n }) => {
@@ -498,25 +511,31 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
   const ref = referenceFor(data, p, peer)
   const picked = !!peer && ref?.id === peer
   const max = ref ? threshold(p, ref, fx, t).max : NaN
+  const peers = {
+    category: same.filter((r) => r.id !== p.id),
+    all: products.filter((r) => r.id !== p.id),
+  }
   const rows = {
-    category: rank(same, p, sort, weights, fx, t),
-    all: rank(products, p, sort, weights, fx, t),
+    category: rank(peers.category, p, sort, weights, fx, t),
+    all: rank(peers.all, p, sort, weights, fx, t),
   }
   const scope = { category: catName(data, p.category), all: 'All products' }
-  const hasPeers = products.some((r) => r.id !== p.id)
-  const missingRates =
-    (p.priceCents > 0 && !Number.isFinite(packPrice(p, fx))) ||
-    products.some((r) => r.id !== p.id && !Number.isFinite(packPrice(r, fx)))
+  const hasPeers = peers.all.length > 0
   const openScope = view === 'category' || view === 'all' ? view : undefined
+  function choose(id: string) {
+    setPeer(id)
+    close()
+  }
   function unavailable(key: 'category' | 'all') {
-    if (!hasPeers) return 'No other saved products yet'
-    if (key === 'category' && !same.some((r) => r.id !== p.id))
-      return 'No other saved products in this category'
+    const missingRates = [p, ...peers[key]].some(
+      (r) => r.priceCents > 0 && !Number.isFinite(packPrice(r, fx)),
+    )
     return missingRates ? 'Rates needed for the full ranking.' : 'Complete the offer to see ranks.'
   }
   function ranking(key: 'category' | 'all') {
+    if (!peers[key].length) return null
     const list = rows[key]
-    const position = list.length > 1 ? list.find((r) => r.product.id === p.id)?.rank : undefined
+    const position = list.find((r) => r.product.id === p.id)?.rank
     return (
       <button
         className={position ? 'ranking' : 'rank-placeholder'}
@@ -602,44 +621,49 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
         ) : (
           <div className="direct">{soloResult}</div>
         )}
-        {picked && (
-          <button className="link" onClick={() => setPeer()}>
-            {favorite ? 'Back to preferred' : 'Clear selection'}
+        {products.length > 0 && (
+          <button
+            className="limit"
+            aria-label="Prices to beat"
+            aria-describedby={limitId}
+            aria-haspopup="dialog"
+            onClick={() => show('thresholds')}
+          >
+            <Flag size={19} aria-hidden="true" />
+            <span>Price to beat</span>
+            <b id={limitId}>
+              {!ref
+                ? 'See all'
+                : !Number.isFinite(m.packProtein)
+                  ? '—'
+                  : !Number.isFinite(max)
+                    ? 'Rate unavailable'
+                    : max > 0
+                      ? money(max / 100, fx.currency) + ' or less'
+                      : 'No lower price'}
+            </b>
+            <ChevronRight size={17} aria-hidden="true" />
           </button>
         )}
-        <button
-          className="limit"
-          aria-label="Prices to beat"
-          aria-describedby={limitId}
-          aria-haspopup="dialog"
-          onClick={() => show('thresholds')}
-        >
-          <Flag size={19} aria-hidden="true" />
-          <span>Price to beat</span>
-          <b id={limitId}>
-            {!ref
-              ? 'See all'
-              : !Number.isFinite(m.packProtein)
-                ? '—'
-                : !Number.isFinite(max)
-                  ? 'Rate unavailable'
-                  : max > 0
-                    ? money(max / 100, fx.currency) + ' or less'
-                    : 'No lower price'}
-          </b>
-          <ChevronRight size={17} aria-hidden="true" />
-        </button>
       </div>
-      <section className="rankings">
-        <div className="result-sort">
-          <h2>Rankings</h2>
-          <SortPicker label="Rank by" sort={sort} change={sortBy} />
-        </div>
-        <div className="result-scopes">
-          {ranking('category')}
-          {ranking('all')}
-        </div>
-      </section>
+      {hasPeers && (
+        <section className="rankings" aria-label="Rankings">
+          <div className="result-sort">
+            {picked ? (
+              <button className="link" onClick={() => setPeer()}>
+                {favorite ? 'Back to preferred' : 'Clear selection'}
+              </button>
+            ) : (
+              <h2>Rankings</h2>
+            )}
+            <SortPicker label="Rank by" sort={sort} change={sortBy} />
+          </div>
+          <div className="result-scopes">
+            {ranking('category')}
+            {ranking('all')}
+          </div>
+        </section>
+      )}
       {view === 'facts' && (
         <Sheet title="Nutrition & sources" close={close}>
           <Facts p={p} data={data} />
@@ -665,8 +689,6 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
         <Sheet title="Prices to beat" close={close}>
           {!Number.isFinite(m.packProtein) ? (
             <p>Complete the label to see prices.</p>
-          ) : !products.length ? (
-            <p>Save a product to see what price would beat it.</p>
           ) : (
             <Thresholds
               p={p}
@@ -702,17 +724,22 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
       {openScope && (
         <Sheet title={scope[openScope]} close={close}>
           {rows[openScope].length > 1 ? (
-            <RankingList
-              rows={rows[openScope]}
-              p={p}
-              data={data}
-              choose={(id) => {
-                setPeer(id)
-                show('compare')
-              }}
-            />
+            <RankingList rows={rows[openScope]} p={p} data={data} choose={choose} />
           ) : (
-            <p>{unavailable(openScope)}</p>
+            <div className="result-peers">
+              <p>{unavailable(openScope)} Choose a comparison.</p>
+              {peers[openScope].map((r) => (
+                <button className="item" key={r.id} onClick={() => choose(r.id)}>
+                  <span className="grow">
+                    {r.name} <Preferred active={preferred(data, r)} />
+                    <small>
+                      {catName(data, r.category)} · {r.grams} g
+                    </small>
+                  </span>
+                  <ChevronRight size={17} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           )}
         </Sheet>
       )}

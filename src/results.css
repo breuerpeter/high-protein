@@ -57,6 +57,14 @@
   letter-spacing: inherit;
 }
 .results .metrics strong {
+  /* Reserve the second line even when a short price or dash fits in one. */
+  flex: 1 1 4em;
+  display: grid;
+  align-items: center;
+  min-height: 2.2em;
+  line-height: 1.1;
+  text-wrap: balance;
+  text-align: right;
   font-weight: 670;
 }
 .results .metrics span:last-child {
@@ -139,11 +147,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.results .comparison > .link {
-  display: flex;
-  margin: -16px 0 8px;
+.results .result-sort .link {
   font-size: 14px;
   color: var(--primary);
+}
+.results .result-sort .picker {
+  min-width: 8em;
+  justify-content: flex-end;
 }
 .results .limit {
   display: flex;
@@ -180,7 +190,8 @@
 }
 .results .result-scopes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
 }
 .results .result-scopes button {
   display: block;
@@ -260,6 +271,9 @@
 .results .detail dl > div {
   font-size: 14px;
 }
+.results .detail h3 {
+  margin: 18px 0 8px;
+}
 .results .detail dl > div,
 .results .table td,
 .results .table th {
@@ -330,9 +344,6 @@
   .results .rankings {
     margin-top: 9px;
   }
-  .results .result-sort .picker {
-    min-height: 38px;
-  }
 }
 @media (max-height: 667px) and (max-width: 899px) {
   .results .result-unit {
@@ -346,9 +357,6 @@
   }
   .results .result-reference {
     margin-top: 4px;
-  }
-  .results .comparison > .link {
-    margin-top: -6px;
   }
   .results .limit {
     min-height: 45px;

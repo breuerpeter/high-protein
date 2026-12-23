@@ -214,3 +214,37 @@ test('a wider cost in rupiah keeps the price controls and verdict still in split
   expect(chevron.y).toBeLessThan(grams.y + grams.height)
   expect(chevron.y + chevron.height).toBeGreaterThan(grams.y)
 })
+
+test('clearing and changing a converted offer keeps long saved captions and costs in their slots', async ({
+  page,
+}) => {
+  await page.route(feed, (route) =>
+    route.fulfill({ json: [{ base: 'EUR', quote: 'IDR', rate: 17500, date: '2024-02-29' }] }),
+  )
+  await page.goto('/')
+  await open(page, 'Bodylab Whey Protein Bio')
+  await price(page).fill('64.90')
+  await button(page, 'Save product').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await switchTo(page, 'IDR')
+  await expect(price(page)).toHaveValue('1135750.00')
+  await page.evaluate(() => document.fonts.ready)
+  const geometry = () =>
+    page
+      .locator('.price-caption,.price-ruler,.result-unit,.direct,.limit,.offer-actions')
+      .evaluateAll((nodes) =>
+        nodes.map((el) => {
+          const { y, height } = el.getBoundingClientRect()
+          return [el.className, y, height]
+        }),
+      )
+  for (const width of [320, 375, 390, 900]) {
+    await page.setViewportSize({ width, height: 640 })
+    const initial = await geometry()
+    for (const amount of ['', '1.', '999999999', '1135750.00']) {
+      await price(page).fill(amount)
+      expect.soft(await geometry(), width + ' at ' + amount).toEqual(initial)
+    }
+    await button(page, 'Reset price').click()
+  }
+})

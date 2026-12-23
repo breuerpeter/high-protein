@@ -7,7 +7,7 @@ Accepted product and interaction decisions for a fresh design. Start from the sh
 A shopper is often holding a pack in one hand. Their question is whether the shelf price beats their usual purchase for the same amount of protein. They can answer it and leave without saving, opening a second screen or getting a network response.
 
 - Start in a working comparison. On first use, label a real, adjustable example. Sample peers never enter the shopper’s collection. Subsequently open the last selected saved item at its saved price. Never silently revive a trial price.
-- Give the pack amount first priority and the money difference second. Keep the calorie trade-off, named benchmark, useful winning price and both ranks in sight. Put the portion control beside the numbers it affects, and use one ranking selector for both scopes.
+- Give the pack amount first priority and the money difference second. Keep the calorie trade-off, named benchmark, winning price and applicable ranks in sight. Put the portion control beside the numbers it affects, and use one ranking selector for both scopes.
 - Typing, dragging a fixed-pointer ruler, tapping a tick and trying a threshold operate on the same price. Preserve the active comparison behind secondary sheets. Omit redundant price nudges, repeated sort headings and a separate simulation page.
 - Treat switching packs as a frequent shopping action. Keep **My Products** at bottom left and **Add** at bottom right so a shopper can reach either with the hand holding the phone. Settings can take the longer reach to the top right of the dial. This leaves space to spell out **My Products**. Keep branding in the tab and install icon.
 
@@ -25,7 +25,7 @@ A sale is often temporary. Correcting a pack weight should not establish a new u
 | Delete a saved product | Place the trash action at the bottom right of Edit. Confirm before deleting the record, including any preference that points to it. |
 | Save a new item | A valid label and first price form one record. Show the pack, label summary and price together before the first save. A complete item can be saved directly from the dial. Use Edit for missing details. Opening an example, importing or scanning alone creates nothing. |
 | Choose a favorite | A star on a saved item only changes the category preference. It must never commit a trial. A first save as preferred requires a valid new item and explicit intent. |
-| Check an unchanged amount | Put **Checked today** with the dated amount in the saved item menu. Refresh the date alone. An unchanged amount never needs a prominent Confirm button. |
+| Check an unchanged amount | Put **Checked today** with the dated amount under the saved product. Refresh the date alone. An unchanged amount never needs a prominent Confirm button. |
 
 **Why Reset above Save?** Keep the frequent save action closer to the thumb coming off the ruler. Both actions take effect immediately. Give them separate, generous touch targets so returning to the saved amount is deliberate.
 
@@ -37,9 +37,9 @@ A sale is often temporary. Correcting a pack weight should not establish a new u
 
 ## 3. Give product acquisition one entrance
 
-At a shelf the barcode is often in hand. **Add** retains the scanner symbol and starts the camera in one tap. The broader label makes room for name search, typed code, manual entry and examples, immediately available even if permission fails. Stop capture on a switch, match, dismissal or backgrounding. This choice favors scanning speed over avoiding a camera request when searching. Never start the camera at launch.
+At a shelf the barcode is often in hand. **Add** retains the scanner symbol and starts the camera in one tap. Keep **Scan**, **Search**, **Manual** and **Examples** in one sheet so a camera failure costs no extra navigation. Put a numeric barcode field beside its submit arrow. Search accepts a name or barcode. One close button dismisses the sheet. Stop capture on a switch, match, dismissal or backgrounding. This choice favors scanning speed over avoiding a camera request when searching. Never start the camera at launch.
 
-**My Products** answers “what have I saved?” Limit it to local discovery and management. Remove duplicate paths to create, scan, search online or open Settings. Keep Settings directly reachable from the dial. An empty state may explain where to start. Buying a different size starts a distinct item via Add and must never copy the old identity or barcode. Reuse an existing barcode match. Protect a working comparison when adding a reference. A plain save makes a product available. The shopper chooses whether to compare against it temporarily or make it the category favorite.
+**My Products** answers “what have I saved?” Expand **Checked today**, **Edit** and **Delete** under one product at a time so its price and date stay in view. Remove duplicate paths to create, scan, search online or open Settings. Keep Settings directly reachable from the dial. An empty state may explain where to start. Buying a different size starts a distinct item via Add and must never copy the old identity or barcode. Reuse an existing barcode match. Protect a working comparison when adding a reference. A plain save makes a product available. The shopper chooses whether to compare against it temporarily or make it the category favorite.
 
 Keep draft actions with the offer. Reset ends a price trial. For a new item, offer **Discard offer** in Edit when closing would leave the draft active. When adding a usual product, give the shopper a way back to the held comparison. None of these actions belongs in My Products.
 
@@ -60,6 +60,8 @@ When a finger is on the ruler, moving the content breaks the connection between 
 - A tie says **Same cost** and still gives the calorie comparison on the second line. Distinguish an unavailable comparison from a tie. Make a long reference available in full in details and to assistive technology.
 - A drag from cheaper to dearer should change hue once. The dial and equals sign hold the last teal (cheaper) or raspberry (dearer) shade through the entire tie. Switch hue immediately when the opposite verdict appears. Start a fresh tie in cobalt until the first saving or higher cost. Keep the shade in memory only for the current product and reference. An unavailable comparison stays neutral.
 - For a saving or higher cost, shade the dial and arrow together using the absolute percentage difference, reaching full depth at 25%. Animate only intensity, respect reduced motion and adapt contrast on dark surfaces. The words and symbol must work without color.
+- Show **Prices to beat** when a saved price exists, including the candidate’s own. Show rankings only for scopes with another product and the sort control only when there is a ranking. A missing price or rate can make a result unavailable. Keep its control in place and let the shopper choose a peer.
+- Choosing a peer closes the ranking so the shopper can try a price immediately. Open **Head to head** on a verdict tap. Put **Back to preferred** or **Clear selection** beside the sort control.
 - Sorting changes the order of products. Keep the Balanced index in the existing **Head to head** table, where its reference is clear. Never insert an extra row on the dial.
 - Allow a different layout at another viewport or zoom. Within a layout, changing the price, ranking mode or connection must never move the ruler, verdict, threshold, ranks or navigation. Keep targets at least 44 CSS px and avoid clipping values.
 
@@ -67,9 +69,9 @@ When a finger is on the ruler, moving the content breaks the connection between 
 
 ## 6. Keep context, evidence and ownership separate
 
-- A category answers “what do I substitute?” A group helps find products. One favorite per category, even within the same group. Custom categories may have a group. Changing it affects filtering only. A temporary comparison never changes a favorite.
+- A category answers “what do I substitute?” A group helps find products. One favorite per category, even within the same group. Enter a new category name and optional group under **Category**. Save them with the product. Changing the group affects filtering only. A temporary comparison never changes a favorite.
 - Preserve the label basis, original currency and date. Show converted prices in the same format as local prices. Keep the ECB source, date, cache status and retry in Settings. Use dated cached rates when necessary. A missing quote cannot create an invented price.
-- Keep category estimates and confidence distinct from label facts. Explain DIAAS and leucine at their rows, allow overrides and keep unknowns explicit.
+- Use one unit heading for related nutrients. Keep category estimates and confidence distinct from label facts. Explain DIAAS and leucine at their rows, allow overrides and keep unknowns explicit.
 - A submitted lookup or unknown scan requests the product. Filter locally while typing, verify locally saved codes first and retain manual entry on failure. Keep the imported product credit once in Nutrition & sources. A price never comes from lookup.
 - An installed app must work in an aisle without reception. Keep the shopper’s visual reference points fixed when connectivity changes. A top-left Offline button, opposite the gear, explains what still works when tapped. Never add an offline or rates strip above the dial. Put setup recovery, backup and installation guidance in Settings. Keep the collection local, separate from the replaceable app cache. Update automatically on a safe launch or idle return. A draft, open sheet, active save or other active session outranks a release.
 

@@ -1,15 +1,11 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import {
-  ArrowLeft,
   ArrowRight,
-  Barcode,
   Check,
   ChevronRight,
   ChevronDown,
   Ellipsis,
   PenLine,
-  Plus,
-  ScanBarcode,
   Star,
   Trash2,
   X,
@@ -21,7 +17,6 @@ import { useExchange } from './exchange'
 import { visibleProducts } from './draft'
 import { canonical, validGTIN } from './gtin'
 import { searchOff, type Hit } from './lookup'
-import Scanner from './Scanner'
 import './browse.css'
 import {
   catName,
@@ -32,55 +27,38 @@ import {
   packLabel,
   preferred,
   Preferred,
-  Sheet,
   SortPicker,
   type Write,
 } from './ui'
 
 type Props = {
   catalog?: boolean
-  onCatalog: (open: boolean) => void
   data: Data
   write: Write
   mine: boolean
-  picker?: 'usual'
   online: boolean
-  choose: (item?: Product, edit?: boolean) => void
+  choose: (item: Product, edit?: boolean) => void
   code: (code: string) => void
-  cancel: () => void
   toggle: (p: Product) => void
 }
 function normalized(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
-export default function Browse({
-  onCatalog,
-  catalog = false,
-  data,
-  write,
-  mine,
-  picker,
-  online,
-  choose,
-  code,
-  cancel,
-  toggle,
-}: Props) {
+export default function Browse({ catalog = false, data, write, mine, online, choose, code, toggle }: Props) {
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
   const [menuId, setMenuId] = useState<string>()
+  const menuButton = useRef<HTMLButtonElement>(null)
   const [checked, setChecked] = useState<string>()
-  const [checking, setChecking] = useState<'pending' | 'failed'>()
-  const [scan, setScan] = useState<'camera' | 'type'>()
-  const [digits, setDigits] = useState('')
+  const [pending, setPending] = useState(false)
+  const [actionError, setActionError] = useState('')
   const [error, setError] = useState('')
   const [hits, setHits] = useState<Hit[]>()
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
   const [page, setPage] = useState(1)
   const { settings: s, products } = data
-  const menu = products.find((p) => p.id === menuId)
   const fx = useExchange()
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
@@ -147,27 +125,24 @@ export default function Browse({
       setError('Check the barcode length and digits.')
       return
     }
-    setScan(undefined)
     code(value)
   }
+  async function saveAction(next: Data, failure: string) {
+    setPending(true)
+    setActionError('')
+    const saved = await write(next)
+    setPending(false)
+    if (saved) setMenuId(undefined)
+    else setActionError(failure)
+    return saved
+  }
   async function checkToday(product: Product) {
-    setChecking('pending')
     const priceConfirmedAt = new Date().toISOString()
     const updated = products.map((p) => (p.id === product.id ? { ...p, priceConfirmedAt } : p))
-    if (await write({ ...data, products: updated })) {
+    if (await saveAction({ ...data, products: updated }, 'Could not update the date.')) {
       setChecked(product.id)
-      setMenuId(undefined)
-      setChecking(undefined)
-    } else {
-      setChecking('failed')
+      menuButton.current?.focus({ preventScroll: true })
     }
-  }
-  function showCatalog(open: boolean) {
-    setQuery('')
-    onCatalog(open)
-    setFilter('')
-    clear()
-    searchInput.current?.closest('dialog')?.scrollTo(0, 0)
   }
   const isBarcode = /^\d+$/.test(text)
   const canSubmit = compare && (isBarcode || text.length >= 2)
@@ -187,11 +162,12 @@ export default function Browse({
         >
           <input
             ref={searchInput}
+            autoFocus={compare}
             aria-label={searchLabel}
             type="search"
             enterKeyHint="search"
             autoComplete="off"
-            placeholder={searchLabel}
+            placeholder={compare ? 'Name or barcode' : searchLabel}
             value={query}
             onChange={(e) => {
               clear()
@@ -224,54 +200,15 @@ export default function Browse({
           )}
         </form>
       )}
-      {compare && (
-        <>
-          <div className="picker-capture">
-            <button
-              className="primary"
-              aria-label="Scan barcode"
-              onClick={() => {
-                clear()
-                setScan('camera')
-              }}
-            >
-              <ScanBarcode size={22} /> Scan
-            </button>
-            <button className="secondary" aria-label="Enter manually" onClick={() => choose()}>
-              <Plus size={22} /> Manual
-            </button>
-          </div>
-          <div className="picker-links">
-            <button
-              className="link"
-              onClick={() => {
-                clear()
-                setDigits(isBarcode ? text : '')
-                setScan('type')
-              }}
-            >
-              <Barcode size={17} /> Type barcode
-            </button>
-            <button className="link" onClick={() => showCatalog(true)}>
-              Browse 33 examples <ArrowRight size={17} />
-            </button>
-          </div>
-        </>
-      )}
       {empty ? (
         <p>
-          No products yet<small>Use Add on the comparison screen to get started.</small>
+          No products yet<small>Tap Add to get started.</small>
         </p>
       ) : (
         <>
           {!compare && (
             <>
               <div className="picker-links">
-                {catalog && (
-                  <button className="link" onClick={() => showCatalog(false)}>
-                    <ArrowLeft size={17} /> Back
-                  </button>
-                )}
                 <label className="picker filter">
                   {group ?? (filter ? catName(data, +filter) : 'All categories')}
                   <ChevronDown size={16} />
@@ -300,16 +237,17 @@ export default function Browse({
                 <SortPicker sort={s.sort} change={setSort} />
               </div>
               <small>
-                {mine ? 'Saved' : 'Example prices'} ·{' '}
+                {!mine && 'Example prices · '}
                 {s.sort === 'balanced' ? 'Balanced utility' : 'Per ' + s.targetGrams + ' g protein'}
               </small>
             </>
           )}
           {shown.map((p, index) => {
             const m = compare ? null : metrics(p, s.targetGrams, s.weights, fx)
+            const expanded = mine && p.id === menuId
             return (
               <Fragment key={p.id}>
-                {compare && index === firstStarter && <small>Starters · Example prices</small>}
+                {compare && index === firstStarter && <small>Examples</small>}
                 {compare && index === 0 && firstStarter !== 0 && <small>Saved</small>}
                 <div className="product-row">
                   <button className="item" onClick={() => choose(p)}>
@@ -321,7 +259,7 @@ export default function Browse({
                       </small>
                       {mine && (
                         <small>
-                          {packLabel(p, fx)} · {day(p.priceConfirmedAt)}
+                          {packLabel(p, fx, expanded)} · {day(p.priceConfirmedAt)}
                           {checked === p.id && <span role="status"> · Checked today</span>}
                         </small>
                       )}
@@ -346,18 +284,44 @@ export default function Browse({
                       </button>
                       <button
                         className="icon"
+                        ref={expanded ? menuButton : undefined}
                         aria-label={'Manage ' + p.name}
+                        aria-expanded={expanded}
+                        aria-controls={expanded ? 'product-actions' : undefined}
+                        aria-disabled={pending}
                         onClick={() => {
-                          setMenuId(p.id)
-                          setChecking(undefined)
+                          if (pending) return
+                          setMenuId(expanded ? undefined : p.id)
+                          setActionError('')
                           setChecked(undefined)
                         }}
                       >
-                        <Ellipsis size={18} />
+                        {expanded ? <ChevronDown size={18} /> : <Ellipsis size={18} />}
                       </button>
                     </>
                   )}
                 </div>
+                {expanded && (
+                  <div className="product-actions" id="product-actions" role="group" aria-label={p.name}>
+                    <button disabled={pending} onClick={() => checkToday(p)}>
+                      <Check size={16} /> Checked today
+                    </button>
+                    <button disabled={pending} aria-label="Edit product" onClick={() => choose(p, true)}>
+                      <PenLine size={16} /> Edit
+                    </button>
+                    <button
+                      disabled={pending}
+                      className="danger"
+                      aria-label="Delete product"
+                      onClick={() =>
+                        deleteProduct(data, p, (next) => saveAction(next, 'Could not delete the product.'))
+                      }
+                    >
+                      <Trash2 size={16} /> Delete
+                    </button>
+                    {actionError && <small role="alert">{actionError} Close My Products for details.</small>}
+                  </div>
+                )}
               </Fragment>
             )
           })}
@@ -386,76 +350,8 @@ export default function Browse({
               {hits.length > 0 && page < 100 && <button onClick={() => search(page + 1)}>Next page</button>}
             </>
           )}
-          {error && !scan && <p role="alert">{error}</p>}
+          {error && <p role="alert">{error}</p>}
         </section>
-      )}
-      {picker && compare && (
-        <button className="link" onClick={cancel}>
-          <ArrowLeft size={17} /> Cancel
-        </button>
-      )}
-      {scan && (
-        <Sheet title={scan === 'camera' ? 'Scan barcode' : 'Type barcode'} close={() => setScan(undefined)}>
-          {scan === 'camera' ? (
-            <Scanner onCode={useCode} onClose={() => setScan(undefined)} />
-          ) : (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault()
-                useCode(digits.trim())
-              }}
-            >
-              <label>
-                Barcode
-                <input
-                  autoFocus
-                  inputMode="numeric"
-                  value={digits}
-                  onChange={(e) => setDigits(e.target.value)}
-                />
-              </label>
-              {error && <p role="alert">{error}</p>}
-              <button className="primary">Use barcode</button>
-            </form>
-          )}
-        </Sheet>
-      )}
-      {menu && (
-        <Sheet title={menu.name} close={() => setMenuId(undefined)}>
-          <p>
-            {catName(data, menu.category)} · {menu.grams} g {menu.basis}
-          </p>
-          <div className="checked-price">
-            <span>
-              <strong>{packLabel(menu, fx, true)}</strong>
-              <small>{day(menu.priceConfirmedAt)}</small>
-            </span>
-            <button
-              type="button"
-              className="secondary"
-              disabled={checking === 'pending'}
-              onClick={() => checkToday(menu)}
-            >
-              <Check size={17} /> Checked today
-            </button>
-          </div>
-          {checking === 'failed' && (
-            <p role="alert">Could not update the date. Close My Products to review the error.</p>
-          )}
-          <button className="full secondary" onClick={() => choose(menu, true)}>
-            <PenLine />
-            Edit product
-          </button>
-          <button
-            className="full danger"
-            onClick={async () => {
-              if (await deleteProduct(data, menu, write)) setMenuId(undefined)
-            }}
-          >
-            <Trash2 />
-            Delete product
-          </button>
-        </Sheet>
       )}
     </div>
   )

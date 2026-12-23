@@ -38,15 +38,15 @@ test('My Products only manages saved items and Add is the single entrance for ne
     'Enter manually',
     'Browse 33 examples',
     'Use this example',
-    'Cancel',
   ]) {
     await expect(sheet.getByRole('button', { name, exact: true })).toBeVisible()
   }
-  await button(page, 'Cancel').click()
+  await expect(button(page, 'Cancel')).toHaveCount(0)
+  await button(page, 'Close').click()
   await expect(price(page)).toHaveValue('1.10')
   await add.click()
   await button(page, 'Browse 33 examples').click()
-  await expect(page.getByRole('dialog', { name: 'Starter catalog' })).toBeVisible()
+  await expect(sheet.getByLabel('Filter products')).toBeVisible()
   await page
     .locator('.product-row')
     .getByRole('button', { name: /ja! Skyr Natur/ })
@@ -148,12 +148,12 @@ test('Checked today only refreshes the saved date during an active price trial',
   await price(page).fill('0.78')
   await button(page, 'My Products').click()
   await button(page, 'Manage ja! Skyr Natur').click()
-  const menu = page.getByRole('dialog', { name: 'ja! Skyr Natur' })
+  const menu = collection(page).locator('.product-row')
   await expect(menu).toContainText('€1.29')
   await expect(menu).toContainText('Mar 2025')
   await expect(menu).not.toContainText('€0.78')
   await button(page, 'Checked today').click()
-  await expect(menu).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'ja! Skyr Natur', exact: true })).toHaveCount(0)
   await expect(collection(page).getByRole('status')).toContainText(/Checked today/i)
   await expect(collection(page).locator('.product-row')).toContainText('Apr 2025')
   await button(page, 'Close').click()
@@ -165,4 +165,91 @@ test('Checked today only refreshes the saved date during an active price trial',
   })
   await button(page, 'Reset price').click()
   await expect(price(page)).toHaveValue('1.29')
+})
+
+test('Scan, search, examples and manual entry share one Add sheet', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'Add product').click()
+  const sheet = page.getByRole('dialog', { name: 'Add product', exact: true })
+  const original = await sheet.elementHandle()
+  const sameSheet = async () => {
+    await expect(page.locator('dialog[open]')).toHaveCount(1)
+    expect(await original!.evaluate((el) => el === document.querySelector('dialog[open]'))).toBe(true)
+  }
+  await button(page, 'Search products').click()
+  await sameSheet()
+  await expect(sheet.getByRole('searchbox')).toBeFocused()
+  await expect(sheet.getByRole('button', { name: 'Type barcode' })).toHaveCount(0)
+  await sheet.getByRole('searchbox').fill('96385075')
+  await button(page, 'Use barcode').click()
+  await expect(sheet.getByRole('alert')).toContainText('Check the barcode')
+  await button(page, 'Browse 33 examples').click()
+  await sameSheet()
+  await expect(sheet.locator('.product-row')).toHaveCount(33)
+  await button(page, 'Scan barcode').click()
+  await sameSheet()
+  await expect(sheet.getByLabel('Barcode', { exact: true })).toBeVisible()
+  await button(page, 'Enter manually').click()
+  await sameSheet()
+  await expect(sheet.getByLabel('Name', { exact: true })).toBeVisible()
+  await button(page, 'Search products').click()
+  await sameSheet()
+  await expect(sheet.getByRole('searchbox')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(price(page)).toHaveValue('1.10')
+})
+
+test('filtering Add results keeps the search box still', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await openSearch(page)
+  const field = page.getByRole('searchbox')
+  const searchBar = page.locator('.product-picker .search')
+  const before = await searchBar.boundingBox()
+  await field.fill('96385075')
+  await expect(page.locator('.product-row')).toHaveCount(0)
+  expect(await searchBar.boundingBox()).toEqual(before)
+})
+
+test('scanning a usual product restores the original unsaved offer', async ({ page }) => {
+  const product = {
+    code: '96385074',
+    product_name_de: 'Reference Skyr',
+    quantity: '450 g',
+    nutrition_data_per: '100g',
+    nutriments: { proteins_100g: 11, 'energy-kcal_100g': 63 },
+  }
+  await page.route('**/api/off/product', (route) => route.fulfill({ json: { product } }))
+  await page.goto('/')
+  await openSearch(page)
+  await page.getByRole('searchbox').fill('ja! Skyr Natur')
+  await page.locator('.product-row .item').first().click()
+  await price(page).fill('1.29')
+  await button(page, 'Add product').click()
+  await button(page, 'Add your usual product').click()
+  await button(page, 'Scan barcode').click()
+  await page.getByLabel('Barcode', { exact: true }).fill(product.code)
+  await button(page, 'Use barcode').click()
+  await expect(page.getByRole('heading', { name: product.product_name_de })).toBeVisible()
+  await price(page).fill('1.10')
+  await button(page, 'Make preferred').click()
+  await expect(price(page)).toHaveValue('1.29')
+  await expect(page.locator('.direct')).toContainText('Reference Skyr')
+})
+
+test('declining to discard a manual label keeps the typed details in Add', async ({ page }) => {
+  await page.goto('/')
+  await button(page, 'Add product').click()
+  await button(page, 'Enter manually').click()
+  const name = page.getByLabel('Name', { exact: true })
+  await name.fill('My skyr')
+  page.once('dialog', (d) => d.dismiss())
+  await button(page, 'Search products').click()
+  await expect(name).toHaveValue('My skyr')
+  page.once('dialog', (d) => d.accept())
+  await button(page, 'Search products').click()
+  await expect(page.getByRole('searchbox')).toBeVisible()
+  await button(page, 'Close').click()
+  await expect(price(page)).toHaveValue('1.10')
 })

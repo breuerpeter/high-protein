@@ -14,12 +14,10 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
 
 async function typeBarcode(page: Page) {
-  await openSearch(page)
-  await button(page, 'Type barcode').click()
+  await button(page, 'Add product').click()
   await field(page, 'Barcode').fill(code)
   await button(page, 'Use barcode').click()
-  await expect(page.getByRole('dialog', { name: 'Type barcode' })).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: 'Compare another' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Add product' })).toHaveCount(0)
 }
 
 test('submitting a search needs no confirmation, imports only the chosen label and never imports a price', async ({

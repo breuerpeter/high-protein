@@ -70,12 +70,12 @@ export default function Settings({
             </option>
           ))}
         </select>
-        <small>New prices use this currency. Saved prices keep their original currency.</small>
+        <small>Saved prices keep their original currency.</small>
         {rates}
       </section>
       <section className="settings">
         <h3>Balanced ranking</h3>
-        <small>Higher weights give a factor more influence. Quality uses confidence-adjusted DIAAS.</small>
+        <small>Higher weights count more. Quality uses confidence-adjusted DIAAS.</small>
         {(['price', 'calories', 'quality'] as const).map((key) => (
           <label key={key} className="slider">
             {key[0].toUpperCase() + key.slice(1)}

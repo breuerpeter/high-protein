@@ -71,7 +71,7 @@ test('cancel and background release the camera', async ({ page }) => {
   await page.goto('/')
   await scan(page)
   await expect.poll(() => trackState(page)).toBe('live')
-  await page.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
   expect(await trackState(page)).toBe('ended')
   await scan(page)
   await expect.poll(() => trackState(page)).toBe('live')

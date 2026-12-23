@@ -4,7 +4,7 @@ export async function openSearch(page: Page) {
   await page.getByRole('button', { name: 'Add product', exact: true }).click()
   const add = page.getByRole('dialog', { name: 'Add product', exact: true })
   await add.getByRole('button', { name: 'Search products', exact: true }).click()
-  await expect(page.getByRole('dialog', { name: 'Compare another', exact: true })).toBeVisible()
+  await expect(add.getByRole('searchbox')).toBeVisible()
 }
 
 export async function discard(page: Page) {

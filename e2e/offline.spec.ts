@@ -14,12 +14,10 @@ const field = (page: Page, label: string) => page.getByLabel(label, { exact: tru
 const product = 'Local Skyr'
 
 async function typeCode(page: Page) {
-  await openSearch(page)
-  await button(page, 'Type barcode').click()
+  await button(page, 'Add product').click()
   await field(page, 'Barcode').fill('012345678905')
   await button(page, 'Use barcode').click()
-  await expect(page.getByRole('dialog', { name: 'Type barcode' })).toHaveCount(0)
-  await expect(page.getByRole('dialog', { name: 'Compare another' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Add product' })).toHaveCount(0)
 }
 
 async function saveLabel(page: Page) {
@@ -235,7 +233,7 @@ test('opening another copy leaves the first tab and its held comparison on the c
     const waitingState = () => page.evaluate(async () => (await navigator.serviceWorker.ready).waiting?.state)
     await expect.poll(waitingState).toBe('installed')
     await page.bringToFront()
-    await button(page, 'Cancel').click()
+    await button(page, 'Close').click()
     await expect(field(page, 'Offer price')).toHaveValue('1.10')
     await expect(page.locator('.metrics')).toContainText('€0.56')
     await expect(second).toHaveTitle('proteinz')

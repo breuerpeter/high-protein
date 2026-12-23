@@ -1,18 +1,5 @@
 import { type ReactNode, useEffect, useRef, useState, type CSSProperties } from 'react'
-import {
-  Check,
-  ChevronDown,
-  PenLine,
-  Star,
-  Undo2,
-  Trash2,
-  WifiOff,
-  Settings,
-  Search,
-  Plus,
-  BookOpen,
-  Copy,
-} from 'lucide-react'
+import { Check, ChevronDown, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
 import {
   foodGroups,
   starterGroup,
@@ -42,10 +29,11 @@ import { money, places, symbol, priceText } from './money'
 import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
 import { validGTIN } from './gtin'
-import { catName, deleteProduct, packLabel, Sheet, type Write } from './ui'
+import { deleteProduct, packLabel, Sheet, type Write } from './ui'
 import Results, { labels, referenceFor } from './Results'
 import PriceRuler from './PriceRuler'
 import Scanner from './Scanner'
+import Browse from './Browse'
 import './offer.css'
 
 // Original Vernier toolbar paths, at the same stroke and size as the dial.
@@ -68,11 +56,19 @@ function ToolIcon({ name }: { name: keyof typeof symbols }) {
   )
 }
 
+const addMethods = [
+  ['scan', 'Scan', 'Scan barcode'],
+  ['search', 'Search', 'Search products'],
+  ['manual', 'Manual', 'Enter manually'],
+  ['examples', 'Examples', `Browse ${starters.length} examples`],
+] as const
+export type AddMode = (typeof addMethods)[number][0]
 type Props = {
   problem: ReactNode
   idle: boolean
-  search: (examples?: boolean) => void
-  manual: () => void
+  mode?: AddMode
+  switchAdd: (mode?: AddMode) => void
+  choose: (p: Product) => void
   draft: Draft
   data: Data
   write: Write
@@ -141,8 +137,9 @@ export default function Offer({
   draft: d,
   problem,
   idle,
-  search,
-  manual,
+  mode,
+  switchAdd,
+  choose,
   data,
   write,
   set,
@@ -160,11 +157,7 @@ export default function Offer({
   online,
 }: Props) {
   const { p, editing } = d
-  const [scanning, setScanning] = useState(false)
   const [offlineInfo, setOfflineInfo] = useState(false)
-  const [custom, setCustom] = useState(false)
-  const [name, setName] = useState('')
-  const [newGroup, setNewGroup] = useState<FoodGroup>()
   const input = useRef<HTMLInputElement>(null)
   // Move once on keyboard resize. Price edits must never trigger scrolling.
   useEffect(() => {
@@ -186,6 +179,8 @@ export default function Offer({
   const snapshot = exampleOffer ? exampleComparison(data) : data
   const settings = data.settings
   const old = snapshot.products.find((o) => o.id === p.id)
+  // While choosing a reference, the background can be an unrelated last selection.
+  const showShortcuts = picker ? !idle && old : d.example || old || !idle
   const starter = starters.find((o) => o.id === p.starterId)
   const other = findMatch(data, { barcode: p.barcode, starterId: p.starterId })
   const otherSize = !!old && !!p.grams && p.grams !== old.grams
@@ -193,6 +188,7 @@ export default function Offer({
   const [validation, setValidation] = useState('')
   const savedCategory = snapshot.categories.find((c) => c.id === p.category)
   const selected = d.custom?.id === p.category ? d.custom : savedCategory
+  const newCategory = savedCategory ? undefined : selected
   const fixedGroup = starterGroup(p.category)
   const labelChanged =
     old &&
@@ -224,16 +220,16 @@ export default function Offer({
     p.grams &&
     p.protein &&
     p.kcal &&
-    p.category >= 0 &&
+    selected?.name.trim() &&
     p.basis.trim() &&
     !d.invalid.length &&
     (!p.barcode || validGTIN(p.barcode))
   )
   const canCompare = valid && (!other || other.id === p.id)
-  const category = d.custom?.id === p.category ? d.custom.name : catName(snapshot, p.category)
+  const category = selected?.name || (newCategory ? 'New category' : 'Choose category')
   useEffect(() => {
     if (!idle && !editing && valid) input.current?.focus({ preventScroll: true })
-  }, [editing, valid])
+  }, [editing, valid, p.id])
   function edit(patch: Partial<Product>, fields = d.fields, invalid = d.invalid) {
     setValidation('')
     const origins = { ...p.origins }
@@ -256,12 +252,24 @@ export default function Offer({
       : String(cents / 100)
     price(raw)
   }
-  function setCat(c: Category, isNew = false) {
+  function selectCategory(value: string) {
+    let c: Category | undefined
+    if (value === 'new') {
+      // Avoid reusing a category ID from a draft held while adding a reference.
+      let id: number
+      do {
+        id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
+      } while (data.categories.some((c) => c.id === id))
+      c = { ...unknown, id, name: '', basis: 'as sold' }
+    } else {
+      c = snapshot.categories.find((c) => String(c.id) === value)
+      if (!c) return
+    }
     const keep = (key: string) => !qualityKeys.includes(key as keyof Quality)
     set({
       ...d,
       p: changeCategory(p, c),
-      custom: isNew ? c : undefined,
+      custom: value === 'new' ? c : undefined,
       fields: Object.fromEntries(Object.entries(d.fields).filter(([k]) => keep(k))),
       invalid: d.invalid.filter(keep),
       changed: true,
@@ -347,8 +355,7 @@ export default function Offer({
     : starter && !d.price && !exampleOffer
       ? 'Example ' + packLabel(starter, fx)
       : ''
-  const includesCustom = d.custom && !snapshot.categories.some((c) => c.id === d.custom?.id)
-  const categories = includesCustom ? [...snapshot.categories, d.custom!] : snapshot.categories
+  const categories = newCategory ? [...snapshot.categories, newCategory] : snapshot.categories
   const reference = referenceFor(snapshot, p, d.peer)
   const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : NaN
   const limit =
@@ -430,7 +437,7 @@ export default function Offer({
       >
         <PenLine /> Edit
       </button>
-      <button className="scan-offer" aria-label="Add product" onClick={() => setScanning(true)}>
+      <button className="scan-offer" aria-label="Add product" onClick={() => switchAdd('scan')}>
         <ToolIcon name="scan" /> Add
       </button>
     </nav>
@@ -438,7 +445,7 @@ export default function Offer({
   return (
     <>
       {!editing && problem}
-      <OfferGrid change={change} referenceId={reference?.id} editing={editing}>
+      <OfferGrid key={p.id} change={change} referenceId={reference?.id} editing={editing}>
         <div className="offer-body">
           <div className="dial">
             {editing ? (
@@ -524,7 +531,7 @@ export default function Offer({
                   )}
                 </div>
               </div>
-              <div className="price-caption">
+              <div className="price-caption" data-compact={(!showingSaved && info.length > 20) || undefined}>
                 {d.price && !priceValid ? (
                   <small role="alert">
                     {partial
@@ -571,218 +578,298 @@ export default function Offer({
           {!editing && actions}
         </div>
       </OfferGrid>
-      {editing && (
-        <Sheet title={!p.name || loading ? heading : 'Edit label'} close={closeLabel}>
-          {problem}
-          {d.warning && <p role="status">{d.warning}</p>}
-          {(p.starterId === 'p19' || p.starterId === 'p20') && (
-            <small>Variable pack weight. Check this pack’s grams.</small>
-          )}
-          {p.starterId === 'p08' && (
-            <small>Source labels differ. Check the energy and salt on this pack.</small>
-          )}
-          <div className="editor">
-            {text('name', 'Name')}
-            {validation && <small role="alert">{validation}</small>}
-            <label>
-              Category
-              <select
-                aria-label="Category"
-                value={p.category}
-                onChange={(e) => {
-                  if (e.target.value === 'new') {
-                    setName('')
-                    setNewGroup(undefined)
-                    setCustom(true)
-                  } else {
-                    const c = categories.find((c) => String(c.id) === e.target.value)
-                    if (c) setCat(c, c === d.custom)
-                  }
-                }}
-              >
-                <option disabled value={-1}>
-                  Choose category
-                </option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
+      {(mode || editing) && (
+        <Sheet
+          title={
+            mode
+              ? picker
+                ? 'Add your usual product'
+                : 'Add product'
+              : !p.name || loading
+                ? heading
+                : 'Edit label'
+          }
+          close={editing ? closeLabel : () => switchAdd()}
+        >
+          {mode && (
+            <div className="add-panel" data-mode={mode}>
+              <div className="add-modes" role="group" aria-label="Add method">
+                {addMethods.map(([id, text, label]) => (
+                  <button
+                    key={id}
+                    aria-pressed={mode === id}
+                    aria-label={label}
+                    onClick={() => switchAdd(id)}
+                  >
+                    {text}
+                  </button>
                 ))}
-                <option value="new">+ New category</option>
-              </select>
-            </label>
-            {selected && !fixedGroup && (
-              <GroupPicker
-                group={selected.group}
-                change={(group) =>
-                  set({
-                    ...d,
-                    changed: true,
-                    custom:
-                      savedCategory && savedCategory.group === group ? undefined : withGroup(selected, group),
-                  })
-                }
-              />
-            )}
-            {selected && (
-              <small>
-                {fixedGroup
-                  ? 'Food group · ' + fixedGroup + '. '
-                  : 'Group changes apply to the whole category. '}
-                One favorite per category.
-              </small>
-            )}
-            <div className="fields">
-              {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
-              <label>
-                Weight basis
-                <select value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
-                  <option value="" disabled>
-                    Choose basis
-                  </option>
-                  {['as sold', 'dry', 'drained', 'powder', 'raw', 'shelled', 'edible', 'variable weight'].map(
-                    (b) => (
-                      <option key={b}>{b}</option>
-                    ),
+              </div>
+              {mode === 'scan' && (
+                <div className="product-picker">
+                  <Scanner onClose={() => switchAdd()} onCode={code} />
+                </div>
+              )}
+              {mode === 'scan' && showShortcuts && (
+                <div className="capture-options">
+                  {d.example && (
+                    <button
+                      className="link"
+                      onClick={() => set({ ...d, example: undefined, peer: undefined })}
+                    >
+                      Use this example
+                    </button>
                   )}
-                </select>
-              </label>
-            </div>
-            <small>Per 100 g on the same basis</small>
-            <div className="fields">
-              {number('protein', 'Protein (g)', 100)}
-              {number('kcal', 'Energy (kcal)', 1000)}
-            </div>
-            {text('barcode', 'Barcode')}
-            {!!p.barcode && !validGTIN(p.barcode) && (
-              <small role="alert">Check the barcode length and digits.</small>
-            )}
-            {loading ? (
-              <button className="link" onClick={() => set({ ...d })}>
-                Cancel lookup
-              </button>
-            ) : (
-              !old &&
-              !p.importedAt &&
-              validGTIN(p.barcode) &&
-              !other &&
-              online && (
-                <button className="link" onClick={lookup}>
-                  Look up barcode online
-                </button>
-              )
-            )}
-            <details>
-              <summary>
-                More label fields
-                <ChevronDown />
-              </summary>
-              <div className="fields">
-                {text('brand', 'Brand')}
-                {text('retailer', 'Retailer')}
-              </div>
-              {text('url', 'Source URL (HTTPS)')}
-              {text('notes', 'Notes')}
-              <p>Nutrients in g per 100 g. Use &lt; for an upper bound.</p>
-              <div className="fields">{nutrients.map((k) => number(k, labels[k], 100, true))}</div>
-              <p>Quality estimates · {category}</p>
-              <div className="fields">
-                {qualityKeys.map((k) => number(k, labels[k], qualityMax[k], true))}
-              </div>
-            </details>
-            {d.invalid.length > 0 && (
-              <small role="alert">
-                Check the highlighted values. Use positive grams, up to 100 g protein and 1,000 kcal per 100
-                g.
-              </small>
-            )}
-          </div>
-          {other && other.id !== p.id && (
-            <div className="notice">
-              <p role="alert">
-                {other.barcode ? 'Barcode' : 'Starter'} saved for {other.name} · {other.grams} g. Use the
-                saved label or create a separate variant.
-              </p>
-              <button
-                onClick={() => {
-                  if (!confirm('Replace this label with the saved product? The offer price will be kept.'))
-                    return
-                  const next = start(other)
-                  set({
-                    ...next,
-                    changed: true,
-                    price: d.price,
-                    p: { ...other, priceCents: p.priceCents, priceCurrency: p.priceCurrency },
-                  })
-                }}
-              >
-                Open saved product
-              </button>
-              {!old && <button onClick={variant}>New variant without the old barcode</button>}
+                  {old && (
+                    <button className="link" aria-label="Copy as new size" onClick={variant}>
+                      <Copy size={16} /> New size
+                    </button>
+                  )}
+                  {!picker && !d.example && !idle && (
+                    <button className="link" aria-label="Add your usual product" onClick={add}>
+                      <Star size={16} /> Add usual
+                    </button>
+                  )}
+                </div>
+              )}
+              {(mode === 'search' || mode === 'examples') && (
+                <Browse
+                  key={mode}
+                  catalog={mode === 'examples'}
+                  data={data}
+                  write={write}
+                  mine={false}
+                  online={online}
+                  choose={choose}
+                  code={code}
+                  toggle={make}
+                />
+              )}
             </div>
           )}
-          {otherSize && (!other || other.id === p.id) && (
-            <div className="notice">
-              <b>Different size from the saved pack</b>
-              <button onClick={() => decide('correct')}>{choice ? '✓ ' : ''}Correct existing pack</button>
-              <small>For a separate size, cancel these edits and use Add → Copy as new size.</small>
-            </div>
-          )}
-          {old ? (
-            <div className="label-actions">
-              <button
-                className="primary"
-                disabled={invalidLabel || !labelChanged}
-                onClick={() => check('label')}
-              >
-                Save details
-              </button>
-              <button
-                className="danger"
-                aria-label="Delete product"
-                title="Delete product"
-                disabled={busy}
-                onClick={() => deleteProduct(data, old, write)}
-              >
-                <Trash2 size={20} />
-              </button>
-            </div>
-          ) : (
+          {editing && (
             <>
-              <div className="edit-price">
-                <label htmlFor="offer-price">Offer price ({sign})</label>
-                {priceInput}
-                {info && <small>{info}</small>}
-                {d.price && !priceValid && (
+              {problem}
+              {d.warning && <p role="status">{d.warning}</p>}
+              {(p.starterId === 'p19' || p.starterId === 'p20') && (
+                <small>Variable pack weight. Check this pack’s grams.</small>
+              )}
+              {p.starterId === 'p08' && (
+                <small>Source labels differ. Check the energy and salt on this pack.</small>
+              )}
+              <div className="editor">
+                {text('name', 'Name')}
+                {validation && <small role="alert">{validation}</small>}
+                <label>
+                  Category
+                  <select
+                    aria-label="Category"
+                    value={newCategory ? 'new' : p.category}
+                    onChange={(e) => selectCategory(e.target.value)}
+                  >
+                    <option disabled value={-1}>
+                      Choose category
+                    </option>
+                    {snapshot.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                    <option value="new">+ New category</option>
+                  </select>
+                </label>
+                {newCategory && (
+                  <label>
+                    Category name
+                    <input
+                      autoFocus
+                      maxLength={500}
+                      required
+                      defaultValue={newCategory.name}
+                      aria-invalid={!newCategory.name}
+                      onChange={(e) => set({ ...d, custom: { ...newCategory, name: e.target.value.trim() } })}
+                    />
+                  </label>
+                )}
+                {selected && !fixedGroup && (
+                  <GroupPicker
+                    group={selected.group}
+                    change={(group) =>
+                      set({
+                        ...d,
+                        changed: true,
+                        custom:
+                          savedCategory && savedCategory.group === group
+                            ? undefined
+                            : withGroup(selected, group),
+                      })
+                    }
+                  />
+                )}
+                {fixedGroup && <small>Food group · {fixedGroup}</small>}
+                {savedCategory && !fixedGroup && <small>Group changes apply to the whole category.</small>}
+                <div className="fields">
+                  {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
+                  <label>
+                    Weight basis
+                    <select value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
+                      <option value="" disabled>
+                        Choose basis
+                      </option>
+                      {[
+                        'as sold',
+                        'dry',
+                        'drained',
+                        'powder',
+                        'raw',
+                        'shelled',
+                        'edible',
+                        'variable weight',
+                      ].map((b) => (
+                        <option key={b}>{b}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <small>Per 100 g</small>
+                <div className="fields">
+                  {number('protein', 'Protein (g)', 100)}
+                  {number('kcal', 'Energy (kcal)', 1000)}
+                </div>
+                {text('barcode', 'Barcode')}
+                {!!p.barcode && !validGTIN(p.barcode) && (
+                  <small role="alert">Check the barcode length and digits.</small>
+                )}
+                {loading ? (
+                  <button className="link" onClick={() => set({ ...d })}>
+                    Cancel lookup
+                  </button>
+                ) : (
+                  !old &&
+                  !p.importedAt &&
+                  validGTIN(p.barcode) &&
+                  !other &&
+                  online && (
+                    <button className="link" onClick={lookup}>
+                      Look up barcode online
+                    </button>
+                  )
+                )}
+                <details>
+                  <summary>
+                    More label fields
+                    <ChevronDown />
+                  </summary>
+                  <div className="fields">
+                    {text('brand', 'Brand')}
+                    {text('retailer', 'Retailer')}
+                  </div>
+                  {text('url', 'Source URL (HTTPS)')}
+                  {text('notes', 'Notes')}
+                  <p>Nutrients in g per 100 g. Use &lt; for an upper bound.</p>
+                  <div className="fields">{nutrients.map((k) => number(k, labels[k], 100, true))}</div>
+                  <p>Quality estimates · {category}</p>
+                  <div className="fields">
+                    {qualityKeys.map((k) => number(k, labels[k], qualityMax[k], true))}
+                  </div>
+                </details>
+                {d.invalid.length > 0 && (
                   <small role="alert">
-                    Enter a positive price {digits ? 'with up to two decimals.' : 'in whole units.'}
+                    Check the highlighted values. Use positive grams, up to 100 g protein and 1,000 kcal per
+                    100 g.
                   </small>
                 )}
               </div>
-              <div className="label-actions">
-                <button
-                  className="secondary"
-                  aria-label="Close label"
-                  disabled={invalidLabel}
-                  onClick={closeLabel}
-                >
-                  {priceValid ? 'Apply label' : 'Enter price'}
-                </button>
-                {!d.example && (
-                  <>
-                    {star}
-                    <button className="primary" disabled={disabled} onClick={() => check('new')}>
-                      Save product
+              {other && other.id !== p.id && (
+                <div className="notice">
+                  <p role="alert">
+                    {other.barcode ? 'Barcode' : 'Starter'} saved for {other.name} · {other.grams} g. Use the
+                    saved label or create a separate variant.
+                  </p>
+                  <button
+                    onClick={() => {
+                      if (
+                        !confirm('Replace this label with the saved product? The offer price will be kept.')
+                      )
+                        return
+                      const next = start(other)
+                      set({
+                        ...next,
+                        changed: true,
+                        price: d.price,
+                        p: { ...other, priceCents: p.priceCents, priceCurrency: p.priceCurrency },
+                      })
+                    }}
+                  >
+                    Open saved product
+                  </button>
+                  {!old && <button onClick={variant}>New variant without the old barcode</button>}
+                </div>
+              )}
+              {otherSize && (!other || other.id === p.id) && (
+                <div className="notice">
+                  <b>Different size from the saved pack</b>
+                  <button onClick={() => decide('correct')}>{choice ? '✓ ' : ''}Correct existing pack</button>
+                  <small>For another size, close Edit and choose Add → New size.</small>
+                </div>
+              )}
+              {old ? (
+                <div className="label-actions">
+                  <button
+                    className="primary"
+                    disabled={invalidLabel || !labelChanged}
+                    onClick={() => check('label')}
+                  >
+                    Save details
+                  </button>
+                  <button
+                    className="danger"
+                    aria-label="Delete product"
+                    title="Delete product"
+                    disabled={busy}
+                    onClick={() => deleteProduct(data, old, write)}
+                  >
+                    <Trash2 size={20} />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="edit-price">
+                    <label htmlFor="offer-price">Offer price ({sign})</label>
+                    {priceInput}
+                    {info && <small>{info}</small>}
+                    {d.price && !priceValid && (
+                      <small role="alert">
+                        Enter a positive price {digits ? 'with up to two decimals.' : 'in whole units.'}
+                      </small>
+                    )}
+                  </div>
+                  <div className="label-actions">
+                    <button
+                      className="secondary"
+                      aria-label="Close label"
+                      disabled={invalidLabel}
+                      onClick={closeLabel}
+                    >
+                      {priceValid ? 'Apply label' : 'Enter price'}
                     </button>
-                  </>
-                )}
-              </div>
+                    {!d.example && (
+                      <>
+                        {star}
+                        <button className="primary" disabled={disabled} onClick={() => check('new')}>
+                          Save product
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </>
+              )}
+              {(old ? picker : canCompare && (!d.example || d.changed || d.peer)) && (
+                <div className="offer-exit">
+                  <button onClick={finish}>{picker ? 'Back to offer' : 'Discard offer'}</button>
+                </div>
+              )}
             </>
-          )}
-          {(old ? picker : canCompare && (!d.example || d.changed || d.peer)) && (
-            <div className="offer-exit">
-              <button onClick={finish}>{picker ? 'Back to offer' : 'Discard offer'}</button>
-            </div>
           )}
         </Sheet>
       )}
@@ -792,112 +879,6 @@ export default function Offer({
             Compare saved products, scan known barcodes or enter labels manually. Online lookup needs a
             connection.
           </p>
-        </Sheet>
-      )}
-      {scanning && (
-        <Sheet title="Add product" close={() => setScanning(false)}>
-          <div className="scan-fallback">
-            <button
-              onClick={() => {
-                setScanning(false)
-                search()
-              }}
-            >
-              <Search size={18} />
-              Search products
-            </button>
-            <button
-              onClick={() => {
-                setScanning(false)
-                manual()
-              }}
-            >
-              <Plus size={18} />
-              Enter manually
-            </button>
-          </div>
-          <Scanner
-            onClose={() => setScanning(false)}
-            onCode={(value) => {
-              setScanning(false)
-              code(value)
-            }}
-          />
-          <div className="capture-options">
-            <button
-              className="link"
-              onClick={() => {
-                setScanning(false)
-                search(true)
-              }}
-            >
-              <BookOpen size={16} /> Browse 33 examples
-            </button>
-            {d.example && (
-              <button
-                className="link"
-                onClick={() => {
-                  setScanning(false)
-                  set({ ...d, example: undefined, peer: undefined })
-                }}
-              >
-                Use this example
-              </button>
-            )}
-            {old && (
-              <button
-                className="link"
-                onClick={() => {
-                  setScanning(false)
-                  variant()
-                }}
-              >
-                <Copy size={16} /> Copy as new size
-              </button>
-            )}
-            {!picker && !d.example && !idle && (
-              <button
-                className="link"
-                onClick={() => {
-                  setScanning(false)
-                  add()
-                }}
-              >
-                <Star size={16} /> Add your usual product
-              </button>
-            )}
-          </div>
-        </Sheet>
-      )}
-      {custom && (
-        <Sheet title="New category" close={() => setCustom(false)}>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!name.trim()) return
-              // Avoid reusing a category ID from a draft held while adding a reference.
-              let id: number
-              do {
-                id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
-              } while (data.categories.some((c) => c.id === id))
-              setCat(withGroup({ ...unknown, id, name: name.trim(), basis: 'as sold' }, newGroup), true)
-              setCustom(false)
-            }}
-          >
-            <label>
-              Category name
-              <input
-                autoFocus
-                maxLength={500}
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </label>
-            <GroupPicker group={newGroup} change={setNewGroup} />
-            <small>Food groups filter My Products.</small>
-            <button className="primary">Use category</button>
-          </form>
         </Sheet>
       )}
     </>
