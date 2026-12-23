@@ -1,0 +1,90 @@
+.price-ruler {
+  --needle: #daff53;
+  position: relative;
+  height: clamp(66px, 8.5svh, 74px);
+  width: 100%;
+  flex: none;
+  color: #dfe6ff;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.price-ruler[tabindex] {
+  touch-action: pan-y pinch-zoom;
+  cursor: ew-resize;
+}
+.price-ruler:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -2px;
+}
+.price-ruler[aria-hidden='true'] {
+  opacity: 0.55;
+}
+.ruler-ticks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent, black 12%, black 88%, transparent);
+  container-type: inline-size;
+}
+.ruler-ticks i {
+  position: absolute;
+  bottom: 0;
+  height: 15px;
+  width: 1.3px;
+  border-radius: 2px 2px 0 0;
+  background: #b8c5ff99;
+  transform: translateX(-50%);
+}
+.ruler-ticks .mid {
+  height: 22px;
+  background: #e6eeffae;
+}
+.ruler-ticks .major {
+  width: 2px;
+  height: 32px;
+  background: currentColor;
+}
+.ruler-ticks span {
+  position: absolute;
+  top: -26px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-style: normal;
+  font-size: clamp(11px, 3.55cqi, 14px);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.ruler-ticks .goal {
+  color: var(--needle);
+  background: currentColor;
+  height: 32px;
+  width: 3px;
+}
+.ruler-ticks .goal span {
+  font-weight: 730;
+}
+.price-ruler::before,
+.price-ruler::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--needle);
+  pointer-events: none;
+}
+.price-ruler::before {
+  width: 14px;
+  height: 11px;
+  bottom: 50px;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.price-ruler::after {
+  width: 4px;
+  height: 47px;
+  bottom: 0;
+  box-shadow: 0 0 12px #cedf5333;
+}
