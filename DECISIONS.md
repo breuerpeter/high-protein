@@ -14,19 +14,18 @@ A shopper is often holding a pack in one hand. Their question is whether the she
 
 **Check.** At 390 × 844, open on the €1.10 example, change its price, inspect a ranking and return. The same candidate, price and peer remain in place. A backup still contains zero products.
 
-## 2. Separate trying a price, maintaining a label and checking a date
+## 2. Separate price trials, price saves and label edits
 
-A sale is often temporary. Correcting a pack weight should not establish a new usual price. Checking a price today is a different observation from changing it. Give each action one predictable effect.
+A sale is often temporary. The date tells the shopper when the price was saved. Set it on the first save or a saved price change. Trying a price, correcting a label or changing a favorite leaves it intact.
 
 | Intent | Contract |
 |---|---|
 | Try or reset | Keep the trial in memory. Reset restores the exact original amount and currency, including after a conversion. Typing or dragging back to that amount in the original currency also ends the trial. There is then no change to discard. Keep the label, peer, favorite and date. |
 | Save price | One tap on the checkmark writes the amount, currency and date only. Disable saving an invalid or unavailable amount. Block stale writes until the shopper reviews the conflict. |
 | Edit details | Keep **Edit** in the same bottom position during trials. Save details inside Edit. Keep the saved price, currency, date and trial intact. The close button cancels changes to a saved label. |
-| Delete a saved product | Place the trash action at the bottom right of Edit. Confirm before deleting the record, including any preference that points to it. |
+| Delete a saved product | Keep the only product deletion action at the bottom right of Edit. Confirm before deleting the record, including any preference that points to it. |
 | Save a new item | A valid label and first price form one record. Show the pack, label summary and price together before the first save. A complete item can be saved directly from the dial. Use Edit for missing details. Opening an example, importing or scanning alone creates nothing. |
 | Choose a favorite | A star on a saved item only changes the category preference. It must never commit a trial. A first save as preferred requires a valid new item and explicit intent. |
-| Check an unchanged amount | Put **Checked today** with the dated amount under the saved product. Refresh the date alone. An unchanged amount never needs a prominent Confirm button. |
 
 **Why Reset above Save?** Keep the frequent save action closer to the thumb coming off the ruler. Both actions take effect immediately. Give them separate, generous touch targets so returning to the saved amount is deliberate.
 
@@ -44,7 +43,7 @@ The shopper should always know which price they are trying. Use two levels, the 
 - A catalog is a subset of search results. Let **Examples only** retain the query and offer local filtering and sorting. Distinguish example costs per protein portion from pack prices. Use **Compare** for an unsaved label whether or not a price is present. Keep the explicit save action separate.
 - A different pack size needs its own price and identity. **Copy for another size** reuses the saved label. Use the old weight as a hint in an empty, focused field so entering a price alone cannot create a duplicate. Correcting a mistake belongs in Edit.
 - To compare against a saved item, select a ranking row. For a new reference, **Add comparison** keeps the original offer underneath the same Add sheet. A second dial obscures which price is at stake. **Save & compare** saves the reference and selects it temporarily. The star makes an explicit choice of favorite. Closing Add restores the trial.
-- **My Products** manages the collection. Selecting a row and using **Edit** on the dial costs the same three taps as opening a row menu to edit. Reselecting the active product must preserve its trial. Expand only **Checked today** and **Delete** by the dated price. With one product, search and filtering have no work to do, but choosing which metric to show still matters.
+- **My Products** is for switching packs and choosing favorites. Give each row just those two actions so a quick selection never risks deletion. Keep the saved date and any original amount beside the displayed price. Selecting the active item preserves its trial. With one product, keep the metric choice and omit search and filtering.
 - Reset ends a price trial. Keep **Discard offer** in Edit for a new draft that would otherwise stay active. Keep creation, online search, draft actions and Settings out of My Products.
 
 **Check.** At €0.78 on a saved pack, reselect it in My Products and open Edit. Close and expect €0.78. Cancel a new comparison, then repeat and save one. Both paths return to the original trial. Verify a known barcode works offline and a camera denial leaves manual entry available.

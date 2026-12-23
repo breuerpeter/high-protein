@@ -118,7 +118,7 @@ test('a new favorite returns directly to the unsaved trial', async ({ page }) =>
   await checkCollection(page, 1)
 })
 
-test('Checked today only refreshes the saved date during an active price trial', async ({ page }) => {
+test('browsing and reselecting a product preserve its saved price, date and trial', async ({ page }) => {
   async function snapshot() {
     await button(page, 'Settings').click()
     const download = page.waitForEvent('download')
@@ -138,26 +138,19 @@ test('Checked today only refreshes the saved date during an active price trial',
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   const before = await snapshot()
   expect(before.products[0].priceConfirmedAt).toBe('2025-03-10T12:00:00.000Z')
-  const today = '2025-04-04T12:00:00.000Z'
-  await page.clock.setFixedTime(new Date(today))
+  await page.clock.setFixedTime(new Date('2025-04-04T12:00:00.000Z'))
   await price(page).fill('0.78')
   await button(page, 'My Products').click()
-  await button(page, 'Manage ja! Skyr Natur').click()
-  const menu = collection(page).locator('.product-row')
-  await expect(menu).toContainText('€1.29')
-  await expect(menu).toContainText('Mar 2025')
-  await expect(menu).not.toContainText('€0.78')
-  await button(page, 'Checked today').click()
-  await expect(page.getByRole('group', { name: 'ja! Skyr Natur', exact: true })).toHaveCount(0)
-  await expect(collection(page).getByRole('status')).toContainText(/Checked today/i)
-  await expect(collection(page).locator('.product-row')).toContainText('Apr 2025')
-  await button(page, 'Close').click()
+  const row = collection(page).locator('.product-row')
+  await expect(row).toContainText('€1.29')
+  await expect(row).toContainText('Mar 2025')
+  await expect(row).not.toContainText('€0.78')
+  await expect(row.getByRole('button')).toHaveCount(2)
+  await row.locator('.item').click()
+  await expect(collection(page)).toHaveCount(0)
   await expect(price(page)).toHaveValue('0.78')
   await expect(page.getByRole('alert')).toHaveCount(0)
-  expect(await snapshot()).toEqual({
-    products: [{ ...before.products[0], priceConfirmedAt: today }],
-    preferred: before.preferred,
-  })
+  expect(await snapshot()).toEqual(before)
   await button(page, 'Reset price').click()
   await expect(price(page)).toHaveValue('1.29')
 })

@@ -12,41 +12,33 @@ async function save(page: Page, name: string, price: string) {
   await expect(page.locator('.price-caption')).toHaveText('Saved')
 }
 
-test('My Products expands actions under just one product and collapses with the same button', async ({
-  page,
-}) => {
+test('My Products rows offer only selection and a favorite star', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 680 })
   await page.goto('/')
   await save(page, 'Arla Skyr Natur', '1.10')
   await save(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'My Products').click()
   const mine = page.getByRole('dialog', { name: 'My Products' })
-  const first = button(page, 'Manage Arla Skyr Natur')
-  const second = button(page, 'Manage ja! Skyr Natur')
-  await first.press('Enter')
-  await expect(page.locator('dialog[open]')).toHaveCount(1)
+  const rows = mine.locator('.product-row')
+  await expect(rows).toHaveCount(2)
   await expect(mine.getByText('Per 25 g protein', { exact: true })).toBeVisible()
-  await expect(first).toHaveAttribute('aria-expanded', 'true')
-  const actions = mine.getByRole('group', { name: 'Arla Skyr Natur' })
-  await expect(actions.getByRole('button')).toHaveText(['Checked today', 'Delete'])
-  await expect(button(page, 'Edit product')).toHaveCount(0)
-  const row = mine.locator('.product-row').filter({ has: first })
-  expect(await row.evaluate((el) => el.nextElementSibling?.id)).toBe(
-    await first.getAttribute('aria-controls'),
-  )
+  await expect(mine.getByRole('button', { name: /^(Manage |Delete|Checked today)/ })).toHaveCount(0)
+  for (const row of await rows.all()) {
+    await expect(row.getByRole('button')).toHaveCount(2)
+    await expect(row.getByRole('button', { name: /^Make preferred / })).toBeVisible()
+  }
   expect(await mine.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
-  await second.click()
-  await expect(first).toHaveAttribute('aria-expanded', 'false')
-  await expect(actions).toHaveCount(0)
-  await expect(second).toHaveAttribute('aria-expanded', 'true')
-  await expect(mine.getByRole('group', { name: 'ja! Skyr Natur' })).toBeVisible()
-  await second.press('Space')
-  await expect(second).toHaveAttribute('aria-expanded', 'false')
-  await expect(button(page, 'Checked today')).toHaveCount(0)
-  await expect(second).toBeFocused()
+  await button(page, 'Make preferred Arla Skyr Natur').press('Space')
+  await expect(button(page, 'Unset preferred Arla Skyr Natur')).toBeVisible()
+  await rows.filter({ hasText: 'Arla Skyr Natur' }).locator('.item').press('Enter')
+  await expect(mine).toHaveCount(0)
+  await expect(page.getByLabel('Offer price', { exact: true })).toHaveValue('1.10')
+  await button(page, 'Edit label').click()
+  await expect(button(page, 'Delete product')).toBeVisible()
 })
 
-test('a failed price check leaves the original amount and date visible for retry', async ({ page }) => {
+test('converted rows show the original price and saved date without expanding', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 680 })
   await page.route('https://api.frankfurter.dev/**', (route) =>
     route.fulfill({ json: [{ base: 'EUR', quote: 'USD', rate: 1.25, date: '2025-03-10' }] }),
   )
@@ -58,28 +50,11 @@ test('a failed price check leaves the original amount and date visible for retry
   await button(page, 'Close').click()
   await page.clock.setFixedTime(new Date('2025-04-04T12:00:00Z'))
   await button(page, 'My Products').click()
-  const manage = button(page, 'Manage ja! Skyr Natur')
-  await manage.click()
   const row = page.locator('.product-row')
   await expect(row).toContainText('$1.61 (€1.29)')
-  await page.evaluate(() => {
-    const put = IDBObjectStore.prototype.put
-    IDBObjectStore.prototype.put = function () {
-      IDBObjectStore.prototype.put = put
-      throw new DOMException('Storage full', 'QuotaExceededError')
-    }
-  })
-  await button(page, 'Checked today').click()
-  const mine = page.getByRole('dialog', { name: 'My Products' })
-  await expect(mine.getByRole('alert')).toContainText('Could not update the date')
-  await expect(row).toContainText('Mar 2025')
-  await button(page, 'Checked today').click()
-  await expect(mine.getByRole('alert')).toHaveCount(0)
-  await expect(row.getByRole('status')).toContainText('Checked today')
-  await expect(row).toContainText('Apr 2025')
-  await expect(manage).toBeFocused()
-  await manage.click()
-  await expect(row).toContainText('$1.61 (€1.29)')
+  await expect(row).toContainText('10 Mar 2025')
+  await expect(row.getByRole('button')).toHaveCount(2)
+  expect(await row.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
 test('deleting a filtered pack keeps the remaining product visible without search or filters', async ({
@@ -97,9 +72,12 @@ test('deleting a filtered pack keeps the remaining product visible without searc
   await search.fill('Arla')
   await expect(rows).toHaveCount(1)
   await expect(filter).toBeVisible()
-  await button(page, 'Manage Arla Skyr Natur').click()
+  await rows.locator('.item').click()
+  await button(page, 'Edit label').click()
   page.once('dialog', (d) => d.accept())
   await button(page, 'Delete product').click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await button(page, 'My Products').click()
   await expect(search).toHaveCount(0)
   await expect(filter).toHaveCount(0)
   await expect(rows).toHaveCount(1)

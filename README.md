@@ -4,7 +4,7 @@
 
 Drag the ruler on the opening example or tap the amount to type. **Add** starts the camera. Enter a barcode, switch to **Manual** or use **Search** for a name or code. Turn on **Examples only** there to explore the starter catalog. **Compare** lets you try a label without saving it.
 
-Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark saves the new price and date. **Edit** changes the label separately. For a different pack of the same product, choose **Add → Copy for another size** and enter its weight and price.
+Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark saves the new price and date. To correct the label or delete the product, open **Edit** on the dial. For a different pack of the same product, choose **Add → Copy for another size** and enter its weight and price.
 
 Pick a saved comparison in Rankings or use **Add → Add comparison** for a new one. **Save & compare** saves the new product and compares it with your original offer. A star sets a category favorite. Tap the verdict for a side-by-side breakdown.
 

@@ -1,15 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
-import {
-  ArrowRight,
-  Check,
-  ChevronRight,
-  ChevronDown,
-  Ellipsis,
-  ListFilter,
-  Star,
-  Trash2,
-  X,
-} from 'lucide-react'
+import { ArrowRight, Check, ChevronRight, ChevronDown, ListFilter, Star, X } from 'lucide-react'
 import { foodGroups, starterGroup, starters, type Data, type Product, type Sort } from './model'
 import { rank, metrics } from './math'
 import { money, quote } from './money'
@@ -18,18 +8,7 @@ import { visibleProducts } from './draft'
 import { canonical, validGTIN } from './gtin'
 import { searchOff, type Hit } from './lookup'
 import './browse.css'
-import {
-  catName,
-  Credit,
-  day,
-  deleteProduct,
-  metric,
-  packLabel,
-  preferred,
-  Preferred,
-  SortPicker,
-  type Write,
-} from './ui'
+import { catName, Credit, day, metric, packLabel, preferred, Preferred, SortPicker, type Write } from './ui'
 
 type Props = {
   reference?: boolean
@@ -58,11 +37,6 @@ export default function Browse({
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
-  const [menuId, setMenuId] = useState<string>()
-  const menuButton = useRef<HTMLButtonElement>(null)
-  const [checked, setChecked] = useState<string>()
-  const [pending, setPending] = useState(false)
-  const [actionError, setActionError] = useState('')
   const [error, setError] = useState('')
   const [hits, setHits] = useState<Hit[]>()
   const [loading, setLoading] = useState(false)
@@ -146,23 +120,6 @@ export default function Browse({
       return
     }
     code(value)
-  }
-  async function saveAction(next: Data, failure: string) {
-    setPending(true)
-    setActionError('')
-    const saved = await write(next)
-    setPending(false)
-    if (saved) setMenuId(undefined)
-    else setActionError(failure)
-    return saved
-  }
-  async function checkToday(product: Product) {
-    const priceConfirmedAt = new Date().toISOString()
-    const updated = products.map((p) => (p.id === product.id ? { ...p, priceConfirmedAt } : p))
-    if (await saveAction({ ...data, products: updated }, 'Could not update the date.')) {
-      setChecked(product.id)
-      menuButton.current?.focus({ preventScroll: true })
-    }
   }
   const isBarcode = /^\d+$/.test(text)
   const canSubmit = compare && (isBarcode || text.length >= 2)
@@ -283,7 +240,6 @@ export default function Browse({
           )}
           {shown.map((p, index) => {
             const m = compare ? null : metrics(p, s.targetGrams, s.weights, fx)
-            const expanded = mine && p.id === menuId
             return (
               <Fragment key={p.id}>
                 {mixed && index === firstStarter && <small>Examples</small>}
@@ -298,8 +254,7 @@ export default function Browse({
                       </small>
                       {mine && (
                         <small>
-                          {packLabel(p, fx, expanded)} · {day(p.priceConfirmedAt)}
-                          {checked === p.id && <span role="status"> · Checked today</span>}
+                          {packLabel(p, fx, true)} · {day(p.priceConfirmedAt)}
                         </small>
                       )}
                     </span>
@@ -313,51 +268,15 @@ export default function Browse({
                     </span>
                   </button>
                   {mine && (
-                    <>
-                      <button
-                        className="icon star"
-                        aria-label={(preferred(data, p) ? 'Unset preferred ' : 'Make preferred ') + p.name}
-                        onClick={() => toggle(p)}
-                      >
-                        <Star size={18} fill={preferred(data, p) ? 'currentColor' : 'none'} />
-                      </button>
-                      <button
-                        className="icon"
-                        ref={expanded ? menuButton : undefined}
-                        aria-label={'Manage ' + p.name}
-                        aria-expanded={expanded}
-                        aria-controls={expanded ? 'product-actions' : undefined}
-                        aria-disabled={pending}
-                        onClick={() => {
-                          if (pending) return
-                          setMenuId(expanded ? undefined : p.id)
-                          setActionError('')
-                          setChecked(undefined)
-                        }}
-                      >
-                        {expanded ? <ChevronDown size={18} /> : <Ellipsis size={18} />}
-                      </button>
-                    </>
+                    <button
+                      className="icon star"
+                      aria-label={(preferred(data, p) ? 'Unset preferred ' : 'Make preferred ') + p.name}
+                      onClick={() => toggle(p)}
+                    >
+                      <Star size={18} fill={preferred(data, p) ? 'currentColor' : 'none'} />
+                    </button>
                   )}
                 </div>
-                {expanded && (
-                  <div className="product-actions" id="product-actions" role="group" aria-label={p.name}>
-                    <button disabled={pending} onClick={() => checkToday(p)}>
-                      <Check size={16} /> Checked today
-                    </button>
-                    <button
-                      disabled={pending}
-                      className="danger"
-                      aria-label="Delete product"
-                      onClick={() =>
-                        deleteProduct(data, p, (next) => saveAction(next, 'Could not delete the product.'))
-                      }
-                    >
-                      <Trash2 size={16} /> Delete
-                    </button>
-                    {actionError && <small role="alert">{actionError} Close My Products for details.</small>}
-                  </div>
-                )}
               </Fragment>
             )
           })}
