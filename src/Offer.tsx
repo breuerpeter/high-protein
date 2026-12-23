@@ -203,6 +203,11 @@ export default function Offer({
   const { p, editing } = d
   const [offlineInfo, setOfflineInfo] = useState(false)
   const input = useRef<HTMLInputElement>(null)
+  function focusPriceOnDesktop() {
+    // On touch, leave the comparison visible until the shopper taps the amount.
+    if (matchMedia('(pointer: fine) and (hover: hover)').matches)
+      input.current?.focus({ preventScroll: true })
+  }
   // Move once on keyboard resize. Price edits must never trigger scrolling.
   useEffect(() => {
     const viewport = window.visualViewport
@@ -265,11 +270,11 @@ export default function Offer({
   const canCompare = valid && !sameSize && !sameOffer && (!other || other.id === p.id)
   const category = selected?.name || (newCategory ? 'New category' : 'Choose category')
   useEffect(() => {
-    if (!idle && !editing && valid) input.current?.focus({ preventScroll: true })
+    if (!idle && !editing && valid) focusPriceOnDesktop()
   }, [editing, valid, p.id])
   useEffect(() => {
     if (!held || !editing || !valid || (!p.starterId && !p.importedAt)) return
-    input.current?.focus({ preventScroll: true })
+    focusPriceOnDesktop()
     input.current?.closest('dialog')?.querySelector('.label-actions')?.scrollIntoView({ block: 'nearest' })
   }, [p.id, p.importedAt])
   function edit(patch: Partial<Product>, fields = d.fields, invalid = d.invalid) {
@@ -417,7 +422,7 @@ export default function Offer({
   const reset = () => {
     setFinishingPrice(false)
     if (old) set({ ...start(old), peer: d.peer })
-    input.current?.focus()
+    focusPriceOnDesktop()
   }
   function closeLabel() {
     if (old) {
@@ -442,7 +447,16 @@ export default function Offer({
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
       }}
-      onFocus={(e) => e.target.select()}
+      onFocus={({ currentTarget: field }) => {
+        const { value } = field
+        field.select()
+        // Touch WebKit places the caret after the tap. Leave later taps and typing alone.
+        if (value && matchMedia('(pointer: coarse)').matches) {
+          setTimeout(() => {
+            if (document.activeElement === field && field.value === value) field.select()
+          }, 0)
+        }
+      }}
       onBlur={() => {
         setFinishingPrice(false)
         if (priceValid && !converted && d.price !== asPrice(p)) set({ ...d, price: asPrice(p) })

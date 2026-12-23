@@ -405,3 +405,70 @@ test('returning to the saved amount lets shoppers switch products without discar
   await action(page, 'Close').click()
   await expect(price(page)).toHaveValue('1.28')
 })
+
+test.describe('touch price entry', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  test.beforeEach(async ({ page }) => {
+    // Even a brief focus followed by blur can raise the software keyboard.
+    await page.addInitScript(() => {
+      document.addEventListener('focusin', (event) => {
+        if (event.target instanceof HTMLInputElement && event.target.id === 'offer-price') {
+          document.body.dataset.priceFocused = 'yes'
+        }
+      })
+    })
+  })
+
+  async function expectClosed(page: Page) {
+    await expect(price(page)).toBeVisible()
+    await expect(price(page)).not.toBeFocused()
+    expect(await page.locator('body').getAttribute('data-price-focused')).toBeNull()
+  }
+
+  test('opening a saved product and using the ruler leave the keypad closed until a tap', async ({ page }) => {
+    await saveSample(page)
+    await action(page, 'Add product').tap()
+    await action(page, 'Search products').tap()
+    await page.getByRole('searchbox').fill('ja! Skyr Natur')
+    await page.locator('.product-row .item').first().tap()
+    await expect(page.locator('.dial h1')).toHaveText('ja! Skyr Natur')
+    await action(page, 'My Products').tap()
+    await page.locator('.product-row .item').filter({ hasText: 'Arla Skyr Natur' }).tap()
+    await expect(price(page)).toHaveValue('1.10')
+    await expectClosed(page)
+    await page.locator('.price-ruler').tap({ position: { x: 90, y: 30 } })
+    await action(page, 'Reset price').tap()
+    await expect(price(page)).toHaveValue('1.10')
+    await action(page, 'Edit label').tap()
+    await action(page, 'Close').tap()
+    await expectClosed(page)
+    await price(page).tap()
+    await expect(price(page)).toBeFocused()
+    await page.keyboard.type('0.78')
+    await expect(price(page)).toHaveValue('0.78')
+    await price(page).tap({ position: { x: 8, y: 30 } })
+    const caret = await price(page).evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd])
+    expect(caret[0]).toBe(caret[1])
+    await action(page, 'My Products').tap()
+    await page.locator('.product-row .item').first().tap()
+    await expect(price(page)).toHaveValue('0.78')
+    await expect(price(page)).not.toBeFocused()
+  })
+
+  test('selecting a comparison leaves the inline price field ready for a deliberate tap', async ({ page }) => {
+    await saveSample(page)
+    await action(page, 'Add product').tap()
+    await action(page, 'Add comparison').tap()
+    await page.getByRole('searchbox').fill('ja! Skyr Natur')
+    await page.locator('.product-row .item').first().tap()
+    await expect(action(page, 'Save & compare')).toBeInViewport()
+    await expectClosed(page)
+    await price(page).tap()
+    await expect(price(page)).toBeFocused()
+    await price(page).fill('1.29')
+    await action(page, 'Save & compare').tap()
+    await expect(price(page)).toHaveValue('1.10')
+    await expect(price(page)).not.toBeFocused()
+  })
+})

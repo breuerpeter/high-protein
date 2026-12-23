@@ -271,3 +271,20 @@ test('lookup fills missing fields while retaining prior package corrections', as
   await expect(field(page, 'Barcode')).toHaveValue(code)
   await expect(field(page, 'Offer price')).toHaveValue('')
 })
+
+test.describe('touch barcode lookup', () => {
+  // Keep the mocked barcode response under the browser test's control in WebKit.
+  test.use({ hasTouch: true, isMobile: true, serviceWorkers: 'block' })
+
+  test('a complete lookup opens the product without focusing its price', async ({ page }) => {
+    await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
+    await page.goto('/')
+    await typeBarcode(page)
+    await expect(page.locator('.dial h1')).toHaveText('Test Skyr')
+    const price = field(page, 'Offer price')
+    await expect(price).toHaveValue('')
+    await expect(price).not.toBeFocused()
+    await price.tap()
+    await expect(price).toBeFocused()
+  })
+})
