@@ -21,23 +21,26 @@ A shopper has saved three products. Their preferred Skyr is ja! Skyr Natur (€1
 The default currency is EUR. This example uses p01, p03 and p04 as the saved collection and p02 as the candidate.
 
 ```text
-Arla Skyr Natur · 450 g                 Offer price [€1.10]
-For 25 g protein                            €0.56   143 kcal   227 g
+Arla Skyr Natur                        Edit label
+Skyr · 450 g · 11 g protein, 63 kcal / 100 g
+                       €1.10
+                     Offer price
+             1.00        ▼        1.20
 
-Against your preferred Skyr · ja! Skyr Natur
-€0.05 cheaper · 10 fewer kcal per 25 g protein
-At €1.20 a pack or less, Arla is cheaper for equal protein.
+25 g protein ▾               €0.56   143 kcal   227 g  ›
+€0.05 cheaper
+10 fewer kcal vs ★ ja! Skyr Natur                     ›
+Price to beat                           €1.20 or less  ›
 
-Rank by [Cost ▾]                              Including this offer
-Skyr                                              1 of 3    ›
-All my products                                   2 of 4    ›
-Cheapest overall · ja! low-fat quark, €0.50 per 25 g protein
-[Prices to beat ▾]
+Rankings                                    Rank by Cost ▾
+Skyr ›                          All my products ›
+1 of 3                          2 of 4
+                   Discard offer
 
-[Save product]                 [Make preferred]       [Discard]
+[My Products] [Settings] [★] [✓ Save] [Scan]
 ```
 
-The layout can vary. Explain the trade-off in plain English before showing a score. A different price updates the entire result in place. The amount is a comparison unit.
+The sketch spells out the icon controls. Explain the trade-off in plain English before showing a score. A different price updates the entire result in place. The amount is a comparison unit.
 
 **Usability target**
 
@@ -67,7 +70,7 @@ Design for a supermarket aisle with no signal or an unreliable connection. The s
 | Manage preferences, export and restore a locally accessible JSON file | Transfer the file via a cloud service, if the shopper chooses |
 | Use previously fetched exchange rates with their date | Fetch the first table or refresh rates |
 
-- **Initial setup** requires one online launch in the actual context of use, including the installed icon. Show a small cloud check with accessible name “Ready offline” only after the active service worker controls this client, all local assets are available and storage opens. Show “Offline” when disconnected. Keep setup progress, incomplete setup and temporary storage visible. Offer retry and explain whether saves persist. Recheck after updates.
+- **Initial setup** requires one online launch in the actual context of use, including the installed icon. On the browsing screens show a small cloud check with accessible name “Ready offline” only after the active service worker controls this client, all local assets are available and storage opens. Show “Offline” when disconnected. Keep setup progress, incomplete setup and temporary storage visible. Offer retry and explain whether saves persist. Recheck after updates.
 - **Unrecognized code offline**
 
   A barcode identifies an item. It does not contain its nutrition label. The 33 starter records include no verified GTINs. Never invent them. Go straight to “Not saved yet — enter label” with the code retained. Ask for the category, price, usable grams, protein and kcal per 100 g. Allow name entry at save. Save the verified code with the product so next time only the offer price is needed. No automatic uploads or queued requests on reconnect.
@@ -75,6 +78,14 @@ Design for a supermarket aisle with no signal or an unreliable connection. The s
 - **Cache the app separately from the collection.** If cached assets are lost, rebuild them online without resetting the collection. Do not promise permanent browser storage. Clearing site data or device loss can remove the collection. Make backup and restore easy to find. Do not infer the browser tab and installed app share data. Offer JSON transfer if needed.
 
 ## 2. Two views, one editor
+
+### Vernier interaction model
+
+- Keep **proteinz** lowercase in the document title, manifest and installation metadata. The cobalt tile with white ruler ticks and a lime pointer identifies the tab and home-screen app. Omit the in-app wordmark, logo and header bar.
+- Lead the offer with the product name and editable pack price on cobalt. Tap the product name to correct the label. Put the equal-protein amounts directly below the ruler. Tap those amounts for Nutrition & sources, the verdict for Head to head, or the price threshold for Prices to beat.
+- Give the money difference the largest type after the price. Keep the calorie difference and named reference immediately below it. Use both text and direction for gains and losses. One **Rank by** control applies to both ranks. A ranking sheet shows the scope, target, rows and gaps without another sort prompt.
+- Use the bottom row for My Products, Settings, preferred star, a check with **Save**, **Update** or **Confirm**, and Scan. Keep Settings within thumb reach, separate from price input. In the Add product flow the first control returns to Compare. A saved receipt replaces the save and star controls with Done.
+- My Products preserves the offer and its selected peer. Compare returns to it. Opening and closing Settings or cancelling a scan also keeps the offer. Confirm replacing an edited offer only when another product or code is chosen. Keep **Discard offer** below the results and away from the navigation controls.
 
 ### Compare — default at launch
 
@@ -87,6 +98,8 @@ Design for a supermarket aisle with no signal or an unreliable connection. The s
 ### Live price simulation
 
 - Use the existing **Offer price** field, with the appropriate numeric keypad for the currency. For an existing product, keep its **Saved price** and confirmation date visible as read-only context. Start the field at the saved value, select it on focus and provide “Reset price”. For a new item, start blank and keep any catalog price separate.
+- Type the amount, drag the ruler left to raise it or right to lower it, or tap a graduation. Keep the pointer fixed and mark the last winning price when it is on the scale. Omit plus and minus buttons. A tick and an arrow key change the amount by one currency increment. Page Up and Page Down move ten. A vertical scroll leaves the price alone. A cancelled drag restores the original text, currency and draft state.
+- When a starter price can be displayed, center the blank offer’s ruler on that example. It remains unsaved and unpriced until explicit input. Clear incomplete values without substituting an example. With no valid amount or example, show an inactive ruler. **Try price** on a threshold row sets that amount in the draft. The receipt is read-only.
 - Enter the effective total paid for the usable pack after discounts, including any shipping cost the shopper chooses to allocate. For a multipack use the full deal price and total usable grams. Do not add coupon, shipping or basket calculators.
 - Every valid price change updates the candidate cost, protein per unit of currency, money deltas, price gaps, verdict, relative score and both rankings immediately in memory. Respect the active sort. No submit, blur, network request, rescan or durable write. A price-only change cannot affect calories, food mass, quality or the calorie ranking. Price thresholds depend on pack composition and the reference, so only their gaps change.
 - Preserve focus, caret position, keyboard, selected peer and scroll position. Avoid moving the input when ranks reorder. Accept both 1,10 and 1.10. Preserve partially typed text. For an empty, zero, negative, malformed or unfinished amount, hide stale price-dependent results and disable saving. Leave label-based metrics and valid price thresholds visible. Format to the selected precision after editing.
@@ -117,13 +130,13 @@ Use one short, deterministic verdict with the reference name and absolute differ
 
 Use unrounded differences and give exact equality and then “Similar value” priority over the sign cases. Preserve direction for tiny gaps in details with “less than €0.01” or “less than 1 kcal”. The summary never changes ranks or thresholds. Quality influences only the optional Balanced calculation. Avoid health claims and blanket purchase recommendations.
 
-Offer “Save product”, “Make preferred” and “Discard”. For a new item, Make preferred saves it and sets the category favorite in one atomic operation. For existing items, label a price change “Update saved price” and show old → new. Show a separate “Update product” for reviewed label changes. Retain the pre-save comparison until dismissed, clearly marked, and prevent double submission.
+Keep the action names “Save product”, “Make preferred” and “Discard” available to assistive technology. For a new item, Make preferred saves it and sets the category favorite in one atomic operation. For existing items, confirm the previous and proposed amounts before updating the price. When both the label and amount changed, **Update** offers two explicit choices. **Update product** keeps the saved amount and date. **Update saved price** keeps the saved label. Retain the pre-save comparison until dismissed, clearly marked, and prevent double submission.
 
 ### My Products
 
 Show only products the shopper explicitly saved. Provide local search, one filter menu for category or broader food group, the same sort modes and a compact result per product. Show the reference price and the date the shopper last confirmed it. For missing dates show “Date unknown”. Keep all variants available, including several in one category. One tap checks a different price as a draft. Provide edit, make/unset preferred and confirmed delete. Deleting or moving a preferred item clears its old preference. Never promote another product automatically. Use one editor shared with Compare.
 
-**Add product** opens the same search, scan, typed barcode, manual and starter choices as Compare. Both the empty state and list action use this path. Cancel from the picker or choose Discard or Done from the editor to return to the collection. An ongoing comparison and any unfinished usual product survive this flow. Opening a saved code reuses that product.
+**Add product** opens the same search, scan, typed barcode, manual and starter choices as Compare. Show one Add product action in both the empty and populated collection. Show local search and filters only when there are saved products. Cancel from the picker or choose Discard or Done from the editor to return to the collection. An ongoing comparison and any unfinished usual product survive this flow. Opening a saved code reuses that product.
 
 ### Categories, food groups and preferences
 
@@ -150,7 +163,7 @@ Keep the target on Compare and the offer screen. Settings contains Currency, Bal
 
 ### Visual requirements
 
-Minimal and modern. Neutral surfaces, one teal accent, quiet dividers, tabular figures and clear hierarchy. Show the trade-off, price threshold and both ranks together, without three dashboards. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
+Use a cobalt price panel, a lime needle and neutral results with quiet dividers. Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Show the trade-off, price threshold and both ranks together, without three dashboards. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
 
 **Phone interaction budget**
 
@@ -300,6 +313,8 @@ Implement with real data and functioning controls. Use the unchanged starter sna
 |---|---|
 | Empty collection | 13 categories and 33 searchable examples, zero personal products. Candidate metrics work. No invented favorite, misleading first place or account gate. Browsing the examples cannot change personal rankings. |
 | Opening scenario | Save p01 as preferred, plus p03 and p04. Evaluate p02 at 110 cents for 25 g. Verify €0.56, 143 kcal, 227 g, savings of €0.05 and 10 kcal, cost ranks 1/3 and 2/4. Calorie ranks 1/3 and 1/4. With default weights the index vs p01 is 106.6. Discard leaves three items and the original preference. |
+| Price ruler | With the opening collection, moving p02 from €1.20 to €1.21 switches its cost ranks from 1/3 and 2/4 to 2/3 and 3/4. Both costs display €0.61. Tap, keyboard and drag must agree. Check one-yen increments, scroll, cancellation, a blank example and a locked receipt. |
+| Navigation | Reach My Products and Settings from the bottom. Keep an unsaved offer while inspecting either view. Cancelling a scan or declining to replace the draft keeps the amount. Discard explicitly clears it. |
 | Live edits | Replay €1.99 → €1.10 → €0.99 on p02 with the opening collection. Verify the table in section 1 on every keystroke that yields a valid amount. Balanced indices vs p01 are 84.1, 106.6 and 111.2. Check both separators. Clearing the field or typing `1,` suppresses stale cost output. Reset and discard leave the saved state and dates unchanged. No request, history entry or IndexedDB write occurs while typing. |
 | Multiple thresholds | For p02 vs p01, p03 and p04 expect winning maximums of €1.20, €2.56 and €0.99 per 450 g. At €1.10 the reduction needed to beat p04 is €0.11. The €0.99 case ranks first despite both rounded costs displaying €0.50. |
 | Online offer | Synthetic whey, 1,000 g, 80 g protein and 372 kcal per 100 g, compared to saved p01, p04 and p18. Try €25, €18.75 and €15. Expect €0.78, €0.59 and €0.47 per 25 g, cost ranks 3/4, 2/4 and 1/4. The maximums to beat p01, p04 and p18 remain €19.47, €16.13 and €39.36 per 1 kg pack. No preferred whey or category peers are required. |

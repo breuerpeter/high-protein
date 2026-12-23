@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type Ref } from 'react'
 import {
+  ArrowLeft,
   ArrowRight,
   Barcode,
   ChevronRight,
@@ -22,6 +23,7 @@ import { remove, visibleProducts } from './draft'
 import { canonical, validGTIN } from './gtin'
 import { searchOff, type Hit } from './lookup'
 import Scanner from './Scanner'
+import './browse.css'
 import {
   catName,
   Credit,
@@ -83,6 +85,7 @@ export default function Browse({
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const all = visibleProducts(data)
+  const empty = mine && !products.length
   const compare = !mine && !catalog
   const preview = compare && !text
   const savedPreview = preview && products.length > 0
@@ -156,15 +159,15 @@ export default function Browse({
     setScan(undefined)
     code(value)
   }
-  const showAll = () => {
+  function showCatalog(open: boolean) {
     setQuery('')
-    setCatalog(true)
+    setCatalog(open)
     setFilter('')
     clear()
     window.scrollTo(0, 0)
   }
   const browse = (
-    <button className="link" onClick={showAll}>
+    <button className="link" onClick={() => showCatalog(true)}>
       Browse 33 examples <ArrowRight size={17} />
     </button>
   )
@@ -181,260 +184,271 @@ export default function Browse({
           : 'Compare an offer'
   return (
     <>
-      <div className="line heading">
+      <section className="browse-top">
         <h1>{title}</h1>
-        {picker || catalog ? (
-          <button className="link" onClick={() => (catalog ? setCatalog(false) : cancel())}>
-            {catalog ? 'Back' : 'Cancel'}
-          </button>
-        ) : mine ? (
-          <button className="primary" onClick={add}>
-            <Plus /> Add product
-          </button>
-        ) : (
-          <TargetPicker
-            target={s.targetGrams}
-            change={(targetGrams) => write({ ...data, settings: { ...s, targetGrams } })}
-          />
-        )}
-      </div>
-      <div className="capture">
-        <form
-          ref={preview && !picker && !scan && !query ? idleHome : undefined}
-          className="search"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (!text || loading) return
-            searchInput.current?.blur()
-            if (compare && isBarcode) useCode(text)
-            else if (shown.length === 1 && (!canSubmit || !online)) choose(shown[0])
-            else if (canSubmit) void search(1)
-          }}
-        >
-          <Search size={21} />
-          <input
-            ref={searchInput}
-            aria-label="Search products"
-            type="search"
-            enterKeyHint="search"
-            autoComplete="off"
-            placeholder={
-              mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products or barcode'
-            }
-            value={query}
-            onChange={(e) => {
-              clear()
-              setQuery(e.target.value)
-            }}
-          />
-          {query && (
-            <button
-              type="button"
-              className="icon"
-              aria-label="Clear search"
-              onClick={() => {
-                clear()
-                setQuery('')
-                searchInput.current?.focus()
+        {!empty && (
+          <div className="capture">
+            <form
+              ref={preview && !picker && !scan && !query ? idleHome : undefined}
+              className="search"
+              onSubmit={(event) => {
+                event.preventDefault()
+                if (!text || loading) return
+                searchInput.current?.blur()
+                if (compare && isBarcode) useCode(text)
+                else if (shown.length === 1 && (!canSubmit || !online)) choose(shown[0])
+                else if (canSubmit) void search(1)
               }}
             >
-              <X size={18} />
-            </button>
-          )}
-          {canSubmit && (isBarcode || online) && (
-            <button
-              type="submit"
-              className="icon search-submit"
-              disabled={loading}
-              aria-label={isBarcode ? 'Use barcode' : 'Search Open Food Facts'}
-            >
-              <ArrowRight />
-            </button>
-          )}
-        </form>
+              <Search size={21} />
+              <input
+                ref={searchInput}
+                aria-label="Search products"
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
+                placeholder={
+                  mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products or barcode'
+                }
+                value={query}
+                onChange={(e) => {
+                  clear()
+                  setQuery(e.target.value)
+                }}
+              />
+              {query && (
+                <button
+                  type="button"
+                  className="icon"
+                  aria-label="Clear search"
+                  onClick={() => {
+                    clear()
+                    setQuery('')
+                    searchInput.current?.focus()
+                  }}
+                >
+                  <X size={18} />
+                </button>
+              )}
+              {canSubmit && (isBarcode || online) && (
+                <button
+                  type="submit"
+                  className="icon search-submit"
+                  disabled={loading}
+                  aria-label={isBarcode ? 'Use barcode' : 'Search Open Food Facts'}
+                >
+                  <ArrowRight />
+                </button>
+              )}
+            </form>
+            {compare && (
+              <button
+                className="primary scan"
+                onClick={() => {
+                  clear()
+                  setScan('camera')
+                }}
+              >
+                <ScanBarcode size={23} /> Scan barcode
+              </button>
+            )}
+            {mine && (
+              <button className="primary add-item" onClick={add}>
+                <Plus size={19} /> Add product
+              </button>
+            )}
+          </div>
+        )}
         {compare && (
-          <button
-            className="primary scan"
-            onClick={() => {
-              clear()
-              setScan('camera')
-            }}
-          >
-            <ScanBarcode size={23} /> Scan barcode
+          <div className="entry-actions">
+            <button onClick={() => choose()}>
+              <PenLine size={17} />
+              Enter manually
+            </button>
+            <i />
+            <button
+              onClick={() => {
+                clear()
+                setDigits(isBarcode ? text : '')
+                setScan('type')
+              }}
+            >
+              <Barcode size={19} />
+              Type barcode
+            </button>
+          </div>
+        )}
+      </section>
+      <div className="browse-results">
+        {(picker || catalog) && (
+          <button className="link leave-picker" onClick={() => (catalog ? showCatalog(false) : cancel())}>
+            <ArrowLeft size={17} />
+            {catalog ? 'Back' : 'Cancel'}
           </button>
         )}
-      </div>
-      {compare && (
-        <div className="entry-actions">
-          <button onClick={() => choose()}>
-            <PenLine size={17} />
-            Enter manually
+        {preview && !savedPreview && !picker && (
+          <button className="usual" onClick={add}>
+            <span className="mark">
+              <Star size={21} />
+            </span>
+            <span>
+              <b>Add your usual product</b>
+              <small>Compare offers against a favorite.</small>
+            </span>
+            <ChevronRight size={20} />
           </button>
-          <i />
-          <button
-            onClick={() => {
-              clear()
-              setDigits(isBarcode ? text : '')
-              setScan('type')
-            }}
-          >
-            <Barcode size={19} />
-            Type barcode
-          </button>
-        </div>
-      )}
-      {preview && !savedPreview && !picker && (
-        <button className="usual" onClick={add}>
-          <span className="mark">
-            <Star size={21} />
-          </span>
-          <span>
-            <b>Add your usual product</b>
-            <small>Compare offers against a favorite.</small>
-          </span>
-          <ChevronRight size={20} />
-        </button>
-      )}
-      {mine && !products.length ? (
-        <div className="empty">
-          <Star />
-          <h2>No products yet</h2>
-          <p>Save a product to compare future offers.</p>
-          <button className="primary" onClick={add}>
-            Add a product
-          </button>
-        </div>
-      ) : (
-        <>
-          <div className="line section-title">
-            <div>
-              <h2>
-                {mine
-                  ? 'Saved on this device'
-                  : catalog
-                    ? 'Example prices'
-                    : text
-                      ? 'Search results'
-                      : savedPreview
-                        ? 'My products'
-                        : 'Starter examples'}
-              </h2>
-              <small>
-                {!mine && !text && !savedPreview && !catalog ? (
-                  <span className="example-note">
-                    Example prices<span> · </span>
-                  </span>
-                ) : null}
-                {!preview && s.sort === 'balanced'
-                  ? 'Balanced utility'
-                  : 'Per ' + s.targetGrams + ' g protein'}
-              </small>
-            </div>
-            {preview ? browse : <SortPicker sort={s.sort} change={setSort} />}
+        )}
+        {empty ? (
+          <div className="empty">
+            <Star />
+            <h2>No products yet</h2>
+            <p>Save a product to compare future offers.</p>
+            <button className="primary" onClick={add}>
+              <Plus size={19} /> Add product
+            </button>
           </div>
-          {(mine || catalog) && (
-            <label className="picker filter">
-              <SlidersHorizontal size={16} />
-              {group ?? (filter ? catName(data, +filter) : 'All categories')}
-              <ChevronDown size={16} />
-              <select aria-label="Filter products" value={filter} onChange={(e) => setFilter(e.target.value)}>
-                <option value="">All categories</option>
-                {mine && (
-                  <optgroup label="Food groups">
-                    {foodGroups.map((g) => (
-                      <option key={g}>{g}</option>
+        ) : (
+          <>
+            <div className="line browse-title">
+              <div>
+                <h2>
+                  {mine
+                    ? 'Saved on this device'
+                    : catalog
+                      ? 'Example prices'
+                      : text
+                        ? 'Search results'
+                        : savedPreview
+                          ? 'My products'
+                          : 'Example prices'}
+                </h2>
+                {compare && !picker ? (
+                  <small className="browse-unit">
+                    Per{' '}
+                    <TargetPicker
+                      target={s.targetGrams}
+                      change={(targetGrams) => write({ ...data, settings: { ...s, targetGrams } })}
+                    />
+                  </small>
+                ) : (
+                  <small>
+                    {!preview && s.sort === 'balanced'
+                      ? 'Balanced utility'
+                      : 'Per ' + s.targetGrams + ' g protein'}
+                  </small>
+                )}
+              </div>
+              {preview ? browse : <SortPicker sort={s.sort} change={setSort} />}
+            </div>
+            {(mine || catalog) && (
+              <label className="picker filter">
+                <SlidersHorizontal size={16} />
+                {group ?? (filter ? catName(data, +filter) : 'All categories')}
+                <ChevronDown size={16} />
+                <select
+                  aria-label="Filter products"
+                  value={filter}
+                  onChange={(e) => setFilter(e.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {mine && (
+                    <optgroup label="Food groups">
+                      {foodGroups.map((g) => (
+                        <option key={g}>{g}</option>
+                      ))}
+                    </optgroup>
+                  )}
+                  <optgroup label="Categories">
+                    {data.categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
                     ))}
                   </optgroup>
-                )}
-                <optgroup label="Categories">
-                  {data.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </optgroup>
-              </select>
-            </label>
-          )}
-          <div className="list">
-            {shown.map((p) => {
-              const saved = p.starterId !== p.id
-              const m = metrics(p, s.targetGrams, s.weights, fx)
-              return (
-                <div key={p.id} className="product-row">
-                  <button className="item" onClick={() => choose(p)}>
-                    <Mark category={p.category} />
-                    <span className="grow">
-                      <b>
-                        {p.name} {!mine && <Preferred active={preferred(data, p)} />}
-                      </b>
-                      <small>
-                        {text && !mine && (saved ? 'Saved · ' : 'Starter · ')}
-                        {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
-                        {catName(data, p.category)} · {p.grams} g{p.basis !== 'as sold' ? ' ' + p.basis : ''}
-                      </small>
-                      {mine && (
+                </select>
+              </label>
+            )}
+            <div className="list">
+              {shown.map((p) => {
+                const saved = p.starterId !== p.id
+                const m = metrics(p, s.targetGrams, s.weights, fx)
+                return (
+                  <div key={p.id} className="product-row">
+                    <button className="item" onClick={() => choose(p)}>
+                      <Mark category={p.category} />
+                      <span className="grow">
+                        <b>
+                          {p.name} {!mine && <Preferred active={preferred(data, p)} />}
+                        </b>
                         <small>
-                          {packLabel(p, fx)} · {day(p.priceConfirmedAt)}
+                          {text && !mine && (saved ? 'Saved · ' : 'Starter · ')}
+                          {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
+                          {catName(data, p.category)} · {p.grams} g
+                          {p.basis !== 'as sold' ? ' ' + p.basis : ''}
                         </small>
-                      )}
-                    </span>
-                    <span className="amount">
-                      <b>{preview ? money(m.cost, fx.currency) : metric(p, s, fx)}</b>
+                        {mine && (
+                          <small>
+                            {packLabel(p, fx)} · {day(p.priceConfirmedAt)}
+                          </small>
+                        )}
+                      </span>
+                      <span className="amount">
+                        <b>{preview ? money(m.cost, fx.currency) : metric(p, s, fx)}</b>
+                        <small>
+                          {preview || s.sort === 'cost'
+                            ? Math.round(m.calories) + ' kcal'
+                            : money(m.cost, fx.currency)}
+                        </small>
+                      </span>
+                      {!mine && <ChevronRight className="next" size={18} />}
+                    </button>
+                    {mine && (
+                      <>
+                        <button
+                          className={preferred(data, p) ? 'icon star' : 'icon'}
+                          aria-label={(preferred(data, p) ? 'Unset preferred ' : 'Make preferred ') + p.name}
+                          onClick={() => toggle(p)}
+                        >
+                          <Star size={19} fill={preferred(data, p) ? 'currentColor' : 'none'} />
+                        </button>
+                        <button className="icon" aria-label={'Manage ' + p.name} onClick={() => setMenu(p)}>
+                          <Ellipsis size={20} />
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )
+              })}
+              {!shown.length && <p>No local matches.</p>}
+            </div>
+          </>
+        )}
+        {text && compare && (
+          <section className="remote">
+            {loading && <button onClick={clear}>Searching… Cancel</button>}
+            {hits && (
+              <>
+                <Credit />
+                {hits.length === 0 && <p>No matches on this page.</p>}
+                {hits.map((h) => (
+                  <button key={h.code} className="item" onClick={() => code(h.code)}>
+                    <span>
+                      <b>{h.name || 'Unnamed product'}</b>
                       <small>
-                        {preview || s.sort === 'cost'
-                          ? Math.round(m.calories) + ' kcal'
-                          : money(m.cost, fx.currency)}
+                        {h.brand || 'Unknown brand'} · {h.quantity || 'Unknown size'} · {h.code}
                       </small>
                     </span>
-                    {!mine && <ChevronRight className="next" size={18} />}
+                    <ChevronRight />
                   </button>
-                  {mine && (
-                    <>
-                      <button
-                        className={preferred(data, p) ? 'icon star' : 'icon'}
-                        aria-label={(preferred(data, p) ? 'Unset preferred ' : 'Make preferred ') + p.name}
-                        onClick={() => toggle(p)}
-                      >
-                        <Star size={19} fill={preferred(data, p) ? 'currentColor' : 'none'} />
-                      </button>
-                      <button className="icon" aria-label={'Manage ' + p.name} onClick={() => setMenu(p)}>
-                        <Ellipsis size={20} />
-                      </button>
-                    </>
-                  )}
-                </div>
-              )
-            })}
-            {!shown.length && <p>No local matches.</p>}
-          </div>
-        </>
-      )}
-      {text && compare && (
-        <section className="remote">
-          {loading && <button onClick={clear}>Searching… Cancel</button>}
-          {hits && (
-            <>
-              <Credit />
-              {hits.length === 0 && <p>No matches on this page.</p>}
-              {hits.map((h) => (
-                <button key={h.code} className="item" onClick={() => code(h.code)}>
-                  <span>
-                    <b>{h.name || 'Unnamed product'}</b>
-                    <small>
-                      {h.brand || 'Unknown brand'} · {h.quantity || 'Unknown size'} · {h.code}
-                    </small>
-                  </span>
-                  <ChevronRight />
-                </button>
-              ))}
-              {page > 1 && <button onClick={() => search(page - 1)}>Previous</button>}
-              {hits.length > 0 && page < 100 && <button onClick={() => search(page + 1)}>Next page</button>}
-            </>
-          )}
-          {error && !scan && <p role="alert">{error}</p>}
-        </section>
-      )}
+                ))}
+                {page > 1 && <button onClick={() => search(page - 1)}>Previous</button>}
+                {hits.length > 0 && page < 100 && <button onClick={() => search(page + 1)}>Next page</button>}
+              </>
+            )}
+            {error && !scan && <p role="alert">{error}</p>}
+          </section>
+        )}
+      </div>
       {scan && (
         <Sheet title={scan === 'camera' ? 'Scan barcode' : 'Type barcode'} close={() => setScan(undefined)}>
           {scan === 'camera' ? (

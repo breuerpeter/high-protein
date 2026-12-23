@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeftRight, CloudCheck, Package, Settings2, WifiOff } from 'lucide-react'
+import { ArrowLeftRight, CloudCheck, Layers, Settings as Gear, WifiOff } from 'lucide-react'
 import { blank, fresh, type Product, type Data } from './model'
 import { ConflictError, commit, load, validate } from './storage'
 import { changeCategory, findMatch, save, start, type Action, type Draft } from './draft'
@@ -232,6 +232,7 @@ function App() {
       choose(local)
       return
     }
+    if (!leave()) return
     const d = start({ ...blank(), barcode }, true)
     change(d)
     window.scrollTo(0, 0)
@@ -259,67 +260,44 @@ function App() {
     void write({ ...data, preferred })
   }
   const ready = offline.ready && !temporary
+  const inOffer = !!draft && !showCollection
+  function navigate(collection: boolean) {
+    cancelRequest()
+    setMine(collection)
+    window.scrollTo(0, 0)
+  }
+  function openSettings() {
+    cancelRequest()
+    setSettings(true)
+  }
+  const status = (
+    <small
+      className="status"
+      role="status"
+      title={ready ? 'Ready offline' : undefined}
+      aria-label={ready ? (online ? 'Ready offline' : 'Offline, ready to use') : undefined}
+    >
+      {ready ? (
+        online ? (
+          <CloudCheck />
+        ) : (
+          <>
+            <WifiOff /> Offline
+          </>
+        )
+      ) : temporary ? (
+        'Temporary'
+      ) : offline.failed ? (
+        'Setup incomplete'
+      ) : (
+        'Setting up…'
+      )}
+    </small>
+  )
   return (
     <ExchangeContext value={fx}>
-      <header>
-        <div className="shell">
-          <div className="brand">
-            <img src="/mark.svg" alt="" width="34" height="34" />
-            proteinz
-          </div>
-          <nav>
-            {[false, true].map((list) => (
-              <button
-                key={String(list)}
-                aria-current={mine === list ? 'page' : undefined}
-                onClick={() => {
-                  cancelRequest()
-                  setMine(list)
-                  window.scrollTo(0, 0)
-                }}
-              >
-                {list ? <Package /> : <ArrowLeftRight />}
-                {list ? 'My Products' : 'Compare'}
-              </button>
-            ))}
-          </nav>
-          <div className="tools">
-            <small
-              className="status"
-              role="status"
-              title={ready ? 'Ready offline' : undefined}
-              aria-label={ready ? (online ? 'Ready offline' : 'Offline, ready to use') : undefined}
-            >
-              {ready ? (
-                online ? (
-                  <CloudCheck />
-                ) : (
-                  <>
-                    <WifiOff /> Offline
-                  </>
-                )
-              ) : temporary ? (
-                'Temporary'
-              ) : offline.failed ? (
-                'Setup incomplete'
-              ) : (
-                'Setting up…'
-              )}
-            </small>
-            <button
-              className="icon"
-              aria-label="Settings"
-              onClick={() => {
-                cancelRequest()
-                setSettings(true)
-              }}
-            >
-              <Settings2 />
-            </button>
-          </div>
-        </div>
-      </header>
-      <main className={draft && !showCollection ? 'offer' : 'browse'}>
+      <main className={inOffer ? 'offer' : 'browse'}>
+        {inOffer && !online && ready && status}
         {notice}
         {temporary && (
           <div className="notice">
@@ -366,6 +344,9 @@ function App() {
             set={change}
             busy={stale || conflict}
             finish={finish}
+            navigate={() => navigate(!mine)}
+            settings={openSettings}
+            code={useCode}
             submit={submit}
             picker={picker}
             add={usualProduct}
@@ -391,6 +372,20 @@ function App() {
           />
         )}
       </main>
+      {!inOffer && (
+        <nav className="browse-nav" aria-label="Main">
+          <button aria-current={!mine ? 'page' : undefined} onClick={() => navigate(false)}>
+            <ArrowLeftRight /> Compare
+          </button>
+          <button aria-current={mine ? 'page' : undefined} onClick={() => navigate(true)}>
+            <Layers /> My Products
+          </button>
+          <button aria-label="Settings" onClick={openSettings}>
+            <Gear /> <span>Settings</span>
+          </button>
+          {status}
+        </nav>
+      )}
       {settings && (
         <Settings
           rates={notice}

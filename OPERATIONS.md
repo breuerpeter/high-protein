@@ -46,6 +46,14 @@ Use **Settings → Export backup** to save `proteinz-YYYY-MM-DD.json` before cle
 3. For an authorized release fast-forward main to the verified commit. Pushing main triggers production. Check the Cloudflare Pages deployment against that commit and [the canonical site](https://protei.nz/). Compare index.html, its hashed asset paths and sw.js against the preview. `public/_routes.json` limits Functions to `/api/off/*`. All core paths are static. Verify HTTPS, root service-worker scope, manifest and all icon requests, immutable hashed assets, revalidated HTML and worker, and uncached lookup POSTs.
 4. To recover a release, first verify that the replacement can read the current collection schema. The old schema 1 app cannot open schema 2 rows. Prefer a forward fix when crossing that boundary. For a compatible release, select a previous successful production deployment in Pages and [roll back](https://developers.cloudflare.com/pages/configuration/rollbacks/). Revert the faulty source change before the next deployment. Keep the hostname stable and never clear personal storage as an update step.
 
+## Vernier UI checks
+
+The [Vernier spec](SPEC.md#vernier-interaction-model) describes the screens. After `npm run build`, run `npx playwright test e2e/vernier.spec.ts e2e/visual.spec.ts` for focused checks. Inspect the screenshots under the Playwright output directory or set `SCREENSHOTS` to an external directory.
+
+- At 320 px check the five offer controls in one row. At 390 × 844 check the threshold and both ranks without scrolling. With the phone keyboard open, check the price, verdict and threshold. Open a rank and check there is just one sort control on the offer.
+- Using the worked Skyr offer, drag left from €1.10 to €1.20. Increase by one tick. The cost still reads €0.61, but the Skyr rank changes from first to second. A vertical swipe must leave the price alone. Select a temporary peer, open My Products and return with Compare. Expect the same amount and peer. Cancel a new scan and check again.
+- Edit `public/mark.svg` for icon changes. With Playwright Chromium installed, run `node scripts/icons.mjs`, inspect the four PNGs, then rebuild. Check the browser tab and installed icon, including a circular Android mask. Keep the in-app panel free of branding.
+
 ## Manual release checks
 
 - In a clean profile, confirm zero personal products. Save ja! Skyr Natur at €1.29 as preferred, Arla Der Cremige Natur at €1.99 and ja! Speisequark Magerstufe at €1.19. Select Arla Skyr Natur and enter 1,10. Expect €0.56, 143 kcal, 227 g, €0.05 cheaper, 10 fewer kcal, €1.20 to beat, and ranks 1/3 and 2/4. At €0.99 expect 1/4 overall. Discard and check only the first three remain.

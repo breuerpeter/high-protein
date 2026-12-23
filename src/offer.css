@@ -1,0 +1,420 @@
+.offer {
+  width: 100%;
+  margin: auto;
+  background: var(--paper);
+  min-height: 100svh;
+  --edge: clamp(12px, 4.9vw, 22px);
+}
+.offer-grid {
+  display: flex;
+  flex-direction: column;
+  min-height: inherit;
+}
+.offer-summary {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  padding-bottom: calc(87px + env(safe-area-inset-bottom));
+}
+.dial {
+  display: flex;
+  flex-direction: column;
+  background: var(--cobalt);
+  color: #fff;
+  overflow: hidden;
+  padding-top: env(safe-area-inset-top);
+}
+.dial :focus-visible {
+  outline-color: #daff53;
+}
+.dial small,
+.dial a {
+  color: #e6edff;
+  margin: 0;
+}
+.dial .product-title {
+  text-align: center;
+  padding: clamp(20px, 3.8svh, 47px) var(--edge) 0;
+}
+.product-title h1 {
+  font-size: clamp(21px, 6.45vw, 30px);
+  line-height: 1.13;
+  font-weight: 630;
+  letter-spacing: -0.05em;
+}
+.product-title button {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  padding: 5px 0;
+}
+.product-title svg {
+  margin-left: 3px;
+  opacity: 0.92;
+  vertical-align: baseline;
+}
+.product-title small {
+  font-size: clamp(12px, 3.42vw, 14px);
+  font-weight: 470;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+.price {
+  container-type: inline-size;
+  text-align: center;
+  padding: 0 12px;
+  scroll-margin-block-start: 10px;
+  margin-block: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.price-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.054em;
+  min-height: clamp(96px, 14.4svh, 138px);
+  width: 100%;
+  margin-top: clamp(6px, 1.3svh, 20px);
+  font-size: max(22px, min(114px, 13.4svh, 98cqi / var(--units)));
+  font-weight: 575;
+  letter-spacing: -0.076em;
+  line-height: 1.1;
+  font-variant-numeric: proportional-nums;
+}
+.price-box > span {
+  font-size: 0.49em;
+  align-self: center;
+  line-height: 1.15;
+  letter-spacing: -0.05em;
+  color: #e0e6ff;
+  margin-bottom: 0.39em;
+}
+.price-box > span.code {
+  font-size: 0.33em;
+}
+.price-box .digits {
+  position: relative;
+  max-width: 90%;
+  padding: 0 0.06em 0.02em 0;
+  overflow: hidden;
+  white-space: pre;
+}
+.digits span {
+  visibility: hidden;
+}
+.price-box input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font: inherit;
+  font-variant-numeric: inherit;
+  letter-spacing: inherit;
+  line-height: inherit;
+  color: white;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 0;
+  caret-color: #daff53;
+  border-radius: 0;
+  -webkit-appearance: none;
+}
+.price-box input::placeholder {
+  color: #c6d1ffb3;
+}
+.price-box input::selection {
+  background: #ffffff42;
+}
+.price-box input:focus-visible {
+  box-shadow: inset 0 -2px #ffffff42;
+}
+.price-caption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 9px;
+  min-height: 44px;
+}
+.price-caption label {
+  color: #ebefff;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: text;
+}
+.price-caption span {
+  color: #e0e7ff;
+  font-size: 12px;
+  letter-spacing: -0.015em;
+}
+.price-caption span:before {
+  content: '·';
+  margin-right: 9px;
+}
+.price-caption button {
+  color: #fff;
+  min-width: 44px;
+  margin-inline: -9px;
+}
+.price small[role='alert'] {
+  color: #fffbe2;
+  font-weight: 530;
+  max-width: 97%;
+}
+.offer .price-ruler {
+  margin-top: clamp(1px, 1.1svh, 17px);
+}
+.offer-exit {
+  padding: 10px var(--edge) 0;
+  text-align: center;
+}
+.offer-exit button {
+  color: var(--soft);
+  font-size: 13px;
+  font-weight: 510;
+  padding-inline: 12px;
+}
+.offer-actions {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 2;
+  margin: auto;
+  display: flex;
+  gap: clamp(4px, 1.75vw, 10px);
+  padding: 11px var(--edge) max(16px, env(safe-area-inset-bottom));
+  background: var(--paper);
+  align-items: center;
+  max-width: 570px;
+}
+.offer-actions button {
+  height: clamp(48px, 6.6svh, 57px);
+  flex: 0 0 clamp(44px, 12.15vw, 56px);
+  border-radius: 16px;
+  background: var(--wash);
+  gap: 6px;
+  min-width: 44px;
+  color: var(--ink);
+  font-weight: 630;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+.offer-actions svg {
+  height: 20px;
+  width: 20px;
+  stroke-width: 2;
+}
+.offer-actions button.favorite {
+  color: var(--primary);
+}
+.offer-actions .save-offer {
+  background: #2144ff;
+  color: white;
+  flex: 1.1 0 auto;
+  padding-inline: 5px;
+}
+.offer-actions .save-offer svg {
+  stroke-width: 2.55;
+}
+.offer-actions .scan-offer {
+  background: var(--ink);
+  color: var(--paper);
+  flex: 1 0 auto;
+  padding-inline: 5px;
+}
+.offer-actions button:hover:not(:disabled) {
+  filter: brightness(0.93);
+}
+.editing .offer-body {
+  padding: 20px var(--edge) 0;
+}
+.editing .dial {
+  margin: 22px calc(-1 * var(--edge)) 0;
+  padding-top: 4px;
+}
+.editor-title {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--paper);
+  padding-block: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.editor-title h1 {
+  flex: 1;
+  font-size: 20px;
+  max-height: 3.6em;
+  overflow: auto;
+}
+.editor {
+  margin-bottom: 20px;
+}
+.editor input,
+.editor select {
+  scroll-margin: 72px 0 8px;
+}
+.receipt {
+  padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
+  font-size: 13px;
+  text-align: center;
+  color: var(--primary);
+  background: var(--wash);
+  font-weight: 600;
+}
+@media (max-width: 375px) {
+  .offer-actions {
+    gap: 4px;
+    padding-inline: 12px;
+  }
+  .offer-actions button {
+    font-size: 14px;
+    gap: 4px;
+    border-radius: 14px;
+    flex-basis: 44px;
+  }
+  .offer-actions button.save-offer,
+  .offer-actions button.scan-offer {
+    flex-basis: auto;
+  }
+  .offer-actions .scan-offer svg {
+    display: none;
+  }
+  .offer-actions svg {
+    width: 18px;
+    height: 18px;
+  }
+  .price-caption label {
+    font-size: 10.5px;
+  }
+  .price-caption span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 335px) {
+  .offer-actions .save-offer svg {
+    width: 16px;
+  }
+  .offer-actions .save-offer {
+    font-size: 13px;
+  }
+}
+@media (max-height: 740px) and (max-width: 900px) {
+  .dial .product-title {
+    padding-top: 10px;
+  }
+  .price-box {
+    min-height: 80px;
+    margin-top: 3px;
+  }
+  .offer .price-ruler {
+    margin-top: 0;
+  }
+  .price-caption:not(:has(button)) {
+    min-height: 33px;
+  }
+  .offer-exit {
+    padding-top: 0;
+  }
+  .offer-actions {
+    padding-block: 6px max(8px, env(safe-area-inset-bottom));
+  }
+  .offer-summary {
+    padding-bottom: calc(65px + env(safe-area-inset-bottom));
+  }
+}
+@media (max-height: 550px) and (max-width: 899px) {
+  .price-box {
+    min-height: 66px;
+  }
+  .offer-actions,
+  .browse-nav {
+    position: static;
+    margin: auto auto 0;
+    width: 100%;
+  }
+  .offer-summary {
+    padding-bottom: 0;
+  }
+}
+@media (min-width: 571px) {
+  .offer {
+    max-width: 570px;
+  }
+  body:has(.offer) {
+    background-color: var(--canvas);
+  }
+}
+@media (min-width: 900px) {
+  body:has(.offer) {
+    display: grid;
+    align-items: center;
+    min-height: 100svh;
+    padding-block: 42px;
+  }
+  .offer {
+    max-width: min(94vw, 1090px);
+    min-height: 0;
+    border-radius: 32px;
+    overflow: clip;
+    box-shadow: 0 20px 65px #12215a12;
+  }
+  .offer-grid:not(.editing) {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr;
+    min-height: 514px;
+  }
+  .offer-body,
+  .offer-body .dial {
+    height: 100%;
+  }
+  .dial .product-title {
+    padding-block: 52px 22px;
+  }
+  .offer-summary {
+    padding: 12px 9px 0;
+  }
+  .offer-actions {
+    position: static;
+    margin: auto auto 0;
+    width: 100%;
+    padding-bottom: 24px;
+    padding-top: 14px;
+  }
+  .offer-grid.editing {
+    max-width: 600px;
+    margin: auto;
+  }
+  .offer-grid.editing .offer-body,
+  .editing .dial {
+    height: auto;
+  }
+  .editing .offer-actions {
+    position: sticky;
+  }
+  .offer-actions button:not(.save-offer, .scan-offer) {
+    flex-basis: clamp(44px, 4.8vw, 54px);
+  }
+  .offer-exit {
+    padding-top: 15px;
+  }
+  .price-box {
+    font-size: max(24px, min(139px, 96cqi / var(--units)));
+    min-height: 150px;
+  }
+  .offer .price-ruler {
+    margin-top: 16px;
+  }
+  .offer-summary .results .direct {
+    padding-block: 29px;
+  }
+  .offer-summary .rankings {
+    margin-top: 25px;
+  }
+  .editing .offer-summary {
+    padding: 0;
+  }
+}

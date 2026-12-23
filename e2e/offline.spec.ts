@@ -55,7 +55,7 @@ test('a label saved after an offline cold start matches locally on the next laun
   await expect(second.getByRole('heading', { name: product })).toBeVisible()
   await expect(field(second, 'Offer price')).toHaveValue('1.29')
   await field(second, 'Offer price').fill('0.99')
-  await expect(second.getByText('€0.14 cheaper · Same calories')).toBeVisible()
+  await expect(second.locator('.direct')).toHaveAccessibleName(/€0.14 cheaper · Same calories/)
   await button(second, 'Discard').click()
   await button(second, 'My Products').click()
   await expect(second.locator('.product-row')).toHaveCount(1)
@@ -118,12 +118,11 @@ test('the installed shell opens in a new tab offline and never handles API reque
   expect(response?.fromServiceWorker()).toBe(true)
   await expectReady(cold)
   await expect(cold).toHaveTitle('proteinz')
-  await expect(cold.locator('header .brand')).toHaveText('proteinz')
+  await expect(cold.locator('header,.brand')).toHaveCount(0)
+  await expect(cold.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute('href', '/mark.svg')
+  expect(cached).toContain('/mark.svg')
   await expect(cold.locator('meta[name="application-name"]')).toHaveAttribute('content', 'proteinz')
-  await expect(cold.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute(
-    'content',
-    'proteinz',
-  )
+  await expect(cold.locator('meta[name="apple-mobile-web-app-title"]')).toHaveAttribute('content', 'proteinz')
   const manifestPage = await context.newPage()
   const manifest = await manifestPage.goto('/manifest.webmanifest')
   expect(await manifest?.json()).toMatchObject({

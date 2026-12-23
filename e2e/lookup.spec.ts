@@ -88,7 +88,6 @@ test('one product credit survives edits and a reload, with explanations on the n
   await page.reload()
   await typeBarcode(page)
   await expect(page.getByRole('heading', { name: 'Edited Skyr' })).toBeVisible()
-  await page.getByText('Nutrition & sources').click()
   await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveCount(1)
   await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveAttribute(
     'href',
@@ -96,6 +95,7 @@ test('one product credit survives edits and a reload, with explanations on the n
   )
   await expect(page.getByRole('link', { name: 'ODbL' })).toHaveCount(1)
   await expect(page.getByText(/Data from|Check the label\.|· Edited|· Category estimate/)).toHaveCount(0)
+  await button(page, 'Nutrition & sources').click()
   await expect(page.getByText(/Imported /)).toBeVisible()
   await expect(page.getByText(/converted from kJ/i)).toBeVisible()
   const help = button(page, 'About DIAAS')
@@ -117,8 +117,8 @@ test('starter-specific leucine keeps its own help and source, without online loo
   await page.goto('/')
   await page.getByRole('searchbox').fill('Bodylab')
   await page.getByRole('button', { name: /Bodylab Whey Protein Bio/ }).click()
-  await page.getByText('Nutrition & sources').click()
   await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveCount(0)
+  await button(page, 'Nutrition & sources').click()
   await expect(page.getByRole('link', { name: /Product source/ })).toHaveAttribute(
     'href',
     'https://www.bodylab24.de/products/whey-protein-bio-1000g',
@@ -151,9 +151,17 @@ test('a submitted name keeps the local match and shows online results without a 
   await expect(input).toBeFocused()
   await expect(page.getByText('Test Skyr')).toHaveCount(0)
   await button(page, 'My Products').click()
-  await page.getByRole('searchbox').fill('Skyr')
-  await page.getByRole('searchbox').press('Enter')
   await expect(page.getByText('No products yet')).toBeVisible()
+  await expect(input).toHaveCount(0)
+  await button(page, 'Add product').click()
+  await input.fill('Arla Skyr Natur')
+  await local.locator('.item').click()
+  await field(page, 'Offer price').fill('1.10')
+  await button(page, 'Save product').click()
+  await button(page, 'Done').click()
+  await input.fill('quark')
+  await input.press('Enter')
+  await expect(page.getByText('No local matches.')).toBeVisible()
   expect(calls).toEqual([{ query: 'Arla Skyr Natur', page: 1 }])
 })
 

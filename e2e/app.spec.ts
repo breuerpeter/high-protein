@@ -27,6 +27,10 @@ test.beforeEach(async ({ page }) => {
 test('new profile and all examples', async ({ page }) => {
   await button(page, 'Browse 33 examples').click()
   await expect(page.locator('.product-row')).toHaveCount(33)
+  await page.getByLabel('Filter products').selectOption('0')
+  await button(page, 'Back').click()
+  await expect(page.locator('.product-row')).toHaveCount(5)
+  await button(page, 'Browse 33 examples').click()
   await choose(page, 'Arla Skyr Natur', '1,10')
   await expect(page.getByText('€0.56', { exact: true }).first()).toBeVisible()
   await expect(page.getByText('No other saved products yet')).toBeVisible()
@@ -61,7 +65,10 @@ test('three-way results, live simulation and threshold precision', async ({ page
     await expect(page.getByText(skyr + ' of 3')).toBeVisible()
     await expect(page.getByText(all + ' of 4')).toBeVisible()
     await expect(page.locator('.comparison')).toContainText('€1.20')
-    if (skyr === 1 && all === 2) await expect(page.getByText('€0.05 cheaper · 10 fewer kcal')).toBeVisible()
+    if (skyr === 1 && all === 2) {
+      await expect(page.locator('.direct strong')).toHaveText('€0.05 cheaper')
+      await expect(page.locator('.direct')).toContainText('10 fewer kcal')
+    }
   }
   for (const incomplete of ['', '1,', '0', '-1', '1.101']) {
     await price(page).fill(incomplete)
@@ -75,9 +82,10 @@ test('three-way results, live simulation and threshold precision', async ({ page
     undefined,
   ])
   await price(page).fill('1.10')
-  await page.getByText('Prices to beat', { exact: true }).click()
+  await button(page, 'Prices to beat').click()
   for (const word of ['€1.20', '€2.56', '€0.99', '€0.11'])
     await expect(page.locator('.thresholds')).toContainText(word)
+  await button(page, 'Close').click()
   await page.getByLabel('Rank by').selectOption('calories')
   await expect(page.getByText('1 of 4')).toBeVisible()
   await page.getByLabel('Rank by').selectOption('balanced')
@@ -96,7 +104,7 @@ test('add a reference without losing the offer and retain its price as you switc
   await button(page, 'Make preferred').click()
   await button(page, 'Done').click()
   await expect(price(page)).toHaveValue('1.10')
-  await expect(page.locator('.comparison')).toContainText('€0.05 cheaper · 10 fewer kcal')
+  await expect(page.locator('.direct')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toHaveCount(1)
   page.once('dialog', (d) => d.dismiss())

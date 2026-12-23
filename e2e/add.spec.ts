@@ -1,10 +1,10 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
-const price = (page: Page) => page.getByLabel('Offer price')
+const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
 const collection = (page: Page) => page.getByRole('heading', { name: 'My Products' })
 
-test('both Add product buttons offer all capture paths and return to the collection', async ({ page }) => {
+test('Add product offers all capture paths for empty and populated collections', async ({ page }) => {
   await page.goto('/')
   await button(page, 'My Products').click()
   await button(page, 'Add product').click()
@@ -14,7 +14,7 @@ test('both Add product buttons offer all capture paths and return to the collect
   }
   await button(page, 'Cancel').click()
   await expect(collection(page)).toBeVisible()
-  await button(page, 'Add a product').click()
+  await button(page, 'Add product').click()
   await button(page, 'Browse 33 examples').click()
   await page.getByRole('button', { name: /ja! Skyr Natur/ }).click()
   await price(page).fill('1.29')

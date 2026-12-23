@@ -1,5 +1,15 @@
-import { useEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronLeft, PenLine, Star, RotateCcw } from 'lucide-react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import {
+  Check,
+  ChevronDown,
+  PenLine,
+  Star,
+  RotateCcw,
+  Layers,
+  Settings,
+  ScanBarcode,
+  ArrowLeftRight,
+} from 'lucide-react'
 import {
   foodGroups,
   starterGroup,
@@ -14,12 +24,15 @@ import {
   type Quality,
 } from './model'
 import { asPrice, changeCategory, findMatch, readNumber, type Draft, type Action, start } from './draft'
-import { packPrice, parsePrice } from './math'
+import { packPrice, parsePrice, threshold } from './math'
 import { money, places, symbol, priceText } from './money'
 import { useExchange } from './exchange'
 import { validGTIN } from './gtin'
-import { catName, Credit, day, Mark, packLabel, Sheet, TargetPicker, type Write } from './ui'
-import Results, { labels } from './Results'
+import { catName, Credit, day, packLabel, Sheet, type Write } from './ui'
+import Results, { labels, referenceFor } from './Results'
+import PriceRuler from './PriceRuler'
+import Scanner from './Scanner'
+import './offer.css'
 
 type Props = {
   draft: Draft
@@ -27,6 +40,9 @@ type Props = {
   write: Write
   set: (d: Draft) => void
   finish: () => void
+  navigate: () => void
+  settings: () => void
+  code: (barcode: string) => void
   submit: (action: Action) => void
   busy: boolean
   picker?: 'add' | 'usual'
@@ -58,6 +74,9 @@ export default function Offer({
   write,
   set,
   finish,
+  navigate,
+  settings: openSettings,
+  code,
   submit,
   busy,
   picker,
@@ -68,7 +87,8 @@ export default function Offer({
   online,
 }: Props) {
   const { p, receipt, editing } = d
-  const usual = picker === 'usual'
+  const [scanning, setScanning] = useState(false)
+  const [updating, setUpdating] = useState(false)
   const [custom, setCustom] = useState(false)
   const [name, setName] = useState('')
   const [newGroup, setNewGroup] = useState<FoodGroup>()
@@ -119,7 +139,7 @@ export default function Offer({
   const unit = partial || finishingPrice ? p.priceCurrency : fx.currency
   const converted = priceValid && p.priceCurrency !== unit
   const displayPrice = packPrice(p, fx)
-  const digits = places(fx.currency)
+  const digits = places(unit)
   const inputPrice = converted
     ? Number.isFinite(displayPrice)
       ? priceText(displayPrice, fx.currency)
@@ -152,6 +172,13 @@ export default function Offer({
       p: { ...p, priceCurrency: unit, priceCents: parsePrice(raw, unit) ?? 0 },
       changed: true,
     })
+  }
+  function selectPrice(cents: number) {
+    // A deliberate ruler or threshold choice belongs to the displayed currency.
+    const raw = digits
+      ? String(Math.floor(cents / 100)) + '.' + String(cents % 100).padStart(2, '0')
+      : String(cents / 100)
+    price(raw)
   }
   function setCat(c: Category, isNew = false) {
     const keep = (key: string) => !qualityKeys.includes(key as keyof Quality)
@@ -254,82 +281,75 @@ export default function Offer({
     ? 'Saved price ' + packLabel(old, fx, true) + ' · ' + day(old.priceConfirmedAt)
     : starter
       ? 'Example price ' + packLabel(starter, fx)
-      : 'Total for the usable pack'
+      : ''
   const includesCustom = d.custom && !snapshot.categories.some((c) => c.id === d.custom?.id)
   const categories = includesCustom ? [...snapshot.categories, d.custom!] : snapshot.categories
+  const reference = referenceFor(snapshot, p, d.peer)
+  const limit = reference && unit === fx.currency ? threshold(p, reference, fx).max : undefined
+  const placeholder = digits ? '0.00' : '0'
+  const example = !d.price && !old && starter ? packPrice(starter, fx) : NaN
+  const scaleValue = Number.isFinite(example) ? priceText(example, unit) : inputPrice
+  const amount = inputPrice || placeholder
+  const sign = symbol(unit)
+  const preferred = old && snapshot.preferred[p.category] === old.id
+  const both = !!(old && labelChanged && changedPrice)
+  const updatePrice =
+    old && changedPrice
+      ? 'Update saved price · ' + packLabel(old, fx, true) + ' → ' + packLabel(p, fx, true)
+      : 'Confirm saved price'
+  const saveLabel = !old
+    ? 'Save product'
+    : both
+      ? 'Choose what to update'
+      : labelChanged
+        ? 'Update product'
+        : updatePrice
+  const heading =
+    p.name ||
+    (loading ? 'Looking up barcode…' : p.barcode ? 'Not saved yet — enter label' : 'Enter product label')
+  const reset = () => {
+    setFinishingPrice(false)
+    if (old)
+      set({
+        ...d,
+        price: asPrice(old),
+        p: { ...p, priceCurrency: old.priceCurrency, priceCents: old.priceCents },
+      })
+    input.current?.focus()
+  }
   return (
     <>
-      <div className="line offer-top">
-        <button
-          className="back"
-          aria-label={picker === 'add' ? 'Back to My Products' : undefined}
-          onClick={() => {
-            if (locked || !d.changed || confirm('Leave this offer and discard your changes?')) finish()
-          }}
-        >
-          <ChevronLeft size={18} />
-          {usual ? 'Usual product' : picker === 'add' ? 'My Products' : 'Compare'}
-        </button>
-        <TargetPicker
-          target={settings.targetGrams}
-          change={(targetGrams) => write({ ...data, settings: { ...settings, targetGrams } })}
-        />
-      </div>
       {locked && (
-        <div className="notice line">
-          <span>
-            <Check size={16} /> {receipt.action} · Pre-save comparison
-          </span>
-          <button className="secondary" onClick={finish}>
-            Done
-          </button>
+        <div className="receipt">
+          <Check size={16} /> {receipt.action} · Pre-save comparison
         </div>
       )}
-      <div className="offer-grid">
+      <div className={'offer-grid' + (editing ? ' editing' : '')}>
         <div className="offer-body">
-          <div className="product-title">
-            <Mark category={p.category} />
-            <div className="grow">
-              <h1 aria-live="polite">
-                {p.name ||
-                  (loading
-                    ? 'Looking up barcode…'
-                    : p.barcode
-                      ? 'Not saved yet — enter label'
-                      : 'Enter product label')}
-              </h1>
-              {!editing && (
-                <>
-                  <small>
-                    {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
-                    {category} · {p.grams} g {p.basis}
-                  </small>
-                  <small>
-                    {p.protein} g protein · {p.kcal} kcal per 100 g
-                  </small>
-                </>
-              )}
-            </div>
-            {!locked && (
+          {editing && (
+            <div className="line editor-title">
+              <h1>{heading}</h1>
               <button
                 className="link"
-                aria-label={editing ? 'Close label' : 'Edit label'}
-                disabled={editing && (!valid || !!(other && other.id !== p.id))}
-                onClick={() => set({ ...d, editing: !editing })}
+                aria-label="Close label"
+                disabled={!valid || !!(other && other.id !== p.id)}
+                onClick={() => {
+                  set({ ...d, editing: false })
+                  window.scrollTo(0, 0)
+                }}
               >
-                {editing ? <Check size={16} /> : <PenLine size={15} />}
-                {editing ? 'Done' : 'Edit label'}
+                <Check size={18} /> Done
               </button>
-            )}
-          </div>
-          {(p.starterId === 'p19' || p.starterId === 'p20') && (
+            </div>
+          )}
+          {editing && d.warning && <p role="status">{d.warning}</p>}
+          {editing && p.importedAt && <Credit url={p.url} />}
+          {editing && (p.starterId === 'p19' || p.starterId === 'p20') && (
             <small>Variable pack weight. Check this pack’s grams.</small>
           )}
-          {p.starterId === 'p08' && (
+          {editing && p.starterId === 'p08' && (
             <small>Source labels differ. Check the energy and salt on this pack.</small>
           )}
-          {d.warning && <p role="status">{d.warning}</p>}
-          {p.importedAt && <Credit url={p.url} />}
           {!locked && editing && (
             <div className="editor">
               {text('name', 'Name')}
@@ -488,112 +508,217 @@ export default function Offer({
               <button onClick={variant}>New variant without the old barcode</button>
             </div>
           )}
-          <div className="price">
-            <div className="grow">
-              <label htmlFor="offer-price">Offer price</label>
-              <small>{info}</small>
+
+          <div className="dial">
+            {!editing && (
+              <div className="product-title">
+                <h1 aria-label={heading}>
+                  {locked ? (
+                    heading
+                  ) : (
+                    <button
+                      aria-label="Edit label"
+                      onClick={() => {
+                        set({ ...d, editing: true })
+                        window.scrollTo(0, 0)
+                      }}
+                    >
+                      <span>
+                        {heading} <PenLine size={16} />
+                      </span>
+                    </button>
+                  )}
+                </h1>
+                <small>
+                  {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
+                  {category} · {p.grams} g{p.basis === 'as sold' ? '' : ' ' + p.basis} · {p.protein} g
+                  protein, {p.kcal} kcal / 100 g
+                </small>
+                {d.warning && <small role="status">{d.warning}</small>}
+                {(p.starterId === 'p19' || p.starterId === 'p20') && (
+                  <small>Variable pack weight. Check this pack’s grams.</small>
+                )}
+                {p.starterId === 'p08' && (
+                  <small>Source labels differ. Check the energy and salt on this pack.</small>
+                )}
+                {p.importedAt && <Credit url={p.url} />}
+              </div>
+            )}
+            <div className="price">
+              <div
+                className="price-box"
+                style={
+                  {
+                    '--units': Math.max(3, amount.length * 0.61 + (sign.length === 1 ? 0.49 : 1.28)),
+                  } as CSSProperties
+                }
+              >
+                <span aria-hidden="true" className={sign.length > 1 ? 'code' : ''}>
+                  {sign}
+                </span>
+                <div className="digits">
+                  <span aria-hidden="true">{amount}</span>
+                  <input
+                    id="offer-price"
+                    value={inputPrice}
+                    placeholder={placeholder}
+                    inputMode={digits ? 'decimal' : 'numeric'}
+                    autoComplete="off"
+                    ref={input}
+                    readOnly={locked}
+                    onInput={(e) => price(e.currentTarget.value)}
+                    aria-invalid={!!d.price && !priceValid}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') e.currentTarget.blur()
+                    }}
+                    onFocus={(e) => e.target.select()}
+                    onBlur={() => {
+                      setFinishingPrice(false)
+                      if (priceValid && !locked && !converted && d.price !== asPrice(p))
+                        set({ ...d, price: asPrice(p) })
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="price-caption">
+                <label htmlFor="offer-price">Offer price</label>
+                {info && <span>{info}</span>}
+                {old && !locked && (changedPrice || !priceValid) && (
+                  <button aria-label="Reset price" title="Reset price" onClick={reset}>
+                    <RotateCcw size={17} />
+                  </button>
+                )}
+              </div>
               {converted && (!old || changedPrice) && (
                 <small>Entered {money(p.priceCents / 100, p.priceCurrency)}</small>
               )}
+              {d.price && !priceValid && (
+                <small role="alert">
+                  {partial
+                    ? 'Finish this price in ' + unit + ' or clear it to use ' + fx.currency + '.'
+                    : digits
+                      ? 'Enter a positive price with up to two decimals.'
+                      : 'Enter a positive whole amount.'}
+                </small>
+              )}
             </div>
-            <div className={unit === 'EUR' ? 'price-box' : 'price-box multicurrency'}>
-              <span>{symbol(unit)}</span>
-              <input
-                id="offer-price"
-                value={inputPrice}
-                placeholder={digits ? '0.00' : '0'}
-                inputMode={places(unit) ? 'decimal' : 'numeric'}
-                autoComplete="off"
-                ref={input}
-                readOnly={locked}
-                onInput={(e) => price(e.currentTarget.value)}
-                onFocus={(e) => e.target.select()}
-                onBlur={() => {
-                  setFinishingPrice(false)
-                  if (priceValid && !locked && !converted && d.price !== asPrice(p))
-                    set({ ...d, price: asPrice(p) })
-                }}
-              />
-            </div>
+            <PriceRuler
+              cents={parsePrice(scaleValue, unit) ?? 0}
+              currency={unit}
+              limit={limit}
+              readOnly={locked || unit !== fx.currency}
+              example={Number.isFinite(example)}
+              onCancel={() => set(d)}
+              onChange={selectPrice}
+            />
           </div>
-          {d.price && !priceValid && (
-            <small role="alert">
-              {partial
-                ? 'Finish this price in ' + unit + ' or clear it to use ' + fx.currency + '.'
-                : digits
-                  ? 'Enter a positive price with up to two decimals.'
-                  : 'Enter a positive whole amount.'}
-            </small>
-          )}
-          {old && !locked && (
-            <button
-              className="link reset"
-              onClick={() => {
-                set({
-                  ...d,
-                  price: asPrice(old),
-                  p: { ...p, priceCurrency: old.priceCurrency, priceCents: old.priceCents },
-                })
-                input.current?.focus()
-              }}
-            >
-              <RotateCcw size={14} />
-              Reset price
-            </button>
-          )}
         </div>
-        {p.category >= 0 && (
-          <Results
-            p={p}
-            data={{ ...snapshot, settings, categories }}
-            peer={d.peer}
-            setPeer={(peer) => set({ ...d, peer })}
-            sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
-            add={picker || locked ? undefined : add}
-            make={locked ? undefined : make}
-          />
-        )}
+        <div className="offer-summary">
+          {p.category >= 0 && (
+            <Results
+              p={p}
+              data={{ ...snapshot, settings, categories }}
+              peer={d.peer}
+              tryPrice={locked || unit !== fx.currency ? undefined : selectPrice}
+              setTarget={(targetGrams) => write({ ...data, settings: { ...settings, targetGrams } })}
+              setPeer={(peer) => set({ ...d, peer })}
+              sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
+              add={picker || locked ? undefined : add}
+              make={locked ? undefined : make}
+            />
+          )}
+          {!locked && (
+            <div className="offer-exit">
+              {old && changedPrice && !preferred && !labelChanged && (
+                <small>Making this preferred keeps {packLabel(old, fx, true)} as its saved price.</small>
+              )}
+              <button onClick={finish} aria-label="Discard">
+                Discard offer
+              </button>
+            </div>
+          )}
+          <nav className="offer-actions" aria-label="Offer actions">
+            <button
+              aria-label={picker === 'add' ? 'Compare' : 'My Products'}
+              title={picker === 'add' ? 'Compare' : 'My Products'}
+              onClick={navigate}
+            >
+              {picker === 'add' ? <ArrowLeftRight /> : <Layers />}
+            </button>
+            <button aria-label="Settings" title="Settings" onClick={openSettings}>
+              <Settings />
+            </button>
+            {!locked ? (
+              <>
+                <button
+                  className={preferred ? 'favorite' : ''}
+                  aria-pressed={!!preferred}
+                  aria-label={preferred ? 'Unset preferred' : 'Make preferred'}
+                  title={preferred ? 'Unset preferred' : 'Make preferred'}
+                  disabled={disabled || !!labelChanged}
+                  onClick={() => (preferred ? make(old) : check('prefer'))}
+                >
+                  <Star fill={preferred ? 'currentColor' : 'none'} />
+                </button>
+                <button
+                  className="save-offer"
+                  aria-label={saveLabel}
+                  disabled={disabled}
+                  onClick={() => {
+                    if (both) setUpdating(true)
+                    else check(!old ? 'new' : labelChanged ? 'label' : 'price')
+                  }}
+                >
+                  <Check />
+                  {!old ? 'Save' : !labelChanged && !changedPrice ? 'Confirm' : 'Update'}
+                </button>
+              </>
+            ) : (
+              <button className="save-offer" onClick={finish}>
+                <Check />
+                Done
+              </button>
+            )}
+            <button className="scan-offer" aria-label="Scan barcode" onClick={() => setScanning(true)}>
+              <ScanBarcode /> Scan
+            </button>
+          </nav>
+        </div>
       </div>
-      {!locked && (
-        <>
-          {old && labelChanged && (
-            <small>Update product keeps the saved price. Update saved price keeps the saved label.</small>
-          )}
-          {old && changedPrice && (
-            <small>Making this preferred keeps {packLabel(old, fx, true)} as its saved price.</small>
-          )}
-          <div className="actions">
-            {old && labelChanged && (
-              <button className="primary" disabled={disabled} onClick={() => check('label')}>
-                Update product
-              </button>
-            )}
-            {(!old || !labelChanged || changedPrice) && (
-              <button
-                className={usual ? 'secondary' : 'primary'}
-                disabled={disabled}
-                onClick={() => check(old ? 'price' : 'new')}
-              >
-                {old
-                  ? !changedPrice
-                    ? 'Confirm saved price'
-                    : 'Update saved price · ' + packLabel(old, fx, true) + ' → ' + packLabel(p, fx, true)
-                  : 'Save product'}
-              </button>
-            )}
-            {(!old || snapshot.preferred[old.category] !== old.id) && (
-              <button
-                className={usual ? 'primary' : 'secondary'}
-                disabled={disabled || !!(old && labelChanged)}
-                onClick={() => check('prefer')}
-              >
-                <Star size={16} />
-                Make preferred
-              </button>
-            )}
-            <button onClick={finish}>Discard</button>
-          </div>
-        </>
+      {scanning && (
+        <Sheet title="Scan barcode" close={() => setScanning(false)}>
+          <Scanner
+            onClose={() => setScanning(false)}
+            onCode={(value) => {
+              setScanning(false)
+              code(value)
+            }}
+          />
+        </Sheet>
+      )}
+      {updating && (
+        <Sheet title="Update product" close={() => setUpdating(false)}>
+          <p>Update one part of this product. The other saved details stay the same.</p>
+          <button
+            className="full secondary"
+            onClick={() => {
+              setUpdating(false)
+              check('label')
+            }}
+          >
+            Update product
+          </button>
+          <p>Keep the saved price of {old && packLabel(old, fx, true)} and its date.</p>
+          <button
+            className="full primary"
+            onClick={() => {
+              setUpdating(false)
+              check('price')
+            }}
+          >
+            {updatePrice}
+          </button>
+        </Sheet>
       )}
       {custom && (
         <Sheet title="New category" close={() => setCustom(false)}>

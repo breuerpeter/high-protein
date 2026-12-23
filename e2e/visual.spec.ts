@@ -30,6 +30,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
           expect(box!.y + box!.height).toBeLessThan(height - 66)
         }
         await page.screenshot({
+          animations: 'disabled',
           path: join(
             process.env.SCREENSHOTS ?? info.outputDir,
             [colorScheme, width, name].join('-') + '.png',
@@ -57,11 +58,15 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await review('edit')
     await price.fill('1.10')
     await review('comparison')
-    await page.locator('.thresholds summary').click()
-    await review('thresholds', '.thresholds')
-    await page.locator('.thresholds summary').click()
-    await page.locator('.direct summary').click()
-    await review('details', '.direct')
+    await button(page, 'Prices to beat').click()
+    await review('thresholds')
+    await button(page, 'Close').click()
+    await page.locator('.direct').click()
+    await review('details')
+    await button(page, 'Close').click()
+    await page.locator('.ranking').last().click()
+    await review('rankings')
+    await button(page, 'Close').click()
     await button(page, 'My Products').click()
     await review('collection')
     await button(page, 'Settings').click()
