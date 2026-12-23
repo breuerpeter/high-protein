@@ -4,7 +4,7 @@
 
 Drag the ruler on the opening example or tap the amount to type. **Add** opens the camera and also lets you type a barcode, search, enter a label or use an example. **My Products** opens your saved collection. Next time, the app opens on the last selected saved item.
 
-On a saved product, try a different price. Tap the undo arrow beside the amount to restore the saved price or the checkmark below it to review and confirm a change. **Edit** saves product details separately. To record that the saved price is still current, use **My Products → … → Checked today**.
+On a saved product, try a different price. Tap the undo arrow to restore the saved price or the checkmark below it to save the new price and date immediately. **Edit** lets you change the label separately or delete the product. To record that the saved price is still current, use **My Products → … → Checked today**.
 
 Install from the browser menu and open the app online once from its icon. Before changing devices, tap the Settings gear at the top right and choose **Export backup**. Restore with **Choose backup**.
 

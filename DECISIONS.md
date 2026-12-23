@@ -20,25 +20,28 @@ A sale is often temporary. Correcting a pack weight should not establish a new u
 | Intent | Contract |
 |---|---|
 | Try or reset | Keep the trial in memory. Reset restores the exact original amount and currency, including after a conversion. Keep the label, peer, favorite and date. |
-| Save price | Beside a changed amount, show a distinct Save and Reset with independent touch targets. Confirm the old and new amounts before replacing a saved price. Write only the amount, currency and date. Disable saving an invalid or unavailable amount. |
-| Edit details | Keep **Edit** in the same bottom position during trials. Omit the title pencil. Save details inside Edit. Keep an existing price, currency, date and any trial amount intact. Cancelling leaves the prior state. |
+| Save price | One tap on the checkmark writes the amount, currency and date only. Disable saving an invalid or unavailable amount. Block stale writes until the shopper reviews the conflict. |
+| Edit details | Keep **Edit** in the same bottom position during trials. Save details inside Edit. Keep the saved price, currency, date and trial intact. The close button cancels changes to a saved label. |
+| Delete a saved product | Place the trash action at the bottom right of Edit. Confirm before deleting the record, including any preference that points to it. |
 | Save a new item | A valid label and first price form one record. Show the pack, label summary and price together before the first save. A complete item can be saved directly from the dial. Use Edit for missing details. Opening an example, importing or scanning alone creates nothing. |
 | Choose a favorite | A star on a saved item only changes the category preference. It must never commit a trial. A first save as preferred requires a valid new item and explicit intent. |
 | Check an unchanged amount | Put **Checked today** with the dated amount in the saved item menu. Refresh the date alone. An unchanged amount never needs a prominent Confirm button. |
 
-**Why Reset above Save?** The lower action is closer to the thumb coming off the ruler. A stray tap on Save opens a review the shopper can cancel. Reset immediately discards the trial, so keep it farther from the ruler.
+**Why Reset above Save?** Keep the frequent save action closer to the thumb coming off the ruler. Both actions take effect immediately. Give them separate, generous touch targets so returning to the saved amount is deliberate.
 
-**Why a checkmark?** The design review favored the clarity of a small Save label. We chose the quieter checkmark for price changes so the amount stays prominent. The soft circle distinguishes it from the plain undo arrow. A checkmark can mean “finished typing”, so name both actions precisely for assistive technology and show the old and proposed amounts before committing. Spell out **Save** for a new product because it creates a whole record.
+**Why a checkmark?** The soft circle distinguishes the checkmark from the plain undo arrow while keeping the amount prominent. A checkmark can mean “finished typing”, so name both actions precisely for assistive technology. Spell out **Save** for a new product because it creates a whole record.
 
-A successful write is already complete. Announce success briefly and leave the dial editable, with the selected peer wherever still valid. Avoid a locked receipt and a second Done tap. For an update against the old saved price, make the old and new amounts clear and resume with the real saved benchmark. Report failures in place, keep the draft, and prevent duplicate submissions.
+**Why skip confirmation?** The shopper can already see the trial and saved amounts together. A second prompt repeats that choice. A mistaken tap can replace a price, so briefly announce the old → new amounts after success and keep the dial editable for corrections. Keep the selected peer wherever still valid. Report failures in place, keep the draft and prevent duplicate submissions. Confirm destructive actions such as deletion, backup replacement and collection reset.
 
-**Check.** Try €0.78 against €1.10, correct the name, then reset. The corrected name survives. The stored €1.10 and its date have never changed. Repeat and cancel the price overwrite, then accept it. Only acceptance changes the price and date. The next drag works immediately.
+**Check.** Try €0.78 against €1.10, correct the name, then reset. The corrected name survives. The stored €1.10 and its date have never changed. Repeat and tap the checkmark once. Expect brief €1.10 → €0.78 feedback, a new date and no prompt. The next drag works immediately.
 
 ## 3. Give product acquisition one entrance
 
 At a shelf the barcode is often in hand. **Add** retains the scanner symbol and starts the camera in one tap. The broader label makes room for name search, typed code, manual entry and examples, immediately available even if permission fails. Stop capture on a switch, match, dismissal or backgrounding. This choice favors scanning speed over avoiding a camera request when searching. Never start the camera at launch.
 
 **My Products** answers “what have I saved?” Limit it to local discovery and management. Remove duplicate paths to create, scan, search online or open Settings. Keep Settings directly reachable from the dial. An empty state may explain where to start. Buying a different size starts a distinct item via Add and must never copy the old identity or barcode. Reuse an existing barcode match. Protect a working comparison when adding a reference. A plain save makes a product available. The shopper chooses whether to compare against it temporarily or make it the category favorite.
+
+Keep draft actions with the offer. Reset ends a price trial. For a new item, offer **Discard offer** in Edit when closing would leave the draft active. When adding a usual product, give the shopper a way back to the held comparison. None of these actions belongs in My Products.
 
 **Check.** Deny camera access and complete a manual offer. Repeat offline with a known barcode. Reopening its record creates no duplicate. Both empty and populated collections have zero acquisition or settings shortcuts.
 
@@ -55,16 +58,18 @@ A winning pack price must save at least one increment for that portion. Changing
 When a finger is on the ruler, moving the content breaks the connection between movement and result. Keep the amount centered independently of its right-side controls. Reserve space for the caption, validation, symbol, money line and calorie/reference line. Use a common uppercase caption such as **SAVED** or **OFFER · SAVED €1.10**. Keep the date in price details and attribution in nutrition details.
 
 - A tie says **Same cost** and still gives the calorie comparison on the second line. Distinguish an unavailable comparison from a tie. Make a long reference available in full in details and to assistive technology.
-- Derive the arrow and panel from the same signed percentage against the same peer. Cobalt means neutral. Progress toward teal for savings and raspberry for higher cost, reaching full tint at 25%. Synchronize motion, respect reduced motion and adapt contrast on dark surfaces. Words and direction must work without color.
-- Allow a different layout at another viewport or zoom. Within a layout, changing the price alone must never move the ruler, verdict, threshold, ranks or navigation. Keep targets at least 44 CSS px and avoid clipping values.
+- Derive the arrow and panel from the same signed percentage against the same peer. Even the smallest meaningful saving should be obvious while dragging. Switch hue immediately with the verdict. Use cobalt for neutral, teal for savings and raspberry for a higher cost. Animate only intensity within each hue and reach full depth at 25%. Keep the two signals in sync, respect reduced motion and adapt contrast on dark surfaces. Words and direction must work without color.
+- Sorting changes the order of products. Keep the Balanced index in the existing **Head to head** table, where its reference is clear. Never insert an extra row on the dial.
+- Allow a different layout at another viewport or zoom. Within a layout, changing the price, ranking mode or connection must never move the ruler, verdict, threshold, ranks or navigation. Keep targets at least 44 CSS px and avoid clipping values.
 
 **Check.** With a €1.10 saved pack, alternate €0.78, €1.10, €1.11, €1.42, an empty field and an incomplete decimal. Compare positions and row heights in both themes from 320 px to desktop. The previous design moved the threshold 12 px at 390 px because the reset control grew the caption and the tie text changed line height.
 
 ## 6. Keep context, evidence and ownership separate
 
 - A category answers “what do I substitute?” A group helps find products. One favorite per category, even within the same group. Custom categories may have a group. Changing it affects filtering only. A temporary comparison never changes a favorite.
-- Preserve the label basis, original currency and date. Use dated cached ECB rates when necessary. A missing quote cannot create an invented price. Keep category estimates and confidence distinct from label facts. Explain DIAAS and leucine at their rows, allow overrides and keep unknowns explicit.
+- Preserve the label basis, original currency and date. Show converted prices in the same format as local prices. Keep the ECB source, date, cache status and retry in Settings. Use dated cached rates when necessary. A missing quote cannot create an invented price.
+- Keep category estimates and confidence distinct from label facts. Explain DIAAS and leucine at their rows, allow overrides and keep unknowns explicit.
 - A submitted lookup or unknown scan requests the product. Filter locally while typing, verify locally saved codes first and retain manual entry on failure. Keep the imported product credit once in Nutrition & sources. A price never comes from lookup.
-- An installed app must work in an aisle without reception. Keep the collection local, separate from the replaceable app cache. Offer backup and installation guidance in Settings. Use quiet readiness and actionable errors. Update automatically on a safe launch or idle return. A draft, open sheet, active save or other active session outranks a release.
+- An installed app must work in an aisle without reception. Keep the shopper’s visual reference points fixed when connectivity changes. A top-left Offline button, opposite the gear, explains what still works when tapped. Never add an offline or rates strip above the dial. Put setup recovery, backup and installation guidance in Settings. Keep the collection local, separate from the replaceable app cache. Update automatically on a safe launch or idle return. A draft, open sheet, active save or other active session outranks a release.
 
 **Check.** Export during a trial, close and reopen offline, scan a saved code and switch to a cached currency. Only committed records return. A release arriving during entry must not interrupt typing or rewrite the collection.
