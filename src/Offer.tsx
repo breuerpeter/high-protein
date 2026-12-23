@@ -106,6 +106,37 @@ function GroupPicker({ group, change }: { group?: FoodGroup; change: (group?: Fo
     </label>
   )
 }
+function OfferGrid({
+  change,
+  referenceId,
+  editing,
+  children,
+}: {
+  change: number
+  referenceId?: string
+  editing: boolean
+  children: ReactNode
+}) {
+  // A tie keeps the last directional shade for this offer and reference only.
+  const [last, remember] = useState({ referenceId, shade: 0 })
+  const previous = last.referenceId === referenceId ? last.shade : 0
+  const shade = Number.isFinite(change) && change !== 0 ? Math.max(-1, Math.min(1, change / 25)) : previous
+  if (!editing && (last.referenceId !== referenceId || last.shade !== shade)) {
+    remember({ referenceId, shade })
+  }
+  const tone = Number.isFinite(change) ? shade : 0
+  return (
+    <div
+      className="offer-grid"
+      data-tone={tone < 0 ? 'teal' : tone > 0 ? 'raspberry' : 'cobalt'}
+      style={{ '--dial-depth': Math.abs(tone) } as CSSProperties}
+      inert={editing}
+      aria-hidden={editing || undefined}
+    >
+      {children}
+    </div>
+  )
+}
 export default function Offer({
   draft: d,
   problem,
@@ -319,10 +350,7 @@ export default function Offer({
   const includesCustom = d.custom && !snapshot.categories.some((c) => c.id === d.custom?.id)
   const categories = includesCustom ? [...snapshot.categories, d.custom!] : snapshot.categories
   const reference = referenceFor(snapshot, p, d.peer)
-  const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : 0
-  // Switch hue with the verdict. Only the depth of that hue interpolates.
-  const direction = change < 0 ? 'cheaper' : change > 0 ? 'dearer' : 'equal'
-  const depth = Number.isFinite(change) ? Math.min(1, Math.abs(change) / 25) : 0
+  const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : NaN
   const limit =
     reference && unit === fx.currency ? threshold(p, reference, fx, settings.targetGrams).max : undefined
   const placeholder = digits ? '0.00' : '0'
@@ -410,13 +438,7 @@ export default function Offer({
   return (
     <>
       {!editing && problem}
-      <div
-        className="offer-grid"
-        data-cost={direction}
-        style={{ '--dial-depth': depth } as CSSProperties}
-        inert={editing}
-        aria-hidden={editing || undefined}
-      >
+      <OfferGrid change={change} referenceId={reference?.id} editing={editing}>
         <div className="offer-body">
           <div className="dial">
             {editing ? (
@@ -548,7 +570,7 @@ export default function Offer({
           )}
           {!editing && actions}
         </div>
-      </div>
+      </OfferGrid>
       {editing && (
         <Sheet title={!p.name || loading ? heading : 'Edit label'} close={closeLabel}>
           {problem}

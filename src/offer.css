@@ -42,19 +42,19 @@
   display: flex;
   flex-direction: column;
 }
-[data-cost='cheaper'] {
+[data-tone='teal'] {
   --near: #006e77;
   --far: #004952;
 }
-[data-cost='dearer'] {
+[data-tone='raspberry'] {
   --near: #bb105e;
   --far: #85083b;
 }
-[data-cost='cheaper'] .dial {
+[data-tone='teal'] .dial {
   background: linear-gradient(154deg, #007370, var(--near) 46%, #006080);
   --deep: linear-gradient(154deg, #005854, var(--far) 46%, #003849);
 }
-[data-cost='dearer'] .dial {
+[data-tone='raspberry'] .dial {
   background: linear-gradient(154deg, #c41b5d, var(--near) 46%, #a51068);
   --deep: linear-gradient(154deg, #9e0a40, var(--far) 46%, #6f0331);
 }

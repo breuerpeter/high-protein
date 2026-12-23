@@ -47,7 +47,7 @@ Keep draft actions with the offer. Reset ends a price trial. For a new item, off
 
 ## 4. Use a single definition of a meaningful saving
 
-A shopper cannot act on a fraction of a displayed monetary unit. Compare the **unrounded costs for the selected protein portion** after conversion. A gap strictly below one currency increment in either direction is a tie. Exactly one increment counts. This rule governs the headline, details, arrow, color, cost ranks, ruler marker and every winning price. Keep original amounts, conversion factors and independent calorie and Balanced calculations precise.
+A shopper cannot act on a fraction of a displayed monetary unit. Compare the **unrounded costs for the selected protein portion** after conversion. A gap strictly below one currency increment in either direction is a tie. Exactly one increment counts. This rule governs the headline, details, comparison symbol, cost ranks, ruler marker and every winning price. Keep original amounts, conversion factors and independent calorie and Balanced calculations precise.
 
 A winning pack price must save at least one increment for that portion. Changing the portion or currency can therefore change a tie or a winning price. Preserve exact ordering and count products at least one increment cheaper to rank each item. Never chain near-ties together. Costs of €0.500, €0.507 and €0.514 rank 1, 1, 2. Explain the tolerance in details when two rounded values appear to disagree with the verdict.
 
@@ -58,7 +58,8 @@ A winning pack price must save at least one increment for that portion. Changing
 When a finger is on the ruler, moving the content breaks the connection between movement and result. Keep the amount centered independently of its right-side controls. Reserve space for the caption, validation, symbol, money line and calorie/reference line. Use a common uppercase caption such as **SAVED** or **OFFER · SAVED €1.10**. Keep the date in price details and attribution in nutrition details.
 
 - A tie says **Same cost** and still gives the calorie comparison on the second line. Distinguish an unavailable comparison from a tie. Make a long reference available in full in details and to assistive technology.
-- Derive the arrow and panel from the same signed percentage against the same peer. Even the smallest meaningful saving should be obvious while dragging. Switch hue immediately with the verdict. Use cobalt for neutral, teal for savings and raspberry for a higher cost. Animate only intensity within each hue and reach full depth at 25%. Keep the two signals in sync, respect reduced motion and adapt contrast on dark surfaces. Words and direction must work without color.
+- A drag from cheaper to dearer should change hue once. The dial and equals sign hold the last teal (cheaper) or raspberry (dearer) shade through the entire tie. Switch hue immediately when the opposite verdict appears. Start a fresh tie in cobalt until the first saving or higher cost. Keep the shade in memory only for the current product and reference. An unavailable comparison stays neutral.
+- For a saving or higher cost, shade the dial and arrow together using the absolute percentage difference, reaching full depth at 25%. Animate only intensity, respect reduced motion and adapt contrast on dark surfaces. The words and symbol must work without color.
 - Sorting changes the order of products. Keep the Balanced index in the existing **Head to head** table, where its reference is clear. Never insert an extra row on the dial.
 - Allow a different layout at another viewport or zoom. Within a layout, changing the price, ranking mode or connection must never move the ruler, verdict, threshold, ranks or navigation. Keep targets at least 44 CSS px and avoid clipping values.
 

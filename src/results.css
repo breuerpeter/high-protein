@@ -105,11 +105,11 @@
   stroke-width: 2.1;
 }
 @media (prefers-color-scheme: dark) {
-  [data-cost='cheaper'] .result-verdict svg {
+  [data-tone='teal'] .result-verdict svg {
     --near: #59cabe;
     --far: #76ffeb;
   }
-  [data-cost='dearer'] .result-verdict svg {
+  [data-tone='raspberry'] .result-verdict svg {
     --near: #ff78a5;
     --far: #ffc1d6;
   }
