@@ -4,7 +4,7 @@
 
 proteinz is a phone-first, English-language progressive web app (PWA) for people comparing protein sources in a supermarket or online. For the same amount of protein, show the cost, calories and amount of food, how the offer compares with the shopper's preferred product, and where it ranks among their saved products. The shopper can walk away without saving anything.
 
-This document describes the installed app and its acceptance cases. The [starter catalog](src/catalog.json) is part of the specification. See [operations](OPERATIONS.md) for running, testing and releasing the app.
+Start with the [product and interaction decisions](DECISIONS.md) to understand the shopper's goals and the trade-offs behind each flow. This specification gives the worked prices, behavior and acceptance checks. The [starter catalog](src/catalog.json) is part of it. See [operations](OPERATIONS.md) for running, testing and releasing the app.
 
 **Product principles, in priority order**
 
@@ -16,30 +16,30 @@ This document describes the installed app and its acceptance cases. The [starter
 
 ## 1. Start here — the acceptance scenario
 
-A shopper has saved three products. Their preferred Skyr is ja! Skyr Natur (€1.29 for 500 g). They also have Arla Der Cremige and ja! low-fat quark. In the shop they see Arla Skyr Natur for €1.10. They scan it or choose it from search, review the label, and enter **€1.10**. The result appears immediately. Saving is optional.
+A shopper has saved three products. Their preferred Skyr is ja! Skyr Natur (€1.29 for 500 g). They also have Arla Der Cremige and ja! low-fat quark. In the shop they see Arla Skyr Natur for €1.10. They tap **Add**, scan or search, review the label, and enter **€1.10**. The result appears immediately. Saving is optional.
 
 The default currency is EUR. This example uses p01, p03 and p04 as the saved collection and p02 as the candidate.
 
 ```text
-                  Arla Skyr Natur ✎
+                  Arla Skyr Natur
          450 g pack · 11 g protein, 63 kcal / 100 g
-                       €1.10
+                       €1.10                   [Save]
                       OFFER
              1.00        ▼        1.20
 
 25 g protein ▾               €0.56   143 kcal   227 g  ›
 €0.05 cheaper
 10 fewer kcal vs ★ ja! Skyr Natur                     ›
-Price to beat                           €1.20 or less  ›
+Price to beat                           €1.18 or less  ›
 
 Rankings                                    By cost ▾
 Skyr ›                          All products ›
 1 of 3                          2 of 4
 
-[My Products] [Settings] [★] [✓ Save] [Scan]
+[My Products] [Settings] [★] [Edit] [Add]
 ```
 
-The sketch spells out the icon controls. Explain the trade-off in plain English before showing a score. A different price updates the entire result in place. The amount is a comparison unit.
+The sketch spells out the icon controls for a new offer after using Add. An existing item has separate price actions for saving a change and resetting a trial. Explain the trade-off in plain English before showing a score. A different price updates the entire result in place.
 
 **Usability target**
 
@@ -47,13 +47,14 @@ A recognized item takes one scan or search, one price entry and no Save tap to e
 
 ### Try several prices in the same field
 
-With the same three saved products, type the following prices for the same 450 g candidate. These are successive edits, not saved scenarios. The ranks below are by cost.
+With the same three saved products, type the following prices for the same 450 g candidate. Each edit stays in memory. Cost ranks count products that cost at least one cent less for 25 g protein.
 
 | Offer | Cost for 25 g protein | Skyr | All products | What changes |
 |---|---:|---:|---:|---|
 | €1.99 | €1.01 | 2 of 3 | 3 of 4 | More expensive than the preferred Skyr |
 | €1.10 | €0.56 | 1 of 3 | 2 of 4 | Beats the preferred Skyr. Quark still costs less. |
-| €0.99 | €0.50 | 1 of 3 | 1 of 4 | Beats quark by less than €0.01 per 25 g, despite equal rounded costs |
+| €0.99 | €0.50 | 1 of 3 | 1 of 4 | Ties quark for first. The €0.00424… gap is below one cent. |
+| €0.97 | €0.49 | 1 of 3 | 1 of 4 | Beats quark by at least one cent per 25 g. |
 
 The candidate always supplies 25 g of protein in about 227 g of food at 143 kcal. Its price thresholds stay fixed while its current position and the gap to each threshold change. Discarding any attempt leaves the saved products, prices, dates and favorites untouched.
 
@@ -80,33 +81,49 @@ Design for a supermarket aisle with no signal or an unreliable connection. The s
 
 ### Vernier interaction model
 
-Use the [original Vernier HTML](https://github.com/breuerpeter/proteinz/blob/ee22d76fe88336581cb0f9a2671fba35cc4e009b/designs/vernier/index.html) as the visual reference. Preserve its typography, spacing, dial layout, lime pointer, results and sheet layouts. The production calculation, storage and offline requirements below apply. See [visual checks](OPERATIONS.md#vernier-ui-checks).
+Use the [original Vernier HTML](https://github.com/breuerpeter/proteinz/blob/ee22d76fe88336581cb0f9a2671fba35cc4e009b/designs/vernier/index.html) as a visual reference for typography, spacing, dial, lime pointer, results and sheets. Follow the [shopper decisions](DECISIONS.md) and this specification wherever the prototype differs. See [visual checks](OPERATIONS.md#vernier-ui-checks).
 
 - Keep **proteinz** lowercase in the title and installation metadata. Use the ruler icon for the tab and home screen. Omit the header, wordmark, logo and price nudge buttons.
-- Keep the offer on screen. Tap its name to edit the label in a sheet. Tap the equal-protein amounts below the ruler for Nutrition & sources, the verdict for Head to head or the threshold for Prices to beat. Sheets open from the bottom on phones and center on wider screens.
+- Keep the offer on screen. **Edit** opens the label editor. Leave the product title free of controls. Tap the equal-protein amounts below the ruler for Nutrition & sources, the verdict for Head to head or the threshold for Prices to beat. Sheets open from the bottom on phones and center on wider screens.
 - Give the money difference the largest type after the price. Keep the calorie difference and named reference immediately below it. Use text and a directional arrow for gains and losses. Keep the threshold row and both rank columns in place even when a value is unavailable.
-- Use one bottom row for My Products, Settings, preferred star, a check with **Save**, **Update** or **Confirm**, and Scan. In the Add product flow the first control returns to Compare. A saved receipt replaces the save and star controls with Done.
-- Closing My Products, Settings or Scan preserves the offer and its selected peer. Confirm before replacing an edited offer. Put **Discard offer** in My Products or the editor, outside the main comparison.
+- Use one bottom row for My Products, Settings, preferred star, **Edit** and **Add**. Edit stays in reach when a shopper is trying a different price. Keep price actions beside the amount. Avoid a second navigation row in the editor.
+- Closing My Products, Settings or Add preserves the offer and its selected peer. Confirm before replacing an edited offer. Keep **Discard offer** off the main comparison, available in My Products or the editor.
 
 ### Launch and product selection
 
-- Open directly on the dial with the keyboard closed. An empty collection shows **Example offer** with Arla Skyr Natur at €1.10 and three sample peers from the worked example. The ruler, target, thresholds and rankings work. Keep the sample peers and favorite in memory, separate from My Products, backups and personal rankings. Saving the offer adds just the candidate. A new search selection or scan uses the actual collection.
+- Open directly on the dial with the keyboard closed. An empty collection shows **Example offer** with Arla Skyr Natur at €1.10 and three sample peers from the worked example. The ruler, target, thresholds and rankings work. Keep the example isolated from personal products, preferences and backups. To keep the candidate, choose **Add → Use this example**. Carry the trial amount into a new unsaved draft against the real collection. The example itself cannot create records or set a personal favorite.
 - With personal products, reopen the last selected or saved product at its confirmed price. If its ID is unavailable, use the last item in the collection. Remember only the saved ID in `localStorage` under `proteinz.lastProduct`. Never restore a draft amount, unsaved label or temporary peer from a previous launch.
-- **Scan** opens the camera with typed barcode, search and manual alternatives. **My Products** offers direct access to saved items, Scan, Manual, **Search products** and **Add product**. Search products opens **Compare another**. Keep the dial behind the picker.
+- **Add** is the only entrance for a new product. Keep the scanner icon and accessible name **Add product**. A tap opens the camera and also offers a barcode field, **Search products**, **Enter manually** and **Browse 33 examples**. Keep those alternatives usable during permission requests, after denial and offline. Stop the camera when leaving capture. My Products, ranking and threshold views never start a second acquisition flow.
 - Search the local collection and starter catalog immediately. Label results “Saved” or “Starter” and combine known duplicates. Show name, brand, size and category so variants are distinguishable. Submit a name with Enter or the arrow to include online results alongside local ones. A user shopping on the same phone can paste the product name or barcode.
-- Selecting a result creates a **temporary candidate**. Focus the numeric price field for a complete label. Show pack size, protein and kcal per 100 g under the name and the category above its rank. A starter chosen from search starts with a blank offer and a separate example price.
-- Reuse the label editor for scans, imports and manual input. **Apply label** and **Enter price** return to the dial with the draft intact. Neither saves a product. Require a name only when saving. Confirm before closing an incomplete edited label.
-- **Browse 33 examples** opens the sortable starter catalog. On an offer without a reference, show the cost per target or “Enter a price”. **Add your usual product** lets the shopper save a reference without losing the offer.
+- Selecting a result creates a **temporary candidate** or reopens its saved match. Focus the numeric price field for a complete label. Show pack size, protein and kcal per 100 g under the name and the category above its rank. A starter chosen from search or the sortable examples starts with a blank offer and a separate example price.
+- For a saved product, **Add → Copy as new size** starts an independent draft. Keep the per-100 g label, basis and individual quality corrections. Review the usable weight and enter a new price before saving. Keep the original record intact. Never inherit its ID, barcode, starter link, price confirmation or preference.
+- On a real offer without a reference, show the cost per target or “Enter a price”. During an active comparison, **Add → Add your usual product** holds the working offer while the shopper supplies a reference. Saving or cancelling the reference returns to the held offer with its trial amount and valid peer intact. Only an explicit save adds a record. A plain Save makes the new item available for comparison. It never picks a peer or changes a preference. Without an existing reference, offer **Choose preferred** for same-category choices or let the shopper select a temporary peer in Rankings. **Make preferred** sets the new reference for that category unless an explicit peer is still selected.
 
 ### Live price simulation
 
-- Keep **Offer price** as the accessible field name and use the numeric keypad for the currency. Use one uppercase style for the entire caption. Show **SAVED** at the saved value and **OFFER · SAVED €1.29** when trying a different amount on that product. Select the value on focus and provide “Reset price”. Keep dates in **Prices to beat** and source links in **Nutrition & sources**. For a new item, start blank with **OFFER** and keep any catalog price separate.
+- Keep **Offer price** as the accessible field name and use the numeric keypad for the currency. Announce the example or saved context. Use one uppercase style for the entire caption. Show **SAVED** at the saved value and **OFFER · SAVED €1.29** when trying a different amount on that product. Select the value on focus. Keep dates in **Prices to beat** and source links in **Nutrition & sources**. For a new item, start blank with **OFFER** unless the shopper explicitly uses the current example.
 - Type the amount, drag the ruler left to raise it or right to lower it, or tap a graduation. Keep the pointer fixed and mark the last winning price when it is on the scale. Omit plus and minus buttons. A tick and an arrow key change the amount by one currency increment. Page Up and Page Down move ten. A vertical scroll leaves the price alone. A cancelled drag restores the original text, currency and draft state.
-- For a starter chosen from search, center the blank offer’s ruler on its example price if available. Leave the offer unpriced until explicit input. Never substitute an example for an incomplete amount. Without a valid amount or an example, show an inactive ruler. Tap a winning row in **Prices to beat** to try its price in the draft. The receipt is read-only.
+- For a starter chosen from search, center the blank offer’s ruler on its example price if available. Leave the offer unpriced until explicit input. Never substitute an example for an incomplete amount. Without a valid amount or an example, show an inactive ruler. Tap a winning row in **Prices to beat** to try its price in the draft.
 - Enter the effective total paid for the usable pack after discounts, including any shipping cost the shopper chooses to allocate. For a multipack use the full deal price and total usable grams. Do not add coupon, shipping or basket calculators.
-- Every valid price change updates the candidate cost, protein per unit of currency, money deltas, price gaps, verdict, relative score and both rankings immediately in memory. Respect the active sort. No submit, blur, network request, rescan or durable write. A price-only change cannot affect calories, food mass, quality or the calorie ranking. Price thresholds depend on pack composition and the reference, so only their gaps change.
-- Preserve focus, caret position, keyboard, selected peer and scroll position. Avoid moving the input when ranks reorder. Accept both 1,10 and 1.10. Preserve partially typed text. For an empty, zero, negative, malformed or unfinished amount, hide stale price-dependent results and disable saving. Leave label-based metrics and valid price thresholds visible. Format to the selected precision after editing.
-- **Discard** drops the draft immediately. **Save product** sets a new reference price. Only an explicit price update can replace an existing saved price. Changing a favorite or correcting a label must not silently convert a temporary offer into a regular price. If a preference change would also save an offer, show the proposed amount and require explicit acceptance or allow keeping the old price.
+- Every valid price change updates the candidate cost, protein per unit of currency, money deltas, price gaps, verdict, relative score and both rankings immediately in memory. Respect the active sort. No submit, blur, network request, rescan or durable write. A price-only change cannot affect calories, food mass, quality or the calorie ranking. For fixed labels, reference, portion and exchange rates, changing the candidate price only changes its gap to each winning maximum.
+- Preserve focus, caret position, keyboard, selected peer and scroll position. Avoid moving the input when ranks reorder. Accept both 1,10 and 1.10. Preserve partially typed text. For an empty, zero, negative, malformed or unfinished amount, hide stale price-dependent results and disable saving that price. Leave label-based metrics and valid price thresholds visible. Format to the selected precision after editing.
+
+### What changes the collection
+
+Keep [trying, saving and checking](DECISIONS.md#2-separate-trying-a-price-maintaining-a-label-and-checking-a-date) separate. Explain exactly what each action will write. Keep action names available to assistive technology.
+
+| Action | Required behavior |
+|---|---|
+| Enter price or Apply label | Use one editor for new scans, imports and manual items. The shopper can enter a first price here or continue to the dial. Enter price and Apply label both return to the unsaved draft. Require a name only to save. Confirm before discarding an incomplete edited label. |
+| Save product | For a new item, save the valid label and first price together. Never silently commit a scan, search, starter, trial or sample peer. |
+| Save details | For an existing item, keep the offer field out of Edit. Commit corrected details inside the editor, leaving the saved amount, currency, date and current trial intact. Cancel returns to the prior state. |
+| Save price | To the right of a changed price, offer Save and Reset as separate controls. Confirm the old and proposed amounts, including currencies, before replacing the amount, currency and date only. Declining preserves the trial. Never save an invisible converted price. |
+| Reset price | Restore the saved amount in its original currency without a write. Preserve label, date, preference and selected peer. Remain available for an unfinished or cleared trial. |
+| Make preferred | For an existing item, change only its category preference, even during a trial. Explicitly making a valid new item preferred saves it and sets the preference atomically. |
+| Checked today | In the saved product menu, refresh the date of the stored price alone. An unchanged amount needs no primary confirmation action. |
+| Discard | Drop the draft and preserve all committed changes. When adding a usual product, return to the held offer. |
+
+After a successful write, acknowledge it briefly and leave the comparison editable. Use the actual saved benchmark and keep a selected peer when still valid. Avoid a locked receipt or a separate Done tap. Prevent duplicate writes. If saving fails, keep the draft available for correction or retry.
 
 ### Result — inside Compare
 
@@ -114,7 +131,7 @@ Keep the offer price editable. Show a single protein target control, default 25 
 
 | Scope | Always visible when available | On expansion |
 |---|---|---|
-| Preferred | Name of the category favorite, cost and calorie differences, and highest cheaper pack price | Side-by-side pack, cost, kcal, food mass, relative differences, quality and exact price parity if attainable in the selected currency |
+| Preferred | Name of the category favorite, cost and calorie differences, and highest winning pack price | Side-by-side pack, cost, kcal, food mass, relative differences, quality and exact price parity if attainable in the selected currency |
 | Category | Candidate's rank among every saved product in its category plus the candidate | Sorted peers, candidate highlighted, preferred marked, leader and gaps |
 | Entire collection | Candidate's rank across every saved product plus the candidate | Same comparison across categories, retaining category and weight basis |
 
@@ -128,22 +145,20 @@ Use one short verdict with the reference name and absolute differences for equal
 | Cheaper and more kcal | “Save €0.24 for 38 extra kcal” |
 | Dearer and fewer kcal | “Pay €0.17 more for 37 fewer kcal” |
 | Dearer and more kcal | “€0.08 more · 12 extra kcal” |
-| Equal on one measure | Name the difference on the other and state which measure is equal. |
-| Both differences below display precision | “Similar value” when absolute cost gap is below €0.01 and absolute energy gap below 1 kcal. Show exact equality as “Same cost and calories”. |
+| Equal cost | “Same cost” above “10 fewer kcal vs [reference]” or “Same calories vs [reference]”. |
+| Equal calories | Show the cost difference and “Same calories vs [reference]”. |
 
-Use unrounded differences and give exact equality and then “Similar value” priority over the sign cases. Preserve direction for tiny gaps in details with “less than €0.01” or “less than 1 kcal”. The summary never changes ranks or thresholds. Quality influences only the optional Balanced calculation. Avoid health claims and blanket purchase recommendations.
-
-Keep the action names “Save product”, “Make preferred” and “Discard” available to assistive technology. For a new item, Make preferred saves it and sets the category favorite in one atomic operation. For existing items, confirm the previous and proposed amounts before updating the price. When both the label and amount changed, **Update** offers two explicit choices. **Update product** keeps the saved amount and date. **Update saved price** keeps the saved label. Retain the pre-save comparison until dismissed, clearly marked, and prevent double submission.
+Use the [one-increment rule](#4-calculation-contract) on the unrounded costs for the selected portion. Keep the calorie comparison independent, including differences below 1 kcal. Use “Same cost” throughout a monetary tie and avoid directional claims or percentages that suggest a winner. In details, explain why the two individually rounded costs can look different. Missing prices, incomplete input or unavailable conversion rates do not imply a tie. Quality influences only the optional Balanced calculation. Avoid health claims and blanket purchase recommendations.
 
 ### My Products
 
 Show only products the shopper explicitly saved. Provide local search, one filter menu for category or broader food group, the same sort modes and a compact result per product. Show the reference price and the date the shopper last confirmed it. For missing dates show “Date unknown”. Keep all variants available, including several in one category. One tap checks a different price as a draft. Provide edit, make/unset preferred and confirmed delete. Deleting or moving a preferred item clears its old preference. Never promote another product automatically. Use one editor shared with Compare.
 
-**Add product** opens the same search, scan, typed barcode, manual and starter choices as Compare. Show one Add product action in both the empty and populated collection. Show local search and filters only when there are saved products. Cancel from the picker or choose Discard or Done from the editor to return to the collection. An ongoing comparison and any unfinished usual product survive this flow. Opening a saved code reuses that product.
+The empty state can explain where to start. Show local search and filters only when there are saved products. The **Manage** menu on a saved item provides **Checked today** with the stored amount and date, plus edit and delete. Neither empty nor populated My Products offers acquisition, online search or Settings shortcuts.
 
 ### Categories, food groups and preferences
 
-Choose **Edit label → Category** on any offer or **My Products → … → Edit product**. A product belongs to one category. Choose **+ New category** for a new name. A custom category starts with unknown quality and an optional food group. Save the product to keep the category. Changing a product’s category loads the new weight basis and quality defaults. A group-only change preserves those inputs.
+Choose **Edit → Category** on a real offer or edit a saved product via its menu in My Products. A product belongs to one category. Choose **+ New category** for a new name. A custom category starts with unknown quality and an optional food group. Save the details or new product to keep the category. Changing a product’s category loads the new weight basis and quality defaults. A group-only change preserves those inputs.
 
 A star sets one preferred product per category. A second star in that category replaces its favorite. A Skyr and a low-fat quark can both be preferred in Dairy. The default head-to-head comparison uses the candidate’s category. A temporary peer selection never moves a star.
 
@@ -166,21 +181,23 @@ Keep the target on the comparison screen. Settings contains Currency, Balanced r
 
 ### Visual requirements
 
-The price panel follows the same reference as the verdict. Use cobalt at equal cost or without a usable comparison. Blend toward teal for savings and raspberry for higher costs, reaching full color at a 25% difference in either direction. Calculate the percentage from the unrounded costs for equal protein, relative to the reference. Changing the ranking method or protein target leaves the color intact. Ease color changes over 180 ms unless reduced motion is enabled. Keep the written verdict, lime needle and neutral results with quiet dividers.
+Use one signed percentage against the selected reference to drive both the price panel and the directional arrow. A [cost tie](#4-calculation-contract) uses neutral cobalt and no directional claim. Missing comparisons also stay neutral, with a different message. Blend toward teal for savings and raspberry for higher costs, reaching full color at 25% in either direction. A change of protein target can move the offer into or out of a tie. Changing sort alone cannot. Keep the arrow legible on light and dark surfaces. Ease both colors over 180 ms together and skip the transition when reduced motion is enabled. Keep the written verdict, lime needle and neutral results with quiet dividers.
+
+Keep the amount centered independently of Save and Reset. Stack the two controls to its right with distinct touch targets of at least 44 × 44 CSS px. Keep them clear of the amount and ruler even with long currency codes. Reserve space for the caption, validation and comparison symbol. Use stable lines for the money verdict and the calorie comparison with the named reference. Make the full reference available in details and to assistive technology. At any given viewport and zoom, changing the price alone must preserve the positions and heights of the ruler, verdict, threshold, ranks and bottom controls, including at ties and during invalid input.
 
 Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Show the trade-off, price threshold and both ranks together, without three dashboards. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
 
 **Phone interaction budget**
 
-Start scanning, save or make preferred in one tap from the dial, excluding typing, system prompts and overwrite confirmation. Allow two taps to select a saved item or discard an offer through My Products. At 390 × 844 CSS px with the keyboard dismissed and standard text size, fit the editable price, target metrics, preferred comparison, primary threshold, both ranks and action row before scrolling. With the keyboard open prioritize the price, live cost delta and threshold. Keep other results reachable. Verify with a real phone.
+Start scanning via Add, open Edit, initiate a valid save or change a favorite in one tap from the dial, excluding typing, system prompts and overwrite confirmation. Allow two taps to select a saved item or discard an offer through My Products. At 390 × 844 CSS px with the keyboard dismissed and standard text size, fit the editable price, target metrics, preferred comparison, primary threshold, both ranks and action row before scrolling. With the keyboard open prioritize the price, live cost delta and threshold. Keep other results reachable. Verify with a real phone.
 
 ## 3. What counts as a comparison
 
 - **Starter catalog** includes 33 example products in 13 categories, read-only and available offline. Suggested labels and prices can age. Keep these records separate from personal data. Catalog updates must never overwrite saved prices or nutrition.
-- **My Products** includes every saved package variant, including manually entered and scanned items. Store one reference price per variant. Set priceConfirmedAt to the UTC time when the shopper explicitly saves or reconfirms that price. Merely viewing, simulating, editing another field or importing a backup never refreshes this date. A preferred item is a pointer to a saved product, at most one per category. Never require a particular item, brand or Skyr as a global reference.
+- **My Products** includes every saved package variant, including manually entered and scanned items. Store one reference price per variant. Set `priceConfirmedAt` to the UTC time of the first save, an accepted price overwrite or **Checked today**. Merely viewing, simulating, editing another field or importing a backup never refreshes this date. A preferred item is a pointer to a saved product, at most one per category. Never require a particular item, brand or Skyr as a global reference.
 - **Candidate** is one offer evaluated against an unchanged snapshot of the collection. Editing its price must never move the benchmark. If the underlying saved data changes elsewhere, refresh the snapshot and clearly flag the change before allowing a save.
-- Match using an explicit saved ID, then confirmed barcode or starter link. Preserve leading zeros. Never silently combine products because names are similar. If barcode and size conflict, ask whether this is a correction or a new variant. Use the same rule for multipacks.
-- For each ranked list, start with the relevant saved products, remove the candidate's existing saved ID if present, then insert the candidate exactly once. Calculate rank as one plus the count strictly better. Ties share rank (1, 1, 3), with stable ID order for display. Include the candidate in the denominator and label this once. Never count unrelated starter examples.
+- Match using an explicit saved ID, then confirmed barcode or starter link. Preserve leading zeros. Never silently combine products because names are similar. If barcode and size conflict, distinguish a correction to the same pack from a different variant. Start a new pack via **Add → Copy as new size**. Use the same rule for multipacks.
+- For each ranked list, start with the relevant saved products, remove the candidate's existing saved ID if present, then insert the candidate exactly once. Rank is one plus the count of products that beat that row under the active sort. For cost, count each product at least one display increment cheaper for the selected portion. Keep the exact cost order, using stable IDs to order identical costs. Include the candidate in the denominator and label this once. Never count unrelated starter examples.
 - If checking a deal on the favorite itself, direct comparison uses **its old saved price**. If checking another saved item, compare with the favorite and optionally show its own previous price in details. Changing category recalculates both the peer set and reference.
 - Offer “Choose preferred” when there are category peers without a favorite. Show a dash for each unavailable rank and explain why in its accessible description and sheet. Never show “1 of 1”. An empty category must not suppress the overall comparison. A saved item's old price remains available for a direct price check even if it is the only item.
 - Allow a simple new category name when none fits. Keep custom categories distinct by stable ID. Default to unknown quality until supplied. Never silently group unlike products into a scored catch-all.
@@ -196,37 +213,43 @@ calories    = K * T / P
 foodGrams   = 100 * T / P
 X           = packProtein / E       # g protein per unit of display currency
 Y           = 100 * P / K           # g protein per 100 kcal
-delta       = candidate - reference
-percent     = 100 * delta / reference
+rawDelta    = candidate - reference
+costDelta   = 0 if abs(rawDelta.cost) < increment else rawDelta.cost
+costPercent = 100 * costDelta / reference.cost
 ```
 
-Cost is proportional. Never round up to whole packs. Negative cost delta means savings. Calculate before rounding. Display currency to its supported precision, kcal and food grams to nearest whole, percentages and index to one decimal. Compare unrounded values using exact decimal ratios for price and energy ties. Balanced scores within 10⁻¹² of the larger utility, relative to that utility, tie.
+Cost is proportional. Never round up to whole packs. Calculate each difference from unrounded amounts after conversion, using exact decimal ratios. Apply the [meaningful saving rule](DECISIONS.md#4-use-a-single-definition-of-a-meaningful-saving) to the **cost for T grams of protein**. A negative costDelta means savings. Exactly one increment counts in either direction. Never classify a missing amount or rate as a tie. Keep the full original pack price even when the comparison is tied.
+
+Use this rule in the verdict, head-to-head difference and percentage, color, arrow, cost ranks, leader gaps, ruler and price thresholds. Sort by exact cost and count meaningful wins separately for each item. For example, €0.500, €0.507 and €0.514 rank 1, 1, 2. Only the first item beats the third by a cent. Grouping by adjacent gaps would incorrectly rank all three first.
+
+Display each currency to its supported precision. Round calorie and food quantities to whole units and percentages and index to one decimal. For a nonzero energy gap below 1 kcal, report “less than 1 kcal” with the direction. Only zero means “Same calories”. Calculate nonmonetary differences and percentages before rounding. Calorie ranking uses exact ratios. Balanced scores within 10⁻¹² of the larger utility, relative to that utility, tie.
 
 ### Currency and reference rates
 
 - Save the original amount, ISO currency and confirmation timestamp together. EUR is the default for new installations, legacy prices and examples. A change to **Settings → Currency** persists immediately. Convert prices, costs, gaps, parity and thresholds for display. Never rewrite a saved price or its date when switching currencies or refreshing rates.
 - Enter prices as positive integer hundredths in storage. JPY, KRW and ISK require whole amounts and use a step of 100 hundredths. The other supported currencies use a step of 1. Accept comma or period for decimals. See [the supported codes](src/money.ts).
-- When an existing price uses a different currency, show its approximate equivalent and its original amount in the editor. Editing starts a price in the displayed currency. Reset restores the exact original. A valid draft survives a switch in its original currency until edited. Finish a partial entry in its original unit, or clear it to start in the new unit.
+- When an existing price uses a different currency, make its approximate equivalent and original amount available in price details. Editing starts a price in the displayed currency. Reset restores the exact original. A valid draft survives a switch in its original currency until edited. Finish a partial entry in its original unit, or clear it to start in the new unit.
 - Use [Frankfurter’s free ECB feed](https://api.frankfurter.dev/v2/providers/ecb/rates) when a conversion is needed, including for EUR examples. Fetch the same public table for everyone. Send no price, identifier or collection. [ECB reference rates](https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html) normally change on business days. Display the source and observation date.
 - Use one validated observation date. Let R be the number of units for one EUR, with R(EUR) = 1. Convert with `E = (priceCents / 100) × R(display) / R(original)`. For the same currency use the original amount directly. Keep both rate factors through cost comparisons and thresholds. Round only for display. Use the same currency for all Balanced utilities in a comparison.
 - Cache public rates separately on the device. Refresh on launch when needed, on reconnect and when returning after an hour. During an outage show dated cached rates and allow retry. If a pair cannot be priced, keep the original price visible, mark dependent costs unavailable and suppress incomplete price rankings. Sort available rows first in My Products. Local entry, label edits, calories, same-currency calculations and saving remain available.
 
 ### Break-even prices — what is the most I should pay?
 
-Use **cost for equal protein**. Name the reference and the candidate pack size. Always show the threshold against the preferred product when available. Put the others behind a single **Prices to beat** disclosure in Compare. Show the preferred reference, cheapest saved item in the category and cheapest saved item overall first, deduplicated. Include remaining saved peers below in the same list. Use the unmodified saved snapshot, including the candidate's previous price if checking a sale. Exclude the temporary offer itself. Do not require a preferred product to use this list.
+Use **cost for equal protein**. Name the reference and the candidate pack size. Show the threshold against the same reference as the verdict, including a temporarily selected peer. Put the others behind a single **Prices to beat** disclosure in Compare. Show the preferred reference, cheapest saved item in the category and cheapest saved item overall first, deduplicated. Include remaining saved peers below in the same list. Use the unmodified saved snapshot, including the candidate's previous price if checking a sale. Exclude the temporary offer itself. Do not require a preferred product to use this list.
 
-For each saved reference R and candidate C, use their unrounded pack protein amounts. Express each pack price in increments of the display currency. For example, 1 EUR equals 100 cents and 1 JPY equals one increment. A converted reference can be a fractional increment.
+For saved reference R and candidate C, express prices in increments of the display currency. For example, 1 EUR equals 100 cents and 1 JPY equals one increment. A converted reference can be a fractional increment. One pack supplies `C.packProtein / T` portions. To save one increment per portion, subtract that many increments from the exact parity price before taking the floor.
 
 ```text
 parity = R.convertedIncrements * C.packProtein / R.packProtein
-maxNoMoreExpensive = floor(parity)
-maxStrictlyCheaper = ceil(parity) - 1
-reductionNeeded = 0 if C.convertedIncrements < parity else C.convertedIncrements - maxStrictlyCheaper
+winningLimit = parity - C.packProtein / T
+maxWinning = floor(winningLimit)
+reductionNeeded = 0 if C.convertedIncrements <= winningLimit else C.convertedIncrements - maxWinning
 ```
 
-- Calculate with scaled integers or exact decimal ratios. Never reverse-engineer a threshold from rounded target costs. When parity is an exact cent, distinguish a match from a win. At 129 cents say “Matches at €1.29. Cheaper at €1.28 or less.” For parity of 120.481… cents say “Cheaper at €1.20 or less.” If no positive price wins, say so. Do not show a negative or impossible suggested price.
-- When the offer exceeds the winning maximum, show the reduction required to beat the reference. At €1.21 vs a €1.20 winning maximum say “€0.01 less to beat it.” Otherwise indicate the offer already wins. Do not label a rounded-up price as a saving.
-- Each threshold is a **price for the candidate pack**, including when references have different sizes or categories. For example, p02 must cost at most €1.20 to beat p01 and €0.99 to beat p04. Recompute thresholds when candidate protein content, usable weight or reference changes. Changing T, price alone on the candidate, calories or score weights cannot move them.
+- Use exact ratios throughout. A valid winning price must be positive. When maxWinning is below one, report no positive winning price in that currency and omit impossible reductions and trial actions. Missing inputs or rates mean unavailable. A missing candidate price still permits a threshold if the pack and reference are known.
+- Distinguish exact parity, the wider range of ties and a win. With 53 g protein in both packs at T = 25 g, a €1.29 reference has exact parity at €1.29. The winning maximum is `floor(129 − 53/25)` = 126 cents. A price of €1.28 ties.
+- Compare the actual unrounded offer with winningLimit, including fractional converted increments. A winning offer needs no reduction. Otherwise show the reduction to the highest winning whole increment. If the required reduction is smaller than one increment after conversion, show the winning price alone. At €1.21 against a maximum of €1.18 say “€0.03 less to beat it.”
+- Each threshold is a **price for the candidate pack**. For p02 against p01, parity is `129 × 49.5 / 53` = 120.481… cents. At 25 g the maximum is `floor(120.481… − 49.5/25)` = 118 cents. At 50 g it is 119 cents. Recompute for changes to portion, pack protein, reference, currency or rates. A change to the candidate price alone, calories or score weights cannot move the threshold.
 - Keep the price comparison in one expandable list. Keep thresholds cost-only even when ranking by Calories or Balanced. Indicate the date of the saved price behind a threshold in the expanded view.
 
 ### Optional Balanced sort
@@ -241,9 +264,9 @@ relativeScore = 100 * utility(candidate) / utility(reference)
 
 Rank **all products by utility**, never by a mix of scores with different references. In the direct comparison only, display the optional relative index with the named reference at 100. Without a reference show the Balanced rank only. This preserves the order of the old model without depending on a particular Skyr. Explain that this is a preference index. Never cap DIAAS or interpret the score as a health rating.
 
-DIAAS is an estimate unless the exact product has documented evidence. With missing data use neutral Q = 1 and show “Unknown”. Confidence is a model input on 0–100. It pulls both low and high estimates toward neutral. Preserve per-product DIAAS and leucine overrides with separate confidences in Details. Show raw and adjusted DIAAS (100 × Q), leucine in mg/g protein and estimated grams at T (T × mg/g ÷ 1000), salt, fiber, grams of protein per pack, X, Y, a product link and import date when available. Leucine, salt, fiber and T never affect ranking. Avoid counting cost and calorie ratios twice.
+DIAAS is an estimate unless the exact product has documented evidence. With missing data use neutral Q = 1 and show “Unknown”. Confidence is a model input on 0–100. It pulls both low and high estimates toward neutral. Preserve per-product DIAAS and leucine overrides with separate confidences in Details. Show raw and adjusted DIAAS (100 × Q), leucine in mg/g protein and estimated grams at T (T × mg/g ÷ 1000), salt, fiber, grams of protein per pack, X, Y, a product link and import date when available. Leucine, salt and fiber never affect ranking. T has no effect on Balanced utility or calorie order. Avoid counting cost and calorie ratios twice.
 
-In **Nutrition & sources**, put the explanations next to DIAAS, its confidence, the adjusted value, leucine and its confidence. Explain where the estimates come from, the neutral fallback and which factors affect Balanced. Keep the table free of an introductory paragraph and per-field provenance list. Use **Edit label → More label fields** to change the product’s values.
+In **Nutrition & sources**, put the explanations next to DIAAS, its confidence, the adjusted value, leucine and its confidence. Explain where the estimates come from, the neutral fallback and which factors affect Balanced. Keep the table free of an introductory paragraph and per-field provenance list. Use **Edit → More label fields** to change the product’s values.
 
 ## 5. Capture and validate a product
 
@@ -259,8 +282,8 @@ Use the shortest path to an editable draft. The local path must work without the
 
 ### Open Food Facts lookup
 
-- **Scan locally.** Ask for rear-camera access only after a tap. Feature-detect BarcodeDetector and supported formats. Bundle a fallback decoder for EAN-8, EAN-13 and UPC-A. Validate GTIN check digits, allow typed GTIN-8/12/13/14, canonicalize to 14 digits for local matches, and preserve the original code. Stop all camera tracks on match, cancel, navigation and backgrounding. No frame uploads. Always allow manual entry.
-- **Look up submitted input.** An unknown valid scan or submitted code opens an editable draft immediately and starts online lookup if connected. Saved codes open locally. Typing always filters locally. Submitting a name in Compare another or the Add product picker also requests matching products. My Products and the starter catalog filter locally. No separate checkbox, consent record or confirmation prompt. Disambiguate by brand, name, size and barcode. Return up to ten at a time. Fetch nutrition only for the selected match.
+- **Scan locally.** Ask for rear-camera access when the shopper taps **Add**. Feature-detect BarcodeDetector and supported formats. Bundle a fallback decoder for EAN-8, EAN-13 and UPC-A. Validate GTIN check digits, allow typed GTIN-8/12/13/14, canonicalize to 14 digits for local matches, and preserve the original code. Stop all camera tracks on match, cancel, navigation and backgrounding. No frame uploads. Always allow manual entry.
+- **Look up submitted input.** An unknown valid scan or submitted code opens an editable draft immediately and starts online lookup if connected. Saved codes open locally. Typing always filters locally. Submitting a name in **Add → Search products** also requests matching products. My Products and the starter catalog filter locally. No separate checkbox, consent record or confirmation prompt. Disambiguate by brand, name, size and barcode. Return up to ten at a time. Fetch nutrition only for the selected match.
 - **One optional proxy.** Implement same-origin POST routes under /api/off/ for product and search using Cloudflare Pages Functions. Pass only the validated barcode or 2–80 character query and page. Allow only specific provider HTTPS endpoints and fixed fields. Do not accept user-supplied upstream URLs, log request bodies, or send prices, preferences or the collection. Use an identifying User-Agent with version and configured owner contact. Enforce timeouts, deduplicate scans, respect provider limits and Retry-After. Cancel stale requests.
 - **Provider contract.** Use the [official product guidance](https://openfoodfacts.github.io/openfoodfacts-server/api/ref-cheatsheet/). For codes use the provider’s expected representation with GET /api/v2/product/{code}.json. For free text use Search-a-licious with German and English preferences. Verify both operations before declaring online lookup ready. See [lookup configuration](LOOKUP.md).
 - **Map carefully.** Read code, product_name_de or product_name, brands, quantity, product_quantity, product_quantity_unit and categories_tags. From nutriments map proteins_100g, energy-kcal_100g, salt_100g, fiber_100g and available optional macros. If verified energy is only kJ, divide by 4.184 and label the conversion. Do not interpret a per-100-ml label as per 100 g. Do not infer net mass from volume, gross can weight, serving size or unclear multipacks. Require review of missing or conflicting data. Suggest the category and its quality estimates. Do not infer improved confidence from a barcode.
@@ -316,25 +339,27 @@ Implement with real data and functioning controls. Use the unchanged starter sna
 
 | Test | Required outcome |
 |---|---|
-| Empty collection | Launch on Example offer with 13 categories, 33 searchable examples and zero personal products. The worked ranks are illustrative. Selecting the same starter in search opens an empty price with dashes in both rank columns. Saving never copies the example peers. |
+| Empty collection | Launch on Example offer with 13 categories, 33 searchable examples and zero personal products. Adjust to €1.11, then choose Add → Use this example. Expect the same amount, zero sample peers, no automatic save and both ranks unavailable. Save only the candidate. On a fresh profile selecting the same starter through search starts with a blank price. |
 | Opening scenario | Save p01 as preferred, plus p03 and p04. Evaluate p02 at 110 cents for 25 g. Verify €0.56, 143 kcal, 227 g, savings of €0.05 and 10 kcal, cost ranks 1/3 and 2/4. Calorie ranks 1/3 and 1/4. With default weights the index vs p01 is 106.6. Discard leaves three items and the original preference. |
-| Price ruler | With the opening collection, moving p02 from €1.20 to €1.21 switches its cost ranks from 1/3 and 2/4 to 2/3 and 3/4. Both costs display €0.61. Tap, keyboard and drag must agree. Check one-yen increments, scroll, cancellation, a blank example and a locked receipt. |
+| Price ruler | With the opening collection at 25 g, €1.19 through €1.22 for p02 all tie p01, with “Same cost”, 10 fewer kcal, neutral color, Skyr rank 1/3 and overall rank 2/4. Both €1.20 and €1.21 display €0.61 per 25 g. At €1.23 expect €0.01 more, 2/3 and 3/4. Tap, keyboard and drag must agree. Check one-yen increments, scroll, cancellation, a blank example and immediate edits after a save. |
 | Navigation | Reach My Products and Settings from the bottom. Closing a sheet or cancelling a scan preserves the amount and peer. Discard clears the draft. Relaunch on the last selected saved item at its saved price, even after an unsaved price edit. |
-| Live edits | Replay €1.99 → €1.10 → €0.99 on p02 with the opening collection. Verify the table in section 1 on every keystroke that yields a valid amount. Balanced indices vs p01 are 84.1, 106.6 and 111.2. Check both separators. Clearing the field or typing `1,` suppresses stale cost output. Reset and discard leave the saved state and dates unchanged. No request, history entry or IndexedDB write occurs while typing. |
-| Multiple thresholds | For p02 vs p01, p03 and p04 expect winning maximums of €1.20, €2.56 and €0.99 per 450 g. At €1.10 the reduction needed to beat p04 is €0.11. The €0.99 case ranks first despite both rounded costs displaying €0.50. |
-| Online offer | Synthetic whey, 1,000 g, 80 g protein and 372 kcal per 100 g, compared to saved p01, p04 and p18. Try €25, €18.75 and €15. Expect €0.78, €0.59 and €0.47 per 25 g, cost ranks 3/4, 2/4 and 1/4. The maximums to beat p01, p04 and p18 remain €19.47, €16.13 and €39.36 per 1 kg pack. No preferred whey or category peers are required. |
+| Live edits | Replay €1.99 → €1.10 → €0.99 → €0.97 on p02 with the opening collection. Verify the table in section 1 on every keystroke that yields a valid amount. Balanced indices vs p01 are 84.1, 106.6, 111.2 and 112.1. Check both separators. Clearing the field or typing `1,` suppresses stale cost output. Discard leaves the saved state and dates unchanged. No request, history entry or IndexedDB write occurs while typing. |
+| Multiple thresholds | For p02 vs p01, p03 and p04 at 25 g expect winning maximums of €1.18, €2.54 and €0.97 per 450 g. At €1.10 the reduction needed to beat p04 is €0.13. At €0.99 the cost ranks are 1, 1, 3, 4. Tapping the €0.97 maximum must actually beat p04. |
+| Online offer | Synthetic whey, 1,000 g, 80 g protein and 372 kcal per 100 g, compared to saved p01, p04 and p18. Try €25, €18.75 and €15. Expect €0.78, €0.59 and €0.47 per 25 g, cost ranks 3/4, 2/4 and 1/4. Each pack contains 32 portions. The maximums to beat p01, p04 and p18 are €19.15, €15.81 and €39.04 per 1 kg pack. No preferred whey or category peers are required. |
 | Interaction and privacy | Verify tap budgets, price confirmation dates, tiny gaps, exact ties and both directions of trade-off. Group filters never change full-collection rank. A backup during simulation contains only the last committed products and prices. |
-| Price threshold | p01 contains 53 g protein, p02 contains 49.5 g. At €1.20 p02 is cheaper. At €1.21 it is dearer. For equal packs priced €1.29, equal cost is €1.29 and the winning maximum is €1.28. |
-| Sale on a saved favorite | Check p01 at €0.99 against its saved €1.29. The comparison still uses €1.29 and each ranking contains p01 once. Discard leaves the original price intact. Update changes it once. With no other Skyr, show the direct saving and no peer rank. |
-| Scope and ties | Two distinct identical offers share rank. Stable order survives rerender. Changing category changes the benchmark. Missing preferred, no category peers and missing quality each preserve meaningful remaining comparisons. Saving as preferred never deletes the previous favorite. |
-| Calculation integrity | Changing T from 25 to 50 doubles unrounded target metrics, with unchanged ranks and thresholds. For D = 144 and confidence 50, adjusted DIAAS is 120. For 64 it is 80. Check confidence endpoints, missing data and all-zero weights. Leucine edits never affect rankings. No Skyr required. |
+| Price threshold | p01 contains 53 g protein, p02 contains 49.5 g. At 25 g p02 wins at €1.18 and ties at €1.19. For two p01 packs, €1.29 matches exactly and €1.26 is the maximum winning price. Check a reference too cheap for any positive winning offer. |
+| Sale on a saved favorite | Check p01 at €0.99 against its saved €1.29. The comparison still uses €1.29 and each ranking contains p01 once. Declining a price overwrite keeps the trial. Discard preserves the saved price. Confirming the new amount updates it once. With no other Skyr, show the direct saving and no peer rank. |
+| Independent edits | Save Arla at €1.10 and try €0.78. Edit the name and save details. The trial remains €0.78. Reset restores €1.10 with the original date and corrected name. Star changes never commit a trial. Checked today updates the timestamp only. Failed writes preserve the draft. |
+| Stable comparison | For saved Arla at €1.10, try €0.78, €1.10, €1.11, €1.42, a blank and an unfinished decimal. Check two stable verdict lines, matching arrow and dial colors, distinct tie and unavailable states, and no movement of the controls or results. Test both themes, reduced motion and long reference names. |
+| Scope and ties | Two identical offers share rank with stable ordering. With 250 g protein per pack at T = 25 g, €5.00, €5.07 and €5.14 rank 1, 1, 2. €5.00 beats €5.10 by exactly one cent per portion. Changing category changes the benchmark. Missing preferred, no category peers and missing quality each preserve meaningful remaining comparisons. Saving as preferred never deletes the previous favorite. |
+| Calculation integrity | Changing T from 25 to 50 doubles unrounded target metrics. At €1.19 p02 switches from a tie to a win over p01 and the winning maximum rises from €1.18 to €1.19. Calorie and Balanced order stay fixed. For D = 144 and confidence 50, adjusted DIAAS is 120. For 64 it is 80. Check confidence endpoints, missing data and all-zero weights. Leucine edits never affect rankings. No Skyr required. |
 | Import | Test valid and invalid codes, camera denial and fallback, text results, stale responses, duplicates, unknown brands, missing values, 100 ml, kJ, drained mass and 429. p24 uses 150 g drained for 39 g protein. Preserve zero fiber on p17, unknown fiber on p01 and the salt bound on p21. No external prices or automatic writes. |
 | Offline and privacy | On both Android and iPhone, launch once online from the installed icon and verify readiness. Enable airplane mode, close the app fully, launch from the icon, scan a known saved barcode, scan an unknown code and enter its label, compare, save, close, reopen and rescan it. Verify the second scan matches locally. Restore a backup while still offline. Test two isolated profiles. Ensure no unauthorized network requests or draft leakage. Verify a failed restore and a failed update leave existing records intact. |
 | Real-device usability | Check desktop, Android Chrome and iPhone Safari/home-screen mode. Verify manual and scanned flows, camera cleanup, downloads, file selection and install steps. Include screenshots of the three-way result on a narrow phone and desktop. Document any untested platforms. |
-| Add product | Empty and populated collections both offer search, scanning, code entry, manual entry and examples. Completing or cancelling leaves the active comparison and usual product intact. |
+| Add product | Add opens the camera with typed barcode, search, manual entry and examples immediately available. Check denial, switching and cancellation. Copy as new size must preserve the original without reusing its identity. Save or cancel Add your usual product and expect the held comparison back. Empty and populated My Products omit creation and Settings shortcuts. |
 | Groups | Save two products in a new custom category, assign it to Dairy, remove the assignment and verify both move together. Preserve favorites, saved prices and overrides. Confirm a discarded group edit has no effect. |
 | Display and attribution | One target picker on the comparison screen. No redundant target in Settings. Installation instructions visible in browser mode. Quiet offline readiness, visible failure and retry. One linked credit after editing an imported item and opening Nutrition. Accessible row help. |
-| Exchange precision | At 1 EUR = 1.25 USD = 0.80 GBP, equal packs at €1.60, $2 and £1.28 tie. The winning dollar price is $1.99. Against €1.29, $1.61 is a strict win because exact parity is $1.6125. |
+| Exchange precision | At 1 EUR = 1.25 USD = 0.80 GBP, packs with 53 g protein at €1.60, $2 and £1.28 tie. At T = 25 g the winning dollar price is $1.97. Against €1.29, $1.61 ties because exact parity is $1.6125. The winning maximum is $1.59. For two packs with 50 g protein at ¥199 and ¥200, costs tie at 25 g. At 50 g the ¥199 pack wins by ¥1. |
 | Currency failure | Preserve original currency and date through switches, label changes, reset of a draft, backup and restore. Check offline cached rates, no cache, malformed rates, retry, yen increments and switching during partial input. No price entry generates a provider request. |
 | Updates and migration | Upgrade a previous collection in place. Verify readiness, retained products and stars, automatic idle update, late activation during typing, two open windows and recovery from failed downloads. |
 

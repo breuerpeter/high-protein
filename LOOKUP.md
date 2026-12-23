@@ -10,7 +10,9 @@ Scanning and matching saved barcodes stay on the device. Native detection requir
 
 ### Release check
 
-In Compare or My Products → Add product, type Skyr. Expect only local results and no network request. Press Search or tap the arrow. Expect one POST to `/api/off/search` with the query and page number, then up to ten results alongside local matches. The collection list and starter catalog always filter locally.
+From the dial, tap **Add**. Expect the camera and immediate access to typed barcode, search, manual entry and examples. Switch to **Search products**. Check that the camera stops. Repeat with access denied and verify the alternatives still work. The [acquisition decision](DECISIONS.md#3-give-product-acquisition-one-entrance) explains the camera-first choice.
+
+Type Skyr in **Search products**. Expect only local results and no lookup request. Press Search or tap the arrow. Expect one POST to `/api/off/search` with the query and page number, then up to ten results alongside local matches. My Products and the starter catalog always filter locally.
 
 Select a result, scan a barcode or submit a typed code. A saved match opens locally. For an unknown code, expect one POST to `/api/off/product` with just the code when online. The app opens an editable draft with an empty price. For a successful import, check for one linked Open Food Facts and ODbL credit in **Nutrition & sources** and none above the price. Check the original package. A real label can have inconsistent category tags or incomplete data. Offline, the form opens immediately for manual entry. Editing a field while a lookup runs cancels that lookup.
 
