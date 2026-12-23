@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { discard, openSearch } from './navigation'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -13,9 +14,12 @@ const field = (page: Page, label: string) => page.getByLabel(label, { exact: tru
 const product = 'Local Skyr'
 
 async function typeCode(page: Page) {
+  await openSearch(page)
   await button(page, 'Type barcode').click()
   await field(page, 'Barcode').fill('012345678905')
   await button(page, 'Use barcode').click()
+  await expect(page.getByRole('dialog', { name: 'Type barcode' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Compare another' })).toHaveCount(0)
 }
 
 async function saveLabel(page: Page) {
@@ -56,7 +60,7 @@ test('a label saved after an offline cold start matches locally on the next laun
   await expect(field(second, 'Offer price')).toHaveValue('1.29')
   await field(second, 'Offer price').fill('0.99')
   await expect(second.locator('.direct')).toHaveAccessibleName(/€0.14 cheaper · Same calories/)
-  await button(second, 'Discard').click()
+  await discard(second)
   await button(second, 'My Products').click()
   await expect(second.locator('.product-row')).toHaveCount(1)
   await expect(second.locator('.product-row')).toContainText('€1.29')
@@ -218,6 +222,7 @@ test('opening another copy leaves the first tab and its held comparison on the c
   await withReleases(baseURL!, async (url, deploy) => {
     await page.goto(url)
     await expectReady(page)
+    await openSearch(page)
     await page.getByRole('searchbox').fill('Arla Skyr Natur')
     await page.locator('.product-row .item').first().click()
     await field(page, 'Offer price').fill('1.10')
@@ -298,22 +303,22 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     ).toHaveCount(0)
     await button(page, 'My Products').click()
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
-    await button(page, 'Compare').click()
+    await button(page, 'Close').click()
     await expect(field(page, 'Offer price')).toHaveValue('0.99')
     await expect(page.locator('.metrics')).toContainText('€0.47')
-    await button(page, 'Discard').click()
+    await discard(page)
     await expect(button(page, 'Update app')).toHaveCount(0)
     await button(page, 'My Products').click()
     await expect(page.locator('.product-row')).toHaveCount(1)
     await expect(page.locator('.product-row')).toContainText('€1.29')
     await expect(button(page, 'Unset preferred ' + product)).toBeVisible()
-    await button(page, 'Compare').click()
+    await button(page, 'Search products').click()
     await page.getByRole('searchbox').fill('Skyr')
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page.getByRole('searchbox')).toHaveValue('Skyr')
     await button(page, 'Clear search').click()
     await expect(page).toHaveTitle('proteinz')
-    await page.getByRole('searchbox').blur()
+    await button(page, 'Close').click()
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page).toHaveTitle('proteinz v2')
     await expectReady(page)

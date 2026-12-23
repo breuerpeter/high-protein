@@ -1,9 +1,16 @@
 import { expect, test, type Page } from '@playwright/test'
+import { discard, openSearch } from './navigation'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
 async function choose(page: Page, name: string, amount: string) {
+  await openSearch(page)
+  await chooseInPicker(page, name, amount)
+}
+
+async function chooseInPicker(page: Page, name: string, amount: string) {
   await page.getByRole('searchbox').fill(name)
   await page
+    .locator('.product-row')
     .getByRole('button', { name: new RegExp(name, 'i') })
     .first()
     .click()
@@ -25,17 +32,21 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 test('new profile and all examples', async ({ page }) => {
+  await openSearch(page)
   await button(page, 'Browse 33 examples').click()
   await expect(page.locator('.product-row')).toHaveCount(33)
   await page.getByLabel('Filter products').selectOption('0')
   await button(page, 'Back').click()
-  await expect(page.locator('.product-row')).toHaveCount(5)
+  await expect(page.locator('.product-row')).toHaveCount(33)
   await button(page, 'Browse 33 examples').click()
-  await choose(page, 'Arla Skyr Natur', '1,10')
+  await chooseInPicker(page, 'Arla Skyr Natur', '1,10')
   await expect(page.getByText('€0.56', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText('No other saved products yet')).toBeVisible()
+  await expect(page.locator('.result-scopes strong')).toHaveText(['—', '—'])
+  await expect(page.locator('.result-scopes button').last()).toHaveAccessibleDescription(
+    'No other saved products yet',
+  )
   await expect(page.getByText('1 of 1')).toHaveCount(0)
-  await button(page, 'Discard').click()
+  await discard(page)
   await page.getByRole('button', { name: 'My Products', exact: true }).click()
   await expect(page.getByText('No products yet')).toBeVisible()
 })
@@ -90,7 +101,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
   await expect(page.getByText('1 of 4')).toBeVisible()
   await page.getByLabel('Rank by').selectOption('balanced')
   await expect(page.getByText(/106\.6/).first()).toBeVisible()
-  await button(page, 'Discard').click()
+  await discard(page)
   await page.reload()
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toHaveCount(3)
@@ -100,7 +111,7 @@ test('add a reference without losing the offer and retain its price as you switc
 }) => {
   await choose(page, 'Arla Skyr Natur', '1.10')
   await page.getByRole('button', { name: /Add your usual product/ }).click()
-  await choose(page, 'ja! Skyr Natur', '1.29')
+  await chooseInPicker(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'Make preferred').click()
   await button(page, 'Done').click()
   await expect(price(page)).toHaveValue('1.10')
@@ -109,11 +120,12 @@ test('add a reference without losing the offer and retain its price as you switc
   await expect(page.locator('.product-row')).toHaveCount(1)
   page.once('dialog', (d) => d.dismiss())
   await page.locator('.product-row .item').click()
-  await page.getByRole('navigation').getByText('Compare').click()
+  await button(page, 'Close').click()
   await expect(price(page)).toHaveValue('1.10')
 })
 test('simple keyboard input at 320px with a long label and 200% zoom equivalent', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 560 })
+  await openSearch(page)
   await button(page, 'Enter manually').click()
   await page.getByLabel('Name', { exact: true }).fill('ÜberlangePackungsbezeichnung'.repeat(12))
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('9')
@@ -141,6 +153,7 @@ test('known pack and values stay in place as the keyboard opens', async ({ page 
   expect(await price(page).evaluate((el: HTMLInputElement) => el.selectionStart)).toBe(1)
 })
 test('a saved barcode entered while reviewing another label never duplicates a pack', async ({ page }) => {
+  await openSearch(page)
   await button(page, 'Enter manually').click()
   const field = (name: string) => page.getByLabel(name, { exact: true })
   await field('Name').fill('Example')
@@ -161,7 +174,10 @@ test('a saved barcode entered while reviewing another label never duplicates a p
   page.once('dialog', (d) => d.accept())
   await button(page, 'Open saved product').click()
   await expect(price(page)).toHaveValue('1.10')
-  await expect(page.getByText('No other saved products yet')).toBeVisible()
+  await expect(page.locator('.result-scopes strong')).toHaveText(['—', '—'])
+  await expect(page.locator('.result-scopes button').last()).toHaveAccessibleDescription(
+    'No other saved products yet',
+  )
 })
 test('live edits one key at a time preserve the exact cents and updated ranks', async ({ page }) => {
   await seed(page)

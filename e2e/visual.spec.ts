@@ -1,3 +1,4 @@
+import { openSearch } from './navigation'
 import { test, expect, type Page } from '@playwright/test'
 import { join } from 'node:path'
 
@@ -45,18 +46,22 @@ for (const colorScheme of ['light', 'dark'] as const) {
       ['Arla Der Cremige', '1.99', 'Save product'],
       ['Speisequark', '1.19', 'Save product'],
     ]) {
+      await openSearch(page)
       await page.getByRole('searchbox').fill(name)
-      await page.locator('.product-row button').first().click()
+      await page.locator('.product-row .item').filter({ hasText: name }).first().click()
       await price.fill(value)
       await button(page, action).click()
       await button(page, 'Done').click()
     }
-    await page.getByRole('searchbox').fill('Arla Skyr Natur')
-    await page.locator('.product-row button').first().click()
+    await openSearch(page)
+    const name = 'Arla Skyr Natur'
+    await page.getByRole('searchbox').fill(name)
+    await page.locator('.product-row .item').filter({ hasText: name }).first().click()
     await review('entry')
     await price.fill('1.99')
     await review('edit')
     await price.fill('1.10')
+    await price.blur()
     await review('comparison')
     await button(page, 'Prices to beat').click()
     await review('thresholds')

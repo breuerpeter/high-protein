@@ -9,6 +9,11 @@ describe('offer price ruler', () => {
     expect(movePrice(110, tickOffset(-99, 396), 'EUR')).toBe(99)
   })
 
+  it('uses the same whole-pixel spacing as Vernier on a 320 px screen', () => {
+    // At 320 px the draft uses 7 px ticks. Twenty ticks left from €1.10 is €1.30.
+    expect(movePrice(110, tickOffset(140, 320), 'EUR')).toBe(130)
+  })
+
   it('snaps symmetrically at the midpoint and ignores sub-tick jitter', () => {
     expect(tickOffset(5, 440)).toBe(1)
     expect(tickOffset(-5, 440)).toBe(-1)

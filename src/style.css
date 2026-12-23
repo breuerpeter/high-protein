@@ -6,19 +6,20 @@
 }
 :root {
   color-scheme: light dark;
-  --canvas: #f2f4fa;
+  --canvas: #e8ebf3;
   --paper: #fff;
-  --ink: #101529;
-  --soft: #545f7c;
+  --ink: #131829;
+  --soft: #60677a;
   --muted: #606b85;
-  --line: #e0e5f1;
+  --line: #e4e6ed;
   --field: #c6cddd;
-  --primary: #2144ff;
-  --active: #153cdc;
-  --wash: #f0f3fb;
+  --primary: #193de8;
+  --blue: #193de8;
+  --active: #193de8;
+  --wash: #f0f3f9;
   --tint: #f5f7ff;
   --outline: #d3d9ff;
-  --danger: #ae3529;
+  --danger: #c33b17;
   --radius: 16px;
   --pad: 18px;
   font-family: Inter, system-ui, sans-serif;
@@ -33,12 +34,12 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #090b14;
+    --canvas: #080d19;
     --paper: #111522;
     --ink: #f6f7ff;
-    --soft: #b8c2de;
+    --soft: #aab1c8;
     --muted: #b0b9d1;
-    --line: #30374e;
+    --line: #30374a;
     --field: #48516b;
     --primary: #aabaff;
     --active: #aabaff;
@@ -327,12 +328,6 @@ button:active:not(:disabled) {
   color: var(--paper);
   background: var(--primary);
 }
-.list {
-  background: var(--paper);
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  box-shadow: 0 2px 4px #18312d03;
-}
 .product-row {
   gap: 0;
   padding: 0 12px;
@@ -354,19 +349,6 @@ button:active:not(:disabled) {
   font-size: 12px;
   letter-spacing: 0;
 }
-.mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  background: var(--tint);
-  color: var(--active);
-}
-.next {
-  color: var(--muted);
-}
 .amount {
   text-align: right;
 }
@@ -376,16 +358,6 @@ button:active:not(:disabled) {
 }
 .amount small {
   font-size: 12px;
-}
-.empty {
-  text-align: center;
-  padding: 64px 10px;
-}
-.empty h2 {
-  margin-top: 12px;
-}
-.empty > svg {
-  color: var(--primary);
 }
 .remote {
   margin-top: 16px;
@@ -506,21 +478,51 @@ dt {
 dialog {
   background: var(--paper);
   color: var(--ink);
-  border: 0;
-  border-radius: 20px;
-  width: min(460px, calc(100% - 24px));
   padding: 0;
-  max-height: 90dvh;
+  border: none;
+  border-radius: 24px 24px 0 0;
+  margin: auto auto 0;
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: min(89svh, 840px);
+  box-shadow: 0 -16px 70px #08093324;
   overscroll-behavior: contain;
+  letter-spacing: -0.025em;
+  font-weight: 500;
+  line-height: 1.35;
 }
 dialog::backdrop {
-  background: #090e2780;
+  background: #050a2370;
+  backdrop-filter: blur(4px);
 }
 dialog > section {
-  padding: 16px 22px 24px;
+  padding: 0 23px max(21px, env(safe-area-inset-bottom));
 }
 dialog > section > .line:first-child {
-  margin-bottom: 12px;
+  margin: 0 -10px 4px 0;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 15px 0 10px;
+  background: var(--paper);
+}
+dialog > section > .line:first-child h2 {
+  flex: 1;
+  font-size: 24px;
+  letter-spacing: -0.055em;
+  font-weight: 650;
+}
+dialog input:not([type='range']),
+dialog select:not(.picker select) {
+  background: var(--wash);
+  border-color: transparent;
+  border-radius: 12px;
+}
+@media (min-width: 570px) {
+  dialog {
+    border-radius: 23px;
+    margin: auto;
+  }
 }
 dialog form > .primary {
   margin-top: 16px;
@@ -580,36 +582,19 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 699px) {
-  .product-row:has(.icon) .mark {
-    display: none;
-  }
   .product-row:has(.icon) {
     padding-right: 2px;
   }
   .product-row:has(.icon) .item {
     gap: 5px;
   }
-  dialog {
-    margin: auto 0 0;
-    max-width: 100%;
-    width: 100%;
-    border-radius: 20px 20px 0 0;
-    padding-bottom: env(safe-area-inset-bottom);
-  }
 }
 @media (max-width: 374px) {
   :root {
     --pad: 12px;
   }
-  .item .next {
-    display: none;
-  }
   .product-row {
     padding-inline: 9px;
-  }
-  .mark {
-    width: 32px;
-    height: 34px;
   }
   .item {
     gap: 8px;
@@ -641,9 +626,6 @@ body:has(dialog[open]) {
     font-size: 17px;
   }
 }
-.list > p {
-  padding: 10px 16px;
-}
 .icon.star {
   color: var(--primary);
 }
@@ -663,67 +645,6 @@ body:has(dialog[open]) {
   line-height: 1.5;
 }
 
-:root {
-  --cobalt: linear-gradient(154deg, #2954f9, #153ce9 46%, #142ad1);
-}
-body {
-  letter-spacing: -0.012em;
-}
-main.browse {
-  margin: auto;
-  width: 100%;
-  max-width: 880px;
-  padding: 0 0 calc(84px + env(safe-area-inset-bottom));
-  background: var(--paper);
-  min-height: 100svh;
-}
-.browse-nav {
-  position: fixed;
-  z-index: 2;
-  inset: auto 0 0;
-  max-width: 880px;
-  margin: auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-evenly;
-  padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom))
-    max(12px, env(safe-area-inset-left));
-  border-top: 1px solid var(--line);
-  background: var(--paper);
-}
-.browse-nav button {
-  flex: 1;
-  min-height: 55px;
-  gap: 8px;
-  color: var(--soft);
-  border-radius: 14px;
-}
-.browse-nav button[aria-current] {
-  background: var(--wash);
-  color: var(--primary);
-  font-weight: 655;
-}
-.browse-nav svg {
-  width: 21px;
-  height: 21px;
-}
-.browse-nav .status {
-  font-size: 11px;
-  max-width: 78px;
-  justify-content: center;
-  text-align: center;
-  gap: 3px;
-}
-.browse-nav .status:has(svg:only-child) {
-  max-width: 75px;
-}
-.browse-nav .status[aria-label='Ready offline'] {
-  width: 24px;
-}
-.browse-nav .status svg {
-  width: 16px;
-  height: 16px;
-}
 .offer > .status,
 main > .rate-note,
 main > .notice {
@@ -732,35 +653,6 @@ main > .notice {
 }
 main > .status {
   justify-content: center;
-}
-body:has(.offer),
-body:has(.browse) {
-  background-color: var(--paper);
-}
-html {
-  scroll-padding-bottom: 84px;
-}
-@media (min-width: 881px) {
-  body:has(.browse),
-  body:has(.offer) {
-    background-color: var(--canvas);
-    background-image: radial-gradient(#8790a735 0.8px, transparent 1px);
-    background-size: 18px 18px;
-  }
-  main.browse {
-    padding-top: 0;
-    box-shadow: 0 0 64px #1623490b;
-  }
-}
-@media (max-width: 570px) {
-  .browse-nav button {
-    flex-direction: column;
-    gap: 5px;
-    font-size: 12px;
-  }
-  .browse-nav .status:not([aria-label='Ready offline']) {
-    flex-direction: column;
-  }
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {

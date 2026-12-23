@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSearch } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -10,13 +11,16 @@ test('Add product offers all capture paths for empty and populated collections',
   await button(page, 'Add product').click()
   await expect(page.getByRole('searchbox')).toBeVisible()
   for (const name of ['Scan barcode', 'Type barcode', 'Enter manually', 'Browse 33 examples']) {
-    await expect(button(page, name)).toBeVisible()
+    await expect(page.getByRole('dialog').getByRole('button', { name, exact: true })).toBeVisible()
   }
   await button(page, 'Cancel').click()
   await expect(collection(page)).toBeVisible()
   await button(page, 'Add product').click()
   await button(page, 'Browse 33 examples').click()
-  await page.getByRole('button', { name: /ja! Skyr Natur/ }).click()
+  await page
+    .locator('.product-row')
+    .getByRole('button', { name: /ja! Skyr Natur/ })
+    .click()
   await price(page).fill('1.29')
   await button(page, 'Save product').click()
   await button(page, 'Done').click()
@@ -67,11 +71,18 @@ test('adding keeps an unsaved comparison and its usual product intact across nav
   page,
 }) => {
   await page.goto('/')
+  await openSearch(page)
   await page.getByRole('searchbox').fill('Arla Skyr Natur')
-  await page.getByRole('button', { name: /Arla Skyr Natur/ }).click()
+  await page
+    .locator('.product-row')
+    .getByRole('button', { name: /Arla Skyr Natur/ })
+    .click()
   await price(page).fill('1.10')
   await page.getByRole('button', { name: /Add your usual product/ }).click()
-  await page.getByRole('button', { name: /ja! Skyr Natur/ }).click()
+  await page
+    .locator('.product-row')
+    .getByRole('button', { name: /ja! Skyr Natur/ })
+    .click()
   await price(page).fill('1.29')
   await button(page, 'My Products').click()
   await button(page, 'Add product').click()
@@ -83,7 +94,7 @@ test('adding keeps an unsaved comparison and its usual product intact across nav
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Oats')
   await button(page, 'Discard').click()
   await expect(collection(page)).toBeVisible()
-  await button(page, 'Compare').click()
+  await button(page, 'Close').click()
   await button(page, 'Make preferred').click()
   await button(page, 'Done').click()
   await expect(price(page)).toHaveValue('1.10')

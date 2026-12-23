@@ -1,7 +1,8 @@
 .price-ruler {
   --needle: #daff53;
   position: relative;
-  height: clamp(66px, 8.5svh, 74px);
+  height: 71px;
+  margin-top: clamp(11px, 1.9svh, 26px);
   width: 100%;
   flex: none;
   color: #dfe6ff;
@@ -44,7 +45,7 @@
 .ruler-ticks .major {
   width: 2px;
   height: 32px;
-  background: currentColor;
+  background: #dce1ff;
 }
 .ruler-ticks span {
   position: absolute;
@@ -52,7 +53,9 @@
   left: 50%;
   transform: translateX(-50%);
   font-style: normal;
-  font-size: clamp(11px, 3.55cqi, 14px);
+  font:
+    500 13px Inter,
+    sans-serif;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
@@ -61,8 +64,6 @@
 .ruler-ticks .goal {
   color: var(--needle);
   background: currentColor;
-  height: 32px;
-  width: 3px;
 }
 .ruler-ticks .goal span {
   font-weight: 730;
@@ -87,4 +88,35 @@
   height: 47px;
   bottom: 0;
   box-shadow: 0 0 12px #cedf5333;
+}
+@media (max-width: 899px) and (max-height: 790px) {
+  .price-ruler {
+    margin-top: 4px;
+    height: 68px;
+  }
+}
+@media (max-width: 899px) and (max-height: 667px) {
+  .price-ruler {
+    height: 64px;
+  }
+}
+@media (min-width: 900px) {
+  .price-ruler {
+    height: 101px;
+  }
+  .ruler-ticks i {
+    height: 24px;
+  }
+  .ruler-ticks .mid {
+    height: 34px;
+  }
+  .ruler-ticks .major {
+    height: 48px;
+  }
+  .price-ruler::after {
+    height: 68px;
+  }
+  .price-ruler::before {
+    bottom: 71px;
+  }
 }

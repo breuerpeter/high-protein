@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { discard, openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
 import type { Data } from '../src/model'
 
@@ -8,6 +9,7 @@ const price = (page: Page) => input(page, 'Offer price')
 const rows = (page: Page) => page.locator('.product-row')
 
 async function open(page: Page, name: string) {
+  await openSearch(page)
   await page.getByRole('searchbox').fill(name)
   const item = rows(page).filter({ hasText: name }).locator('.item')
   await expect(item).toHaveCount(1)
@@ -57,6 +59,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   page.on('request', (request) => {
     if (request.url().includes('/api/')) requests.push(request.url())
   })
+  await openSearch(page)
   await click(page, 'Type barcode')
   await input(page, 'Barcode').fill('034000470693')
   await click(page, 'Use barcode')
@@ -74,6 +77,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   await click(page, 'Done')
 
   await page.reload()
+  await openSearch(page)
   await page.getByRole('searchbox').fill('00034000470693')
   await page.getByRole('searchbox').press('Enter')
   await expect(price(page)).toHaveValue('18.75')
@@ -97,7 +101,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
     'settings',
   ])
   await expect(price(page)).toHaveValue('15.00')
-  await click(page, 'Discard')
+  await discard(page)
   await click(page, 'Settings')
   await preview(page, { ...backup, preferred: { 0: backup.products[0].id } })
   await expect(page.getByText(/missing or belongs to another category/)).toBeVisible()
@@ -130,6 +134,7 @@ test('personal collections and preferences stay in their own browser profiles', 
     await separate.goto(page.url())
     await click(separate, 'My Products')
     await expect(separate.getByText('No products yet')).toBeVisible()
+    await click(separate, 'Close')
     const empty = await exportBackup(separate)
     expect(empty.products).toEqual([])
     expect(empty.preferred).toEqual({})
@@ -160,7 +165,7 @@ test('a saved sale compares to its old price, can reset, then updates exactly on
   await expect(price(page)).toHaveValue('1.29')
   await expect(page.getByText('Same cost and calories')).toBeVisible()
   await price(page).fill('0.99')
-  await click(page, 'Discard')
+  await discard(page)
   expect((await exportBackup(page)).products).toEqual(before.products)
   await open(page, 'ja! Skyr Natur')
   await price(page).fill('0.99')
@@ -208,10 +213,11 @@ test('editing a label, moving a favorite and deleting it never promote another i
   await click(page, 'Manage Corrected label')
   page.once('dialog', (d) => d.dismiss())
   await click(page, 'Delete product')
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await expect(page.getByRole('dialog', { name: 'Corrected label' })).toBeVisible()
   page.once('dialog', (d) => d.accept())
   await click(page, 'Delete product')
   await expect(rows(page)).toHaveCount(1)
+  await click(page, 'Close')
   const remaining = await exportBackup(page)
   expect(remaining.preferred).toEqual({})
   expect(remaining.products).toEqual([before.products[1]])
@@ -220,6 +226,7 @@ test('editing a label, moving a favorite and deleting it never promote another i
 test('manual entry checks bounds, creates an ungrouped category and distinguishes a multipack', async ({
   page,
 }) => {
+  await openSearch(page)
   await click(page, 'Enter manually')
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('new')
   await input(page, 'Category name').fill('Protein snacks')
@@ -290,8 +297,8 @@ test('filters stay local to My Products and a selected peer survives price edits
   await price(page).fill('1.10')
   await expect(page.getByText('1 of 2')).toBeVisible()
   await expect(page.getByText('2 of 4')).toBeVisible()
-  await page.getByText('All my products', { exact: true }).click()
-  const scope = page.getByRole('dialog', { name: 'All my products' }).locator('.result-peers')
+  await page.getByText('All products', { exact: true }).click()
+  const scope = page.getByRole('dialog', { name: 'All products' }).locator('.result-peers')
   await expect(scope.getByRole('button')).toHaveCount(4)
   await scope.getByRole('button', { name: /Speisequark/ }).click()
   const comparison = page.locator('.comparison')
@@ -363,7 +370,7 @@ test('custom balanced weights reject all zero, affect only the index and persist
   await expect(comparison).toContainText('109.5')
   await expect(page.locator('.direct')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
   await expect(comparison).toContainText('€1.20')
-  await click(page, 'Discard')
+  await discard(page)
   await page.reload()
   expect((await exportBackup(page)).settings).toMatchObject({
     sort: 'balanced',

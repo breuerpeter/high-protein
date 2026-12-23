@@ -1,10 +1,11 @@
 import { priceStep, type Currency } from './money'
 
 export const intervals = 44
+export const tickSpacing = (width: number) => Math.max(6, Math.round(width / intervals))
 
 // Measure from the start of the gesture, so polling frequency cannot change the price.
 export function tickOffset(pixels: number, width: number) {
-  const count = Math.round((Math.abs(pixels) * intervals) / width)
+  const count = Math.round(Math.abs(pixels) / tickSpacing(width))
   return count && pixels < 0 ? -count : count
 }
 

@@ -1,6 +1,6 @@
-import { useRef, type PointerEvent } from 'react'
+import { useRef, useLayoutEffect, useState, type PointerEvent } from 'react'
 import { money, priceStep, priceText, type Currency } from './money'
-import { intervals, maximumPrice, movePrice, tickOffset } from './ruler'
+import { intervals, maximumPrice, movePrice, tickOffset, tickSpacing } from './ruler'
 import './price-ruler.css'
 
 type Props = {
@@ -41,6 +41,16 @@ export default function PriceRuler({ cents, currency, limit, readOnly, example, 
   const valid = Number.isSafeInteger(cents) && cents >= step && cents % step === 0
   const active = valid && !readOnly
   const drag = useRef<Gesture | null>(null)
+  const scale = useRef<HTMLDivElement>(null)
+  const [spacing, setSpacing] = useState(9)
+  useLayoutEffect(() => {
+    const el = scale.current!
+    const measure = () => setSpacing(tickSpacing(el.clientWidth))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   function cancel(e: PointerEvent<HTMLDivElement>) {
     const gesture = drag.current
@@ -78,6 +88,7 @@ export default function PriceRuler({ cents, currency, limit, readOnly, example, 
 
   return (
     <div
+      ref={scale}
       className="price-ruler"
       role={valid ? 'slider' : undefined}
       aria-label={valid ? 'Adjust offer price' : undefined}
@@ -128,7 +139,7 @@ export default function PriceRuler({ cents, currency, limit, readOnly, example, 
           return (
             <i
               key={offset}
-              style={{ left: 50 + (offset * 100) / intervals + '%' }}
+              style={{ left: 'calc(50% + ' + offset * spacing + 'px)' }}
               className={(major ? 'major' : mid ? 'mid' : '') + (goal ? ' goal' : '')}
             >
               {label && label.length <= 8 && Math.abs(offset) > label.length / 2 + 0.5 && (

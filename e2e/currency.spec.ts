@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { discard, openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
 
 const feed = 'https://api.frankfurter.dev/v2/providers/ecb/rates'
@@ -17,6 +18,7 @@ async function switchTo(page: Page, code: string) {
   await button(page, 'Close').click()
 }
 async function open(page: Page, name: string) {
+  await openSearch(page)
   await page.getByRole('searchbox').fill(name)
   await page.locator('.product-row').filter({ hasText: name }).locator('.item').click()
 }
@@ -63,7 +65,7 @@ test('switches price entry and comparisons while retaining originals after reloa
   await button(page, 'Close').click()
   await button(page, 'Reset price').click()
   await expect(page.locator('.comparison')).toContainText('Same cost and calories')
-  await button(page, 'Discard').click()
+  await discard(page)
   await open(page, 'Arla Skyr Natur')
   await price(page).fill('1,25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
@@ -82,8 +84,11 @@ test('switches price entry and comparisons while retaining originals after reloa
   await expect(page.locator('main')).toContainText('Cached')
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row').first()).toContainText('$1.25')
+  await button(page, 'Close').click()
   await switchTo(page, 'EUR')
+  await button(page, 'My Products').click()
   await expect(page.locator('.product-row').first()).toContainText('€1.00')
+  await button(page, 'Close').click()
   expect((await backup(page)).products).toEqual(updated.products)
   expect(requests).toBe(1)
 })
@@ -93,9 +98,11 @@ test('a provider outage keeps unconvertible products available and local entry u
   await saveEuro(page)
   await switchTo(page, 'USD')
   await expect(page.locator('main')).toContainText('Rates unavailable')
+  await expect(page.locator('.price-caption')).toContainText('€1.29')
+  await expect(button(page, 'Confirm saved price')).toBeDisabled()
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toContainText('€1.29')
-  await button(page, 'Compare').click()
+  await button(page, 'Close').click()
   await open(page, 'Arla Skyr Natur')
   await price(page).fill('1.25')
   await expect(page.locator('.metrics')).toContainText('$0.63')

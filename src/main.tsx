@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowLeftRight, CloudCheck, Layers, Settings as Gear, WifiOff } from 'lucide-react'
+import { SlidersHorizontal, WifiOff } from 'lucide-react'
+import { Sheet } from './ui'
 import { blank, fresh, type Product, type Data } from './model'
 import { ConflictError, commit, load, validate } from './storage'
-import { changeCategory, findMatch, save, start, type Action, type Draft } from './draft'
+import { changeCategory, exampleOffer, findMatch, save, start, type Action, type Draft } from './draft'
 import { lookupOff } from './lookup'
 import { useOffline } from './offline'
 import { ExchangeContext, useRates } from './exchange'
@@ -12,14 +13,35 @@ import Settings from './Settings'
 import Offer from './Offer'
 import './style.css'
 
+const selectionKey = 'proteinz.lastProduct'
+function lastSelection() {
+  try {
+    return localStorage.getItem(selectionKey)
+  } catch {
+    return null
+  }
+}
 function App() {
   const [store, setStore] = useState<{ data: Data; revision: number }>()
   const [temporary, setTemporary] = useState(false)
   const [error, setError] = useState('')
   const [conflict, setConflict] = useState(false)
   const [mine, setMine] = useState(false)
+  const [search, setSearch] = useState(false)
+  const [catalog, setCatalog] = useState(false)
+  const [selected, setSelected] = useState(lastSelection)
+  function remember(id: string | null) {
+    setSelected(id)
+    try {
+      if (id) localStorage.setItem(selectionKey, id)
+      else localStorage.removeItem(selectionKey)
+    } catch {
+      // If preferences are blocked, the selection still lasts for this session.
+    }
+  }
   const [settings, setSettings] = useState(false)
   const [usual, setUsual] = useState(false)
+  const [selection, setSelection] = useState(0)
   const [comparison, setComparison] = useState<Draft>()
   const [held, setHeld] = useState<Draft>()
   // Adding from My Products must leave the offer and its usual product intact.
@@ -27,7 +49,11 @@ function App() {
   const adding = mine && !!addition
   const showCollection = mine && !adding
   const picker = adding ? 'add' : !mine && usual ? 'usual' : undefined
-  const draft = adding ? addition.draft : comparison
+  const selectedProduct = store?.data.products.find((p) => p.id === selected) ?? store?.data.products.at(-1)
+  const home = useMemo(() => (selectedProduct ? start(selectedProduct) : exampleOffer()), [selectedProduct])
+  const active = adding ? addition.draft : comparison
+  const draft = active ?? home
+  const browsing = showCollection || search || (!!picker && !active)
   function setDraft(next?: Draft) {
     if (adding) setAddition({ draft: next })
     else setComparison(next)
@@ -36,12 +62,10 @@ function App() {
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
   const writing = useRef(false)
-  const idleHome = useRef<HTMLFormElement>(null)
   const offline = useOffline(() => {
-    const home = idleHome.current
     return (
-      !!home &&
-      !home.matches(':focus-within') &&
+      !browsing &&
+      !document.querySelector('dialog[open], input:focus, select:focus') &&
       !writing.current &&
       !temporary &&
       !settings &&
@@ -150,11 +174,14 @@ function App() {
     return !(draft?.changed && !draft.receipt) || confirm('Discard the edited offer to start another?')
   }
   function finish() {
+    setSearch(false)
+    setCatalog(false)
     if (adding) {
       cancelRequest()
       if (!conflict) setError('')
       setAddition(undefined)
     } else {
+      setMine(false)
       change(held)
       setHeld(undefined)
       setUsual(false)
@@ -162,6 +189,9 @@ function App() {
     window.scrollTo(0, 0)
   }
   function reset() {
+    remember(null)
+    setSearch(false)
+    setCatalog(false)
     setHeld(undefined)
     setUsual(false)
     cancelRequest()
@@ -173,16 +203,23 @@ function App() {
   function choose(p?: Product, edit = false) {
     if (!leave()) return
     const item = p && (findMatch(data, p) ?? p)
+    if (item && data.products.some((p) => p.id === item.id)) remember(item.id)
+    setSearch(false)
+    setCatalog(false)
+    setSelection((n) => n + 1)
     change(start(item, edit))
     if (!adding) setMine(false)
     window.scrollTo(0, 0)
   }
   function addProduct() {
+    setCatalog(false)
     setAddition({})
     window.scrollTo(0, 0)
   }
   function usualProduct() {
-    setHeld(draft)
+    setSearch(false)
+    setCatalog(false)
+    setHeld(active)
     change()
     setUsual(true)
     setMine(false)
@@ -233,6 +270,9 @@ function App() {
       return
     }
     if (!leave()) return
+    if (!adding) setMine(false)
+    setSearch(false)
+    setCatalog(false)
     const d = start({ ...blank(), barcode }, true)
     change(d)
     window.scrollTo(0, 0)
@@ -243,13 +283,14 @@ function App() {
     const p = { ...draft.p, name: draft.p.name.trim() }
     const next = save(data, p, action, draft.custom)
     if (await write(next)) {
+      remember(p.id)
       const message = {
         price: 'Price confirmed',
         prefer: 'Preferred product saved',
         label: 'Product updated',
         new: 'Product saved',
       }[action]
-      change({ ...draft, editing: false, p, receipt: { before: data, action: message } })
+      change({ ...draft, example: undefined, editing: false, p, receipt: { before: data, action: message } })
       window.scrollTo(0, 0)
     }
   }
@@ -260,44 +301,61 @@ function App() {
     void write({ ...data, preferred })
   }
   const ready = offline.ready && !temporary
-  const inOffer = !!draft && !showCollection
-  function navigate(collection: boolean) {
-    cancelRequest()
-    setMine(collection)
-    window.scrollTo(0, 0)
+  function closePicker() {
+    setCatalog(false)
+    if (showCollection) setMine(false)
+    else if (search) setSearch(false)
+    else finish()
+  }
+  function openSearch() {
+    setCatalog(false)
+    setMine(adding)
+    setSearch(true)
   }
   function openSettings() {
     cancelRequest()
+    if (showCollection) setMine(false)
     setSettings(true)
   }
-  const status = (
-    <small
-      className="status"
-      role="status"
-      title={ready ? 'Ready offline' : undefined}
-      aria-label={ready ? (online ? 'Ready offline' : 'Offline, ready to use') : undefined}
-    >
-      {ready ? (
-        online ? (
-          <CloudCheck />
-        ) : (
-          <>
-            <WifiOff /> Offline
-          </>
-        )
-      ) : temporary ? (
-        'Temporary'
-      ) : offline.failed ? (
-        'Setup incomplete'
+  const title = catalog
+    ? 'Starter catalog'
+    : showCollection
+      ? 'My Products'
+      : search
+        ? 'Compare another'
+        : picker === 'usual'
+          ? 'Add your usual product'
+          : 'Add product'
+  const problem = (error || stale) && (
+    <div className="notice error" role="alert">
+      {error}
+      {stale ? (
+        <>
+          <p>
+            The saved record for {latest?.name} changed. Reload its label to keep the new data and your offer
+            price.
+          </p>
+          <button onClick={() => review(true)}>Reload latest label</button>
+          <button onClick={() => review()}>Keep my draft label</button>
+        </>
       ) : (
-        'Setting up…'
+        conflict && <button onClick={() => review()}>Review changes</button>
       )}
-    </small>
+    </div>
   )
   return (
     <ExchangeContext value={fx}>
-      <main className={inOffer ? 'offer' : 'browse'}>
-        {inOffer && !online && ready && status}
+      <main
+        className="offer"
+        inert={browsing || settings}
+        aria-hidden={browsing || settings || undefined}
+        title={ready ? 'Ready offline' : undefined}
+      >
+        {!online && ready && (
+          <small className="status" role="status">
+            <WifiOff /> Offline
+          </small>
+        )}
         {notice}
         {temporary && (
           <div className="notice">
@@ -318,73 +376,64 @@ function App() {
             <button onClick={offline.retry}>Retry</button>
           </div>
         )}
-        {(error || stale) && (
-          <div className="notice error" role="alert">
-            {error}
-            {stale ? (
-              <>
-                <p>
-                  The saved record for {latest?.name} changed. Reload its label to keep the new data and your
-                  offer price.
-                </p>
-                <button onClick={() => review(true)}>Reload latest label</button>
-                <button onClick={() => review()}>Keep my draft label</button>
-              </>
-            ) : (
-              conflict && <button onClick={() => review()}>Review changes</button>
-            )}
-          </div>
-        )}
-        {!showCollection && draft ? (
-          <Offer
-            key={(picker ?? 'compare') + draft.p.id}
-            draft={draft}
-            data={data}
-            write={write}
-            set={change}
-            busy={stale || conflict}
-            finish={finish}
-            navigate={() => navigate(!mine)}
-            settings={openSettings}
-            code={useCode}
-            submit={submit}
-            picker={picker}
-            add={usualProduct}
-            make={toggle}
-            lookup={() => lookup(draft)}
-            loading={loading}
-            online={online}
-          />
-        ) : (
+        <Offer
+          key={(picker ?? 'compare') + draft.p.id + selection}
+          draft={draft}
+          problem={problem}
+          idle={!active}
+          search={openSearch}
+          manual={() => choose()}
+          data={data}
+          write={write}
+          set={change}
+          busy={stale || conflict}
+          finish={finish}
+          navigate={() => {
+            cancelRequest()
+            setMine(!mine)
+          }}
+          settings={openSettings}
+          code={useCode}
+          submit={submit}
+          picker={picker}
+          add={usualProduct}
+          make={toggle}
+          lookup={() => lookup(draft)}
+          loading={loading}
+          online={online}
+        />
+      </main>
+      {browsing && (
+        <Sheet key={showCollection ? 'mine' : (picker ?? 'search')} title={title} close={closePicker}>
           <Browse
             key={showCollection ? 'mine' : (picker ?? 'compare')}
-            idleHome={idleHome}
+            onCatalog={setCatalog}
+            onSearch={openSearch}
             data={data}
             write={write}
             mine={showCollection}
             picker={picker}
             choose={choose}
             add={showCollection ? addProduct : usualProduct}
-            cancel={finish}
+            cancel={closePicker}
             code={useCode}
             online={online}
             toggle={toggle}
           />
-        )}
-      </main>
-      {!inOffer && (
-        <nav className="browse-nav" aria-label="Main">
-          <button aria-current={!mine ? 'page' : undefined} onClick={() => navigate(false)}>
-            <ArrowLeftRight /> Compare
-          </button>
-          <button aria-current={mine ? 'page' : undefined} onClick={() => navigate(true)}>
-            <Layers /> My Products
-          </button>
-          <button aria-label="Settings" onClick={openSettings}>
-            <Gear /> <span>Settings</span>
-          </button>
-          {status}
-        </nav>
+          {showCollection && (
+            <div className="collection-tools">
+              <button onClick={openSettings}>
+                <SlidersHorizontal size={17} />
+                Settings
+              </button>
+              {active && !active.receipt && (
+                <button aria-label="Discard" onClick={finish}>
+                  Discard offer
+                </button>
+              )}
+            </div>
+          )}
+        </Sheet>
       )}
       {settings && (
         <Settings

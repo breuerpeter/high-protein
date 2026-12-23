@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { openSearch } from './navigation'
 
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -6,6 +7,7 @@ const group = (page: Page) => page.getByRole('combobox', { name: 'Food group', e
 const filter = (page: Page) => field(page, 'Filter products')
 
 async function openExample(page: Page, name: string) {
+  await openSearch(page)
   await page.getByRole('searchbox').fill(name)
   await page.locator('.product-row').filter({ hasText: name }).locator('.item').click()
   await button(page, 'Edit label').click()

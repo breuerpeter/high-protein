@@ -47,6 +47,7 @@ export type Draft = {
   custom?: Category
   warning?: string
   peer?: string
+  example?: true
   receipt?: { before: Data; action: string }
 }
 export const asPrice = (p: Product) => (p.priceCents / 100).toFixed(places(p.priceCurrency))
@@ -63,6 +64,19 @@ export function start(item?: Product, editing = false): Draft {
     changed: false,
   }
 }
+// The first-launch comparison is a draft. Its peers never enter the stored collection.
+export function exampleOffer(): Draft {
+  const draft = start(starters.find((p) => p.id === 'p02')!)
+  return { ...draft, example: true, p: { ...draft.p, priceCents: 110 }, price: '1.10' }
+}
+export function exampleComparison(data: Data): Data {
+  return {
+    ...data,
+    products: starters.filter((p) => ['p01', 'p03', 'p04'].includes(p.id)),
+    preferred: { 0: 'p01' },
+  }
+}
+
 export type Action = 'prefer' | 'label' | 'price' | 'new'
 export function save(data: Data, p: Product, action: Action, custom?: Category): Data {
   const old = data.products.find((o) => o.id === p.id)

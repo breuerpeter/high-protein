@@ -1,23 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import {
-  Bean,
-  CookingPot,
-  PillBottle,
-  Soup,
-  ChevronDown,
-  Drumstick,
-  Fish,
-  Leaf,
-  Milk,
-  Cheese,
-  Nut,
-  Package,
-  Salad,
-  Star,
-  Target,
-  Wheat,
-  X,
-} from 'lucide-react'
+import { ChevronDown, Star, Target, X } from 'lucide-react'
 import type { Data, Product, Settings, Sort } from './model'
 import { metrics, packPrice } from './math'
 import { money, type Exchange } from './money'
@@ -53,17 +35,6 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
     </dialog>
   )
 }
-export function Mark({ category }: { category: number }) {
-  const Icon =
-    [Milk, Soup, Cheese, Bean, PillBottle, Leaf, PillBottle, Drumstick, Salad, Fish, Wheat, CookingPot, Nut][
-      category
-    ] ?? Package
-  return (
-    <span className="mark">
-      <Icon size={22} strokeWidth={1.75} />
-    </span>
-  )
-}
 export function TargetPicker({ target, change }: { target: number; change: (n: number) => void }) {
   return (
     <label className="picker target">
@@ -92,7 +63,13 @@ export function SortPicker({
 }) {
   return (
     <label className="picker">
-      {label} <strong>{sorts[sort]}</strong>
+      {label === 'Rank by' ? (
+        'By ' + sorts[sort].toLowerCase()
+      ) : (
+        <>
+          {label} <strong>{sorts[sort]}</strong>
+        </>
+      )}
       <ChevronDown size={16} />
       <select aria-label={label} value={sort} onChange={(e) => change(e.target.value as Sort)}>
         {Object.entries(sorts).map(([v, n]) => (

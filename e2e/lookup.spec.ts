@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { discard, openSearch } from './navigation'
 
 const code = '034000470693'
 const normalized = '0034000470693'
@@ -13,12 +14,15 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
 
 async function typeBarcode(page: Page) {
+  await openSearch(page)
   await button(page, 'Type barcode').click()
   await field(page, 'Barcode').fill(code)
   await button(page, 'Use barcode').click()
+  await expect(page.getByRole('dialog', { name: 'Type barcode' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: 'Compare another' })).toHaveCount(0)
 }
 
-test('submitting a search needs no dialog, imports only the chosen label and never imports a price', async ({
+test('submitting a search needs no confirmation, imports only the chosen label and never imports a price', async ({
   page,
 }) => {
   const calls: unknown[] = []
@@ -36,6 +40,7 @@ test('submitting a search needs no dialog, imports only the chosen label and nev
     dialogs.push(dialog.message())
     return dialog.dismiss()
   })
+  await openSearch(page)
   const input = page.getByRole('searchbox')
   await input.pressSequentially('Test Skyr')
   expect(calls).toEqual([])
@@ -55,13 +60,13 @@ test('submitting a search needs no dialog, imports only the chosen label and nev
   await expect(field(page, 'Offer price')).toHaveValue('')
   await field(page, 'Offer price').fill('1.10')
   await expect(page.locator('.metrics')).toContainText('€0.56')
-  await button(page, 'Discard').click()
+  await discard(page)
   await button(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
   expect(calls).toHaveLength(2)
   expect(dialogs).toEqual([])
-  await button(page, 'Settings').click()
-  await expect(page.getByRole('dialog')).toBeVisible()
+  await page.getByRole('dialog', { name: 'My Products' }).getByRole('button', { name: 'Settings' }).click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Online lookup/i })).toHaveCount(0)
   const productData = page.locator('section.settings').filter({ hasText: 'Product data' })
   await expect(productData).toHaveText(/Submitted searches and unknown barcodes go to Open Food Facts/)
@@ -115,6 +120,7 @@ test('starter-specific leucine keeps its own help and source, without online loo
   page,
 }) => {
   await page.goto('/')
+  await openSearch(page)
   await page.getByRole('searchbox').fill('Bodylab')
   await page.getByRole('button', { name: /Bodylab Whey Protein Bio/ }).click()
   await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveCount(0)
@@ -137,6 +143,7 @@ test('a submitted name keeps the local match and shows online results without a 
     return route.fulfill({ json: { products: [hit] } })
   })
   await page.goto('/')
+  await openSearch(page)
   const input = page.getByRole('searchbox')
   await input.fill('Arla Skyr Natur')
   const local = page.locator('.product-row').filter({ hasText: 'Arla Skyr Natur' })
@@ -150,6 +157,7 @@ test('a submitted name keeps the local match and shows online results without a 
   await button(page, 'Clear search').click()
   await expect(input).toBeFocused()
   await expect(page.getByText('Test Skyr')).toHaveCount(0)
+  await button(page, 'Close').click()
   await button(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
   await expect(input).toHaveCount(0)
@@ -234,6 +242,7 @@ for (const failure of ['network', '429', '404']) {
 test('lookup fills missing fields while retaining prior package corrections', async ({ page }) => {
   await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
   await page.goto('/')
+  await openSearch(page)
   await button(page, 'Enter manually').click()
   await field(page, 'Barcode').fill(code)
   await field(page, 'Name').fill('Different label')
