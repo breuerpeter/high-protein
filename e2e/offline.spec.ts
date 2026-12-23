@@ -36,7 +36,7 @@ async function saveLabel(page: Page) {
   await field(page, 'Energy (kcal)').fill('65')
   await field(page, 'Offer price').fill('1.29')
   await button(page, 'Make preferred').click()
-  await button(page, 'Done').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
 }
 
 test('a label saved after an offline cold start matches locally on the next launch', async ({
@@ -226,7 +226,8 @@ test('opening another copy leaves the first tab and its held comparison on the c
     await page.getByRole('searchbox').fill('Arla Skyr Natur')
     await page.locator('.product-row .item').first().click()
     await field(page, 'Offer price').fill('1.10')
-    await page.getByRole('button', { name: /Add your usual product/ }).click()
+    await button(page, 'Add product').click()
+    await button(page, 'Add your usual product').click()
     deploy('valid')
     const second = await context.newPage()
     await second.goto(url)
@@ -312,7 +313,8 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     await expect(page.locator('.product-row')).toHaveCount(1)
     await expect(page.locator('.product-row')).toContainText('€1.29')
     await expect(button(page, 'Unset preferred ' + product)).toBeVisible()
-    await button(page, 'Search products').click()
+    await button(page, 'Close').click()
+    await openSearch(page)
     await page.getByRole('searchbox').fill('Skyr')
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await expect(page.getByRole('searchbox')).toHaveValue('Skyr')
@@ -356,7 +358,8 @@ test('close the entire browser, reopen offline, save, and reopen again', async (
     await field(cold, 'Offer price').fill('0.99')
     cold.once('dialog', (d) => d.accept())
     await cold.getByRole('button', { name: /Update saved price/ }).click()
-    await button(cold, 'Done').click()
+    await expect(cold.locator('.price-caption')).toHaveText('Saved')
+    await expect(field(cold, 'Offer price')).toHaveValue('0.99')
     await context.close()
     context = await launch()
     const next = await open(true)

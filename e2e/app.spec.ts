@@ -25,7 +25,7 @@ async function seed(page: Page) {
   ]) {
     await choose(page, name, value)
     await button(page, action).click()
-    await button(page, 'Done').click()
+    await expect(page.locator('.price-caption')).toHaveText('Saved')
   }
 }
 test.beforeEach(async ({ page }) => {
@@ -75,7 +75,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
     await expect(page.locator('.metrics')).toContainText('227')
     await expect(page.getByText(skyr + ' of 3')).toBeVisible()
     await expect(page.getByText(all + ' of 4')).toBeVisible()
-    await expect(page.locator('.comparison')).toContainText('€1.20')
+    await expect(page.locator('.comparison')).toContainText('€1.18')
     if (skyr === 1 && all === 2) {
       await expect(page.locator('.direct strong')).toHaveText('€0.05 cheaper')
       await expect(page.locator('.direct')).toContainText('10 fewer kcal')
@@ -84,7 +84,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
   for (const incomplete of ['', '1,', '0', '-1', '1.101']) {
     await price(page).fill(incomplete)
     await expect(page.locator('.metrics')).not.toContainText('€0.50')
-    await expect(page.locator('.comparison')).toContainText('€1.20')
+    await expect(page.locator('.comparison')).toContainText('€1.18')
     await expect(button(page, 'Save product')).toBeDisabled()
   }
   expect(requests).toEqual([])
@@ -94,7 +94,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
   ])
   await price(page).fill('1.10')
   await button(page, 'Prices to beat').click()
-  for (const word of ['€1.20', '€2.56', '€0.99', '€0.11'])
+  for (const word of ['€1.18', '€2.54', '€0.97', '€0.13'])
     await expect(page.locator('.thresholds')).toContainText(word)
   await button(page, 'Close').click()
   await page.getByLabel('Rank by').selectOption('calories')
@@ -110,10 +110,10 @@ test('add a reference without losing the offer and retain its price as you switc
   page,
 }) => {
   await choose(page, 'Arla Skyr Natur', '1.10')
+  await button(page, 'Add product').click()
   await page.getByRole('button', { name: /Add your usual product/ }).click()
   await chooseInPicker(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'Make preferred').click()
-  await button(page, 'Done').click()
   await expect(price(page)).toHaveValue('1.10')
   await expect(page.locator('.direct')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
   await button(page, 'My Products').click()
@@ -164,7 +164,7 @@ test('a saved barcode entered while reviewing another label never duplicates a p
   await field('Barcode').fill('96385074')
   await price(page).fill('1.50')
   await button(page, 'Save product').click()
-  await button(page, 'Done').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
   await choose(page, 'Arla Skyr Natur', '1.10')
   await button(page, 'Edit label').click()
   await field('Barcode').fill('00000096385074')
@@ -184,7 +184,7 @@ test('live edits one key at a time preserve the exact cents and updated ranks', 
   await choose(page, 'Arla Skyr Natur', '')
   const input = price(page)
   const digits = [
-    ['1', '€0.51', '1 of 3', '2 of 4'],
+    ['1', '€0.51', '1 of 3', '1 of 4'],
     ['.', '', '', ''],
     ['9', '€0.96', '2 of 3', '3 of 4'],
     ['9', '€1.01', '2 of 3', '3 of 4'],

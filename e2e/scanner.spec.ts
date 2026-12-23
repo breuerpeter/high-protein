@@ -49,7 +49,7 @@ async function camera(page: Page, bars: string, native = false) {
 }
 
 const trackState = (page: Page) => page.evaluate(() => Reflect.get(window, 'testTrack')?.readyState)
-const scan = (page: Page) => page.getByRole('button', { name: 'Scan barcode', exact: true }).click()
+const scan = (page: Page) => page.getByRole('button', { name: 'Add product', exact: true }).click()
 
 for (const [code, bars] of Object.entries(codes)) {
   test('offline fallback decodes ' + code + ' and releases camera', async ({ page, context }) => {
@@ -80,6 +80,25 @@ test('cancel and background release the camera', async ({ page }) => {
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await expect.poll(() => trackState(page)).toBe('ended')
+})
+
+test('switching from Add to search, examples or manual entry releases the active camera', async ({
+  page,
+}) => {
+  await camera(page, '')
+  await page.goto('/')
+  for (const name of ['Search products', 'Browse 33 examples', 'Enter manually']) {
+    await scan(page)
+    await expect.poll(() => trackState(page)).toBe('live')
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect.poll(() => trackState(page)).toBe('ended')
+    if (name === 'Enter manually') {
+      await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
+    } else {
+      await expect(page.getByRole('searchbox')).toBeVisible()
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
+    }
+  }
 })
 
 test('one unknown scan releases the camera, looks up the code once and focuses price', async ({ page }) => {
@@ -142,13 +161,13 @@ test('rescan a saved UPC-A on an offline cold launch', async ({ page, context })
   await page.getByLabel('Energy (kcal)').fill('63')
   await page.getByLabel('Offer price', { exact: true }).fill('1.10')
   await page.getByRole('button', { name: 'Save product', exact: true }).click()
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
   await page.close()
   const cold = await context.newPage()
   await camera(cold, codes['034000470693'])
   await cold.goto('/')
   await scan(cold)
-  await expect(cold.getByRole('dialog', { name: 'Scan barcode' })).toHaveCount(0)
+  await expect(cold.getByRole('dialog', { name: 'Add product' })).toHaveCount(0)
   await expect(cold.getByRole('heading', { name: 'Store Skyr' })).toBeVisible()
   await expect(cold.getByLabel('Offer price', { exact: true })).toHaveValue('1.10')
   await expect.poll(() => trackState(cold)).toBe('ended')

@@ -10,7 +10,7 @@ test('example sheets identify simulated prices and let shoppers try a threshold 
   await page.getByRole('button', { name: 'Prices to beat' }).click()
   await expect(sheet).not.toContainText('Date unknown')
   await expect(sheet).toContainText('example')
-  await sheet.getByRole('button', { name: 'Try €0.99' }).click()
+  await sheet.getByRole('button', { name: 'Try €0.97' }).click()
   await expect(sheet).toHaveCount(0)
   await page.getByText('All products', { exact: true }).click()
   await expect(sheet).not.toContainText('Rank by')

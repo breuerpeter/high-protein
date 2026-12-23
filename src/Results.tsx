@@ -1,5 +1,5 @@
 import { Check, ChevronRight, Flag, Info } from 'lucide-react'
-import { useId, useState } from 'react'
+import { type CSSProperties, useId, useState } from 'react'
 import { type Data, type Product, type Sort, nutrients } from './model'
 import {
   delta,
@@ -38,24 +38,23 @@ const isExample = (p: Product) => p.id === p.starterId
 
 function Reduction({ reduction }: { reduction: number }) {
   const { currency } = useExchange()
-  if (!Number.isFinite(reduction)) return null
+  // A converted pack price can sit a fraction of a tick above the winning amount.
+  if (!Number.isFinite(reduction) || (reduction > 0 && reduction < priceStep(currency))) return null
   return (
     <small>
       {reduction === 0 ? (
         <>
           <Check size={14} /> Already cheaper
         </>
-      ) : reduction < priceStep(currency) ? (
-        'Reduce by ' + moneyGap(reduction / 100, currency) + ' to beat it.'
       ) : (
         money(reduction / 100, currency) + ' less to beat it.'
       )}
     </small>
   )
 }
-function Limit({ p, refItem: r }: { p: Product; refItem: Product }) {
+function Limit({ p, refItem: r, target }: { p: Product; refItem: Product; target: number }) {
   const fx = useExchange()
-  const { max, match, reduction } = threshold(p, r, fx)
+  const { max, match, reduction } = threshold(p, r, fx, target)
   if (!Number.isFinite(max)) return null
   return (
     <div className="result-limit-detail">
@@ -102,8 +101,8 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           </tr>
           <tr>
             <th>Pack price</th>
-            <td>{packLabel(p, fx)}</td>
-            <td>{packLabel(r, fx)}</td>
+            <td>{packLabel(p, fx, true)}</td>
+            <td>{packLabel(r, fx, true)}</td>
           </tr>
           <tr>
             <th>Cost</th>
@@ -112,7 +111,15 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           </tr>
           <tr>
             <th>Difference</th>
-            <td colSpan={2}>{gap(d.cost, b.cost, (n) => moneyGap(n, fx.currency))}</td>
+            <td colSpan={2}>
+              {d.cost === 0 ? 'Same cost' : gap(d.cost, b.cost, (n) => moneyGap(n, fx.currency))}
+              {d.cost === 0 && money(a.cost, fx.currency) !== money(b.cost, fx.currency) && (
+                <small>
+                  Differences below {money(priceStep(fx.currency) / 100, fx.currency)} per {t} g protein count
+                  as equal.
+                </small>
+              )}
+            </td>
           </tr>
           <tr>
             <th>kcal</th>
@@ -267,7 +274,6 @@ type Props = {
   sortBy: (s: Sort) => void
   setTarget: (targetGrams: number) => void
   tryPrice?: TryPrice
-  add?: () => void
   make?: (p: Product) => void
 }
 
@@ -300,6 +306,7 @@ function Thresholds({
     'cost',
     data.settings.weights,
     fx,
+    data.settings.targetGrams,
   ).map((r) => r.product)
   const category = byCost.filter((r) => r.category === p.category)
   const top = [reference, category.find((r) => preferred(data, r)), category[0]]
@@ -312,7 +319,7 @@ function Thresholds({
       </p>
       {rows.size < data.products.length && <p>Some prices need exchange rates.</p>}
       {Array.from(rows, (r, index) => {
-        const { max, match, reduction } = threshold(p, r, fx)
+        const { max, match, reduction } = threshold(p, r, fx, data.settings.targetGrams)
         const price = money(max / 100, fx.currency)
         const canTry = tryPrice && max > 0 && Number.isSafeInteger(max)
         const details = listId + '-' + index
@@ -328,7 +335,7 @@ function Thresholds({
             <span className="grow" id={details}>
               {r.name} <Preferred active={preferred(data, r)} />
               <small>
-                {catName(data, r.category)} · {r.grams} g · {packLabel(r, fx)}
+                {catName(data, r.category)} · {r.grams} g · {packLabel(r, fx, true)}
               </small>
               {!isExample(r) && <small>{day(r.priceConfirmedAt)}</small>}
             </span>
@@ -341,6 +348,31 @@ function Thresholds({
         )
       })}
     </div>
+  )
+}
+
+function Headline({ text, cost }: { text: string; cost?: number }) {
+  // Long currency codes and amounts fit inside the same line as a short verdict.
+  const icon = cost !== undefined && Number.isFinite(cost)
+  const units = text.length * 0.56 + (icon ? 1.4 : 0)
+  return (
+    <strong className="result-verdict" style={{ '--verdict-units': units } as CSSProperties}>
+      {icon && (
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path
+            d={cost === 0 ? 'M5 9h14M5 15h14' : cost > 0 ? 'M5 19 19 5M6 5h13v13' : 'M5 5l14 14m-13 0h13V6'}
+          />
+        </svg>
+      )}
+      {text}
+    </strong>
   )
 }
 
@@ -359,15 +391,7 @@ function Direct({
 }) {
   const fx = useExchange()
   const { targetGrams: t, weights, sort } = data.settings
-  const gap = delta(p, r, t, fx)
-  const text = verdict(p, r, t, fx)
-  const [costText, detail] = Number.isFinite(gap.cost)
-    ? text.split(/ · | for /)
-    : [p.priceCents ? 'Cost unavailable' : 'Enter a price', text]
-  const directional = text !== 'Similar value' && !!gap.cost
-  const headline = directional
-    ? moneyGap(gap.cost, fx.currency) + (gap.cost > 0 ? ' more' : ' cheaper')
-    : costText
+  const { cost, headline, detail, summary } = verdict(p, r, t, fx)
   const index = sort === 'balanced' ? relativeScore(p, r, weights, fx) : NaN
   const star = preferred(data, r)
   const saved = !selected && !star && r.id === p.id
@@ -380,37 +404,22 @@ function Direct({
     <button
       className="direct"
       aria-haspopup="dialog"
-      aria-label={'Head to head · ' + description + ' · ' + r.name + ' · ' + text}
+      aria-label={'Head to head · ' + description + ' · ' + r.name + ' · ' + summary}
       onClick={open}
     >
-      <span aria-live="polite" aria-atomic="true">
-        <strong className={'result-verdict' + (headline.length > 17 ? ' result-long' : '')}>
-          {directional && (
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className={gap.cost > 0 ? 'unfavorable' : undefined}
-            >
-              <path d={gap.cost > 0 ? 'M5 19 19 5M6 5h13v13' : 'M5 5l14 14m-13 0h13V6'} />
-            </svg>
-          )}
-          {headline}
-        </strong>
+      <span className="result-lines" aria-live="polite" aria-atomic="true">
+        <Headline text={headline} cost={cost} />
         <span className="result-reference">
           {detail && <span>{detail}</span>}
           <span>vs</span>
           <b>
             <Preferred active={star} />
-            {saved ? 'Saved price' : r.name}
+            <span>{saved ? 'Saved price' : r.name}</span>
           </b>
           <ChevronRight size={15} aria-hidden="true" />
         </span>
       </span>
-      {Number.isFinite(index) && (
+      {sort === 'balanced' && (
         <small>
           Balanced index {decimal(index)} · {r.name} = 100
         </small>
@@ -434,7 +443,7 @@ function RankingList({
   const { sort, weights: w, targetGrams: t } = data.settings
   const first = rows[0].product
   const leader = {
-    cost: 'Cheapest',
+    cost: rows[1]?.rank === 1 ? 'Tied for first' : 'Cheapest',
     calories: 'Fewest calories',
     balanced: 'Highest balanced score',
   }[sort]
@@ -444,6 +453,12 @@ function RankingList({
         {sorts[sort]} per {t} g protein. Tap{' '}
         {data.products.some(isExample) ? 'an example' : 'a saved product'} to compare.
       </p>
+      {sort === 'cost' && rows.some((row, i) => row.rank === rows[i - 1]?.rank) && (
+        <small>
+          Rank starts at 1. Each product at least {money(priceStep(fx.currency) / 100, fx.currency)} cheaper
+          per {t} g protein moves it down one place.
+        </small>
+      )}
       {rows.map(({ product: r, rank: n }) => {
         const change = delta(r, first, t, fx)
         const gap =
@@ -475,7 +490,7 @@ function RankingList({
 }
 
 type View = 'facts' | 'compare' | 'thresholds' | 'preferred' | 'category' | 'all'
-export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tryPrice, add, make }: Props) {
+export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tryPrice, make }: Props) {
   const [view, show] = useState<View>()
   const limitId = useId()
   const close = () => show(undefined)
@@ -489,10 +504,10 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
   const favorite = same.find((r) => preferred(data, r))
   const ref = referenceFor(data, p, peer)
   const picked = !!peer && ref?.id === peer
-  const max = ref ? threshold(p, ref, fx).max : NaN
+  const max = ref ? threshold(p, ref, fx, t).max : NaN
   const rows = {
-    category: rank(same, p, sort, weights, fx),
-    all: rank(products, p, sort, weights, fx),
+    category: rank(same, p, sort, weights, fx, t),
+    all: rank(products, p, sort, weights, fx, t),
   }
   const scope = { category: catName(data, p.category), all: 'All products' }
   const hasPeers = products.some((r) => r.id !== p.id)
@@ -537,12 +552,20 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
       ? 'Cost unavailable'
       : 'Enter a price'
   const canPrefer = same.length > 0 && !!make
-  const choosePeer = canPrefer ? () => show('preferred') : (add ?? (() => show('all')))
-  const chooseLabel = canPrefer
-    ? 'Choose preferred'
-    : add
-      ? 'Add your usual product'
-      : 'Compare with a saved product'
+  const canChoose = canPrefer || hasPeers
+  const soloResult = (
+    <span className="result-lines" aria-live="polite">
+      <Headline text={solo} />
+      <span className="result-reference">
+        {canPrefer
+          ? 'Choose preferred'
+          : hasPeers
+            ? 'Compare with a saved product'
+            : 'No saved comparison yet'}
+        {canChoose && <ChevronRight size={15} aria-hidden="true" />}
+      </span>
+    </span>
+  )
   return (
     <div className="results">
       <div className="result-unit">
@@ -575,15 +598,16 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
       <div className="comparison">
         {ref ? (
           <Direct p={p} r={ref} data={data} selected={picked} open={() => show('compare')} />
-        ) : (
-          <button className="direct" onClick={choosePeer}>
-            <strong className="result-verdict" aria-live="polite">
-              {solo}
-            </strong>
-            <span className="result-reference">
-              {chooseLabel} <ChevronRight size={15} aria-hidden="true" />
-            </span>
+        ) : canChoose ? (
+          <button
+            className="direct"
+            aria-haspopup="dialog"
+            onClick={() => show(canPrefer ? 'preferred' : 'all')}
+          >
+            {soloResult}
           </button>
+        ) : (
+          <div className="direct">{soloResult}</div>
         )}
         {picked && (
           <button className="link" onClick={() => setPeer()}>
@@ -631,7 +655,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
       {view === 'compare' && ref && (
         <Sheet title="Head to head" close={close}>
           <CompareTable p={p} r={ref} data={data} />
-          <Limit p={p} refItem={ref} />
+          <Limit p={p} refItem={ref} target={t} />
           {hasPeers && (
             <button className="link" onClick={() => show('all')}>
               Choose comparison <ChevronRight size={16} />
@@ -649,14 +673,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
           {!Number.isFinite(m.packProtein) ? (
             <p>Complete the label to see prices.</p>
           ) : !products.length ? (
-            <>
-              <p>Save a product to see what price would beat it.</p>
-              {add && (
-                <button className="link" onClick={add}>
-                  Add your usual product
-                </button>
-              )}
-            </>
+            <p>Save a product to see what price would beat it.</p>
           ) : (
             <Thresholds
               p={p}

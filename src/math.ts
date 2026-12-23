@@ -15,7 +15,7 @@ const validPack = (p: Product) => validProtein(p) && positive(p.grams)
 const validEnergy = (p: Product) => validProtein(p) && p.kcal > 0 && p.kcal <= 1000
 
 // The label's decimal representation is authoritative. Keep ratios exact until
-// after comparing, subtracting or finding the last winning whole cent.
+// after comparing, subtracting or finding the last winning currency increment.
 type Ratio = { n: bigint; d: bigint }
 
 function productOf(factors: number[]): Ratio {
@@ -38,8 +38,14 @@ function ratio(top: number[], bottom: number[]): Ratio {
 
 const cross = (a: Ratio, b: Ratio) => a.n * b.d - b.n * a.d
 const value = (r: Ratio | null) => (r ? Number(r.n) / Number(r.d) : NaN)
-const difference = (a: Ratio | null, b: Ratio | null) =>
-  a && b ? value({ n: cross(a, b), d: a.d * b.d }) : NaN
+function difference(a: Ratio | null, b: Ratio | null, minimumHundredths = 0) {
+  if (!a || !b) return NaN
+  const n = cross(a, b)
+  const d = a.d * b.d
+  // Test the unrounded gap. Exactly one currency increment still counts.
+  if (minimumHundredths && (n < 0n ? -n : n) * 100n < BigInt(minimumHundredths) * d) return 0
+  return value({ n, d })
+}
 
 // Keep both rates as decimal factors. Rounding the pack price here can change who wins.
 function priced(p: Product, fx: Exchange, top: number[], bottom: number[]) {
@@ -58,7 +64,7 @@ const mass = (p: Product, target: number) =>
 
 export function delta(candidate: Product, reference: Product, target: number, fx = euros) {
   return {
-    cost: difference(cost(candidate, target, fx), cost(reference, target, fx)),
+    cost: difference(cost(candidate, target, fx), cost(reference, target, fx), priceStep(fx.currency)),
     calories: difference(energy(candidate, target), energy(reference, target)),
     foodGrams: difference(mass(candidate, target), mass(reference, target)),
   }
@@ -68,29 +74,32 @@ export function percent(change: number, reference: number) {
   return reference > 0 ? (100 * change) / reference : NaN
 }
 
-export function costChangePercent(candidate: Product, reference: Product, fx = euros) {
-  // The target portion cancels out when comparing the two costs per gram.
-  const baseline = cost(reference, 1, fx)
-  return percent(difference(cost(candidate, 1, fx), baseline), value(baseline))
+export function costChangePercent(candidate: Product, reference: Product, fx = euros, targetGrams = 25) {
+  const baseline = cost(reference, targetGrams, fx)
+  const gap = difference(cost(candidate, targetGrams, fx), baseline, priceStep(fx.currency))
+  return percent(gap, value(baseline))
 }
 
-export function threshold(candidate: Product, reference: Product, fx = euros) {
+export function threshold(candidate: Product, reference: Product, fx = euros, targetGrams = 25) {
   const step = priceStep(fx.currency)
   const parity =
     validPack(candidate) &&
     validPack(reference) &&
     priced(reference, fx, [candidate.grams, candidate.protein], [reference.grams, reference.protein, step])
-  if (!parity) {
+  if (!parity || !positive(targetGrams)) {
     return { max: NaN, match: null, reduction: NaN }
   }
   const { n, d } = parity
-  const winning = (n - 1n) / d
+  // Save one display increment per target portion. Floor only the final pack amount.
+  const portions = ratio([candidate.grams, candidate.protein], [100, targetGrams])
+  const limit = { n: cross(parity, portions), d: d * portions.d }
+  const winning = limit.n > 0n ? limit.n / limit.d : 0n
   const max = Number(winning) * step
   const match = n % d === 0n ? Number(n / d) * step : null
   const offer = priced(candidate, fx, [], [step])
   // An existing foreign price can already win between the last two whole increments.
   const reduction =
-    max > 0 && offer ? (cross(offer, parity) < 0n ? 0 : difference(offer, { n: winning, d: 1n }) * step) : NaN
+    max > 0 && offer ? (cross(offer, limit) <= 0n ? 0 : difference(offer, { n: winning, d: 1n }) * step) : NaN
   return { max, match, reduction }
 }
 
@@ -142,39 +151,41 @@ export function rank(
   sort: Sort,
   weights: Weights,
   fx = euros,
+  targetGrams = 25,
 ) {
   const items = candidate ? [...products.filter((p) => p.id !== candidate.id), candidate] : products
   const rows = items.map((product) => ({
     product,
-    exact: sort === 'cost' ? cost(product, 1, fx) : sort === 'calories' ? energy(product, 1) : null,
+    exact: sort === 'cost' ? cost(product, targetGrams, fx) : sort === 'calories' ? energy(product, 1) : null,
     score: sort === 'balanced' ? metrics(product, 1, weights, fx).utility : NaN,
   }))
   if (rows.some((row) => !row.exact && !Number.isFinite(row.score))) return []
 
-  // Only floating-point utilities have a tolerance (one part in 10^12).
-  // Count strictly better rows rather than grouping a chain of near-equal scores.
-  rows.sort((a, b) => (a.exact && b.exact ? Number(cross(a.exact, b.exact)) : b.score - a.score))
+  // Keep the true leader first. Count cheaper rows without chaining near-ties.
+  const minimum = sort === 'cost' ? priceStep(fx.currency) : 0
+  rows.sort((a, b) => {
+    const order = a.exact && b.exact ? Number(cross(a.exact, b.exact)) : b.score - a.score
+    return order || a.product.id.localeCompare(b.product.id, 'en')
+  })
   let better = 0
-  return rows
-    .map((row, i) => {
-      while (better < i) {
-        const prior = rows[better]
-        const tied =
-          prior.exact && row.exact
-            ? cross(prior.exact, row.exact) === 0n
-            : prior.score - row.score <= prior.score * 1e-12
-        if (tied) break
-        better++
-      }
-      return { product: row.product, rank: better + 1 }
-    })
-    .sort((a, b) => a.rank - b.rank || a.product.id.localeCompare(b.product.id, 'en'))
+  return rows.map((row, i) => {
+    while (better < i) {
+      const prior = rows[better]
+      const tied =
+        prior.exact && row.exact
+          ? difference(prior.exact, row.exact, minimum) === 0
+          : prior.score - row.score <= prior.score * 1e-12
+      if (tied) break
+      better++
+    }
+    return { product: row.product, rank: better + 1 }
+  })
 }
 
 export function moneyGap(change: number, currency: Currency = 'EUR') {
   const amount = Math.abs(change)
   const unit = priceStep(currency) / 100
-  return amount > 0 && amount < unit ? 'less than ' + money(unit, currency) : money(amount, currency)
+  return money(amount < unit ? 0 : amount, currency)
 }
 
 export function energyGap(kcal: number) {
@@ -183,22 +194,31 @@ export function energyGap(kcal: number) {
   return amount > 0 && amount < 1 ? 'less than 1 kcal' : Math.round(amount) + ' kcal'
 }
 
-export function verdict(candidate: Product, reference: Product, target: number, fx = euros): string {
-  const { cost: c, calories: k } = delta(candidate, reference, target, fx)
-  const gap = moneyGap(c, fx.currency)
-  if (c === 0 && k === 0) return 'Same cost and calories'
-  if (Math.abs(c) < priceStep(fx.currency) / 100 && Math.abs(k) < 1) return 'Similar value'
-  const costText = c === 0 ? 'Same cost' : gap + (c < 0 ? ' cheaper' : ' more')
-  const direction = k < 0 ? 'fewer' : 'extra'
-  const kcalText =
-    k === 0
+export function verdict(candidate: Product, reference: Product, target: number, fx = euros) {
+  const { cost, calories } = delta(candidate, reference, target, fx)
+  const gap = moneyGap(cost, fx.currency)
+  const headline = !Number.isFinite(cost)
+    ? candidate.priceCents
+      ? 'Cost unavailable'
+      : 'Enter a price'
+    : cost === 0
+      ? 'Same cost'
+      : gap + (cost < 0 ? ' cheaper' : ' more')
+  const direction = calories < 0 ? 'fewer' : 'extra'
+  const detail = !Number.isFinite(calories)
+    ? ''
+    : calories === 0
       ? 'Same calories'
-      : Math.abs(k) < 1
+      : Math.abs(calories) < 1
         ? 'less than 1 kcal ' + direction
-        : Math.round(Math.abs(k)) + ' ' + direction + ' kcal'
-  if (!Number.isFinite(c)) return Number.isFinite(k) ? kcalText : ''
-  if (!Number.isFinite(k)) return costText
-  if (c < 0 && k > 0) return 'Save ' + gap + ' for ' + kcalText
-  if (c > 0 && k < 0) return 'Pay ' + gap + ' more for ' + kcalText
-  return costText + ' · ' + kcalText
+        : Math.round(Math.abs(calories)) + ' ' + direction + ' kcal'
+  const summary =
+    cost < 0 && calories > 0
+      ? 'Save ' + gap + ' for ' + detail
+      : cost > 0 && calories < 0
+        ? 'Pay ' + gap + ' more for ' + detail
+        : detail
+          ? headline + ' · ' + detail
+          : headline
+  return { cost, headline, detail, summary }
 }

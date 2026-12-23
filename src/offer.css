@@ -83,13 +83,6 @@
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.product-title h1 svg {
-  height: 16px;
-  width: 16px;
-  margin-left: 5px;
-  vertical-align: 0;
-  opacity: 0.85;
-}
 .product-title small {
   font-size: 13px;
   letter-spacing: -0.01em;
@@ -107,20 +100,6 @@
 .product-title h1 {
   max-width: 100%;
 }
-.product-title button {
-  display: block;
-  color: inherit;
-  font: inherit;
-  letter-spacing: inherit;
-  min-height: unset;
-  position: relative;
-  overflow-wrap: anywhere;
-}
-.product-title button::after {
-  content: '';
-  position: absolute;
-  inset: -8px 0 -18px;
-}
 .product-title small {
   line-height: 1.35;
 }
@@ -128,13 +107,14 @@
   display: contents;
 }
 .price-box {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.065em;
-  height: min(27vw, 108px);
+  height: clamp(92px, 27vw, 108px);
   margin: clamp(11px, 2.25svh, 22px) var(--edge) 0;
-  font-size: max(18px, min(105px, (100vw - 2 * var(--edge)) / var(--units)));
+  font-size: max(18px, min(105px, (100vw - 122px) / var(--units)));
   font-feature-settings: 'tnum' 0;
   font-weight: 565;
   letter-spacing: -0.08em;
@@ -151,6 +131,40 @@
 }
 .price-box > span.code {
   font-size: 0.33em;
+}
+.price-actions {
+  position: absolute;
+  right: min(0px, 12px - var(--edge));
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  z-index: 1;
+}
+.price-actions button {
+  flex-direction: column;
+  gap: 1px;
+  font-size: inherit;
+  font-weight: 600;
+  min-width: 46px;
+  min-height: 44px;
+  border-radius: 13px;
+  color: white;
+  background: #ffffff19;
+  box-shadow: inset 0 0 0 1px #ffffff38;
+}
+.price-actions .commit-price {
+  background: white;
+  color: #141d38;
+}
+.price-actions .commit-price:disabled {
+  opacity: 0.6;
+}
+@media (min-width: 900px) {
+  .price-actions {
+    right: 20px;
+  }
 }
 .price-box .digits {
   position: relative;
@@ -215,18 +229,21 @@
   content: '·';
   margin-right: 9px;
 }
-.price-caption button {
-  color: #fff;
-  min-width: 44px;
-  margin: -12px -9px;
-}
-.price small {
-  text-align: center;
-  padding: 0 10px;
-}
-.price small[role='alert'] {
+.price-caption small[role='alert'] {
   color: #fffbe2;
-  font-weight: 530;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+}
+.price-caption {
+  min-height: 20px;
+}
+.price-caption:has(span + span) {
+  font-size: clamp(10px, 2.7vw, 12px);
+  letter-spacing: 0.04em;
+  gap: 0 4px;
+}
+.price-caption:has(span + span) span:before {
+  margin-right: 4px;
 }
 .offer-exit {
   padding-top: 8px;
@@ -264,13 +281,13 @@
 .offer-actions .favorite {
   color: var(--primary);
 }
-.offer-actions .save-offer,
+.offer-actions .edit-offer,
 .offer-actions .scan-offer {
   min-width: max-content;
   max-width: none;
   white-space: nowrap;
 }
-.offer-actions .save-offer {
+.offer-actions .edit-offer {
   background: var(--blue);
   color: white;
   flex: 3;
@@ -282,7 +299,7 @@
   flex: 2;
   padding: 0 7px;
 }
-.offer-actions .save-offer svg,
+.offer-actions .edit-offer svg,
 .offer-actions .scan-offer svg {
   width: 20px;
   height: 20px;
@@ -294,6 +311,39 @@
   justify-content: space-between;
   margin-top: 12px;
   gap: 10px;
+}
+.scan-fallback {
+  margin: 0 0 14px;
+  gap: 6px;
+}
+.scan-fallback button {
+  font-size: 13px;
+  gap: 4px;
+}
+.capture-options,
+.label-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 12px;
+}
+.capture-options {
+  justify-content: space-between;
+}
+.capture-options .link {
+  font-size: 13px;
+}
+.label-actions .primary,
+.label-actions .secondary {
+  flex: 1;
+  padding-inline: 8px;
+}
+.label-actions .favorite {
+  width: 44px;
+  background: var(--wash);
+  border-radius: 11px;
+  color: var(--primary);
 }
 .collection-tools button {
   color: var(--soft);
@@ -312,12 +362,6 @@
 .edit-price {
   margin: 12px 0;
 }
-.apply-label {
-  margin-top: 5px;
-}
-dialog .offer-actions {
-  padding-bottom: 0;
-}
 .digits > b {
   position: absolute;
   inset: 0;
@@ -331,19 +375,22 @@ dialog .offer-actions {
 .editor select {
   scroll-margin: 72px 0 8px;
 }
-.receipt {
-  padding: calc(12px + env(safe-area-inset-top)) 12px 12px;
-  font-size: 13px;
+.save-feedback {
+  position: fixed;
+  bottom: calc(90px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
   text-align: center;
-  color: var(--primary);
-  background: var(--wash);
+  font-size: 14px;
   font-weight: 600;
-}
-
-@media (min-width: 390px) and (max-width: 405px) {
-  .offer-actions:has([aria-label='Confirm saved price']) {
-    gap: 6px;
-  }
+  color: var(--paper);
+  background: var(--ink);
+  padding: 10px 16px;
+  border-radius: 20px;
+  z-index: 4;
+  pointer-events: none;
 }
 @media (max-width: 389px) {
   .offer-actions {
@@ -372,12 +419,12 @@ dialog .offer-actions {
     gap: 4px;
     font-size: 14px;
   }
-  .offer-actions .save-offer,
+  .offer-actions .edit-offer,
   .offer-actions .scan-offer {
     padding: 0 3px;
     max-width: none;
   }
-  .offer-actions .save-offer svg,
+  .offer-actions .edit-offer svg,
   .offer-actions .scan-offer svg {
     width: 17px;
   }
@@ -412,8 +459,8 @@ dialog .offer-actions {
     padding: 9px 0 max(9px, env(safe-area-inset-bottom));
   }
   .price-box {
-    height: 74px;
-    font-size: max(18px, min(69px, (100vw - 2 * var(--edge)) / var(--units)));
+    height: 88px;
+    font-size: max(18px, min(69px, (100vw - 122px) / var(--units)));
   }
   .offer-actions button {
     height: 47px;
@@ -441,7 +488,7 @@ dialog .offer-actions {
     box-shadow: 0 22px 65px #121e4616;
   }
   .price-box {
-    font-size: max(18px, min(105px, 490px / var(--units)));
+    font-size: max(18px, min(105px, 445px / var(--units)));
   }
 }
 @media (min-width: 900px) {
@@ -463,7 +510,7 @@ dialog .offer-actions {
   }
   .price-box {
     margin-top: 0;
-    font-size: max(18px, min(105px, min(44vw - 40px, 445px) / var(--units)));
+    font-size: max(18px, min(105px, min(44vw - 92px, 375px) / var(--units)));
   }
   .price-caption {
     margin: -28px auto 0;

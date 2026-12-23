@@ -48,7 +48,6 @@ export type Draft = {
   warning?: string
   peer?: string
   example?: true
-  receipt?: { before: Data; action: string }
 }
 export const asPrice = (p: Product) => (p.priceCents / 100).toFixed(places(p.priceCurrency))
 export function start(item?: Product, editing = false): Draft {
@@ -64,6 +63,18 @@ export function start(item?: Product, editing = false): Draft {
     changed: false,
   }
 }
+// Return from a label edit without normalizing an unfinished price or changing the comparison.
+export function withTrial(product: Product, draft: Draft): Draft {
+  const { priceCents, priceCurrency } = draft.p
+  return {
+    ...start(product),
+    p: { ...product, priceCents, priceCurrency },
+    price: draft.price,
+    changed: priceCents !== product.priceCents || priceCurrency !== product.priceCurrency,
+    peer: draft.peer,
+  }
+}
+
 // The first-launch comparison is a draft. Its peers never enter the stored collection.
 export function exampleOffer(): Draft {
   const draft = start(starters.find((p) => p.id === 'p02')!)

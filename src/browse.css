@@ -119,6 +119,17 @@
   font-size: 15px;
   font-weight: 670;
 }
+.checked-price {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+.checked-price small {
+  margin: 2px 0 0;
+}
 .product-picker .icon.star {
   color: var(--primary);
 }

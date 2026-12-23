@@ -51,7 +51,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await page.locator('.product-row .item').filter({ hasText: name }).first().click()
       await price.fill(value)
       await button(page, action).click()
-      await button(page, 'Done').click()
+      await expect(page.locator('.price-caption')).toHaveText('Saved')
     }
     await openSearch(page)
     const name = 'Arla Skyr Natur'
@@ -74,6 +74,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await button(page, 'Close').click()
     await button(page, 'My Products').click()
     await review('collection')
+    await button(page, 'Close').click()
     await button(page, 'Settings').click()
     await review('settings')
     await button(page, 'Close').click()

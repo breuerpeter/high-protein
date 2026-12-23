@@ -65,37 +65,59 @@
 }
 .results .direct {
   width: 100%;
+  container-type: inline-size;
   padding: clamp(19px, 3.8svh, 35px) 0 clamp(18px, 3.4svh, 32px);
   display: block;
   text-align: left;
   letter-spacing: inherit;
 }
+.results .result-lines {
+  display: block;
+}
 .results .result-verdict {
+  --verdict-size: clamp(29px, 8.5vw, 41px);
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: clamp(29px, 8.5vw, 41px);
+  height: calc(var(--verdict-size) * 1.1);
+  white-space: nowrap;
+  font-size: var(--verdict-size);
+  font-size: min(var(--verdict-size), calc((100cqi - 8px) / var(--verdict-units)));
   font-weight: 645;
   letter-spacing: -0.065em;
   font-feature-settings: 'tnum' 0;
   line-height: 1.1;
 }
-.results .result-long {
-  font-size: clamp(23px, 6.6vw, 32px);
-  letter-spacing: -0.052em;
-}
 .result-verdict svg {
+  --equal: #153ce9;
+  --cheaper: #005d6e;
+  --dearer: #a60c55;
+  --saving: max(0%, calc(-100% * var(--dial-tone, 0)));
+  --extra: max(0%, calc(100% * var(--dial-tone, 0)));
+  --tint: color-mix(in srgb, var(--equal), var(--cheaper) var(--saving));
   color: var(--primary);
+  color: color-mix(in srgb, var(--tint), var(--dearer) var(--extra));
+  flex: none;
   width: 1.04em;
   height: 1.04em;
   stroke-width: 2.1;
 }
-.result-verdict .unfavorable {
-  color: var(--danger);
+@media (prefers-color-scheme: dark) {
+  .result-verdict svg {
+    --equal: #aabaff;
+    --cheaper: #5de5d9;
+    --dearer: #ff8cb4;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .result-verdict svg {
+    transition: color 180ms ease-out;
+  }
 }
 .results .result-reference {
   margin-top: 9px;
-  flex-wrap: wrap;
+  height: 1.35em;
+  white-space: nowrap;
   color: var(--soft);
   font-size: 15px;
   font-weight: 475;
@@ -108,8 +130,15 @@
   gap: 4px;
   color: var(--ink);
 }
-.results .result-reference .star {
-  color: inherit;
+.results .result-reference > span,
+.results .result-reference svg {
+  flex: none;
+}
+.results .result-reference b span,
+.results .direct > small {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .results .comparison > .link {
   display: flex;
@@ -312,7 +341,7 @@
     padding: 12px 0;
   }
   .results .result-verdict {
-    font-size: 28px;
+    --verdict-size: 28px;
   }
   .results .result-reference {
     margin-top: 4px;

@@ -3,13 +3,13 @@ import {
   ArrowLeft,
   ArrowRight,
   Barcode,
+  Check,
   ChevronRight,
   ChevronDown,
   Ellipsis,
   PenLine,
   Plus,
   ScanBarcode,
-  Search,
   Star,
   Trash2,
   X,
@@ -37,16 +37,15 @@ import {
 } from './ui'
 
 type Props = {
-  onCatalog?: (open: boolean) => void
-  onSearch?: () => void
+  catalog?: boolean
+  onCatalog: (open: boolean) => void
   data: Data
   write: Write
   mine: boolean
-  picker?: 'add' | 'usual'
+  picker?: 'usual'
   online: boolean
   choose: (item?: Product, edit?: boolean) => void
   code: (code: string) => void
-  add: () => void
   cancel: () => void
   toggle: (p: Product) => void
 }
@@ -55,7 +54,7 @@ function normalized(s: string) {
 }
 export default function Browse({
   onCatalog,
-  onSearch,
+  catalog = false,
   data,
   write,
   mine,
@@ -63,15 +62,15 @@ export default function Browse({
   online,
   choose,
   code,
-  add,
   cancel,
   toggle,
 }: Props) {
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
-  const [catalog, setCatalog] = useState(false)
-  const [menu, setMenu] = useState<Product>()
+  const [menuId, setMenuId] = useState<string>()
+  const [checked, setChecked] = useState<string>()
+  const [checking, setChecking] = useState<'pending' | 'failed'>()
   const [scan, setScan] = useState<'camera' | 'type'>()
   const [digits, setDigits] = useState('')
   const [error, setError] = useState('')
@@ -80,11 +79,13 @@ export default function Browse({
   const request = useRef<AbortController | null>(null)
   const [page, setPage] = useState(1)
   const { settings: s, products } = data
+  const menu = products.find((p) => p.id === menuId)
   const fx = useExchange()
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const empty = mine && !products.length
   const compare = !mine && !catalog
+  const searchLabel = mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products'
   const inventory = mine ? products : catalog ? starters : visibleProducts(data)
   const group = foodGroups.find((g) => g === filter)
   const members =
@@ -107,7 +108,7 @@ export default function Browse({
       if (usesPrice && !quote(p.priceCurrency, fx)) missing.push(p)
       else available.push(p)
     }
-    return [...rank(available, null, s.sort, s.weights, fx).map((r) => r.product), ...missing]
+    return [...rank(available, null, s.sort, s.weights, fx, s.targetGrams).map((r) => r.product), ...missing]
   }
   const shown = sortedProducts()
   const firstStarter = shown.findIndex((p) => p.id === p.starterId)
@@ -148,10 +149,21 @@ export default function Browse({
     setScan(undefined)
     code(value)
   }
+  async function checkToday(product: Product) {
+    setChecking('pending')
+    const priceConfirmedAt = new Date().toISOString()
+    const updated = products.map((p) => (p.id === product.id ? { ...p, priceConfirmedAt } : p))
+    if (await write({ ...data, products: updated })) {
+      setChecked(product.id)
+      setMenuId(undefined)
+      setChecking(undefined)
+    } else {
+      setChecking('failed')
+    }
+  }
   function showCatalog(open: boolean) {
     setQuery('')
-    setCatalog(open)
-    onCatalog?.(open)
+    onCatalog(open)
     setFilter('')
     clear()
     searchInput.current?.closest('dialog')?.scrollTo(0, 0)
@@ -174,11 +186,11 @@ export default function Browse({
         >
           <input
             ref={searchInput}
-            aria-label="Search products"
+            aria-label={searchLabel}
             type="search"
             enterKeyHint="search"
             autoComplete="off"
-            placeholder={mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products'}
+            placeholder={searchLabel}
             value={query}
             onChange={(e) => {
               clear()
@@ -211,7 +223,7 @@ export default function Browse({
           )}
         </form>
       )}
-      {!catalog && (
+      {compare && (
         <>
           <div className="picker-capture">
             <button
@@ -229,39 +241,26 @@ export default function Browse({
             </button>
           </div>
           <div className="picker-links">
-            {mine ? (
-              <>
-                {onSearch && (
-                  <button className="link" onClick={onSearch}>
-                    <Search size={17} /> Search products
-                  </button>
-                )}
-                <button className="link" onClick={add}>
-                  <Plus size={17} /> Add product
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  className="link"
-                  onClick={() => {
-                    clear()
-                    setDigits(isBarcode ? text : '')
-                    setScan('type')
-                  }}
-                >
-                  <Barcode size={17} /> Type barcode
-                </button>
-                <button className="link" onClick={() => showCatalog(true)}>
-                  Browse 33 examples <ArrowRight size={17} />
-                </button>
-              </>
-            )}
+            <button
+              className="link"
+              onClick={() => {
+                clear()
+                setDigits(isBarcode ? text : '')
+                setScan('type')
+              }}
+            >
+              <Barcode size={17} /> Type barcode
+            </button>
+            <button className="link" onClick={() => showCatalog(true)}>
+              Browse 33 examples <ArrowRight size={17} />
+            </button>
           </div>
         </>
       )}
       {empty ? (
-        <p>No products yet</p>
+        <p>
+          No products yet<small>Use Add on the comparison screen to get started.</small>
+        </p>
       ) : (
         <>
           {!compare && (
@@ -305,11 +304,6 @@ export default function Browse({
               </small>
             </>
           )}
-          {compare && !products.length && !picker && !text && (
-            <button className="link" onClick={add}>
-              <Star size={17} /> Add your usual product
-            </button>
-          )}
           {shown.map((p, index) => {
             const m = compare ? null : metrics(p, s.targetGrams, s.weights, fx)
             return (
@@ -327,6 +321,7 @@ export default function Browse({
                       {mine && (
                         <small>
                           {packLabel(p, fx)} · {day(p.priceConfirmedAt)}
+                          {checked === p.id && <span role="status"> · Checked today</span>}
                         </small>
                       )}
                     </span>
@@ -348,7 +343,15 @@ export default function Browse({
                       >
                         <Star size={18} fill={preferred(data, p) ? 'currentColor' : 'none'} />
                       </button>
-                      <button className="icon" aria-label={'Manage ' + p.name} onClick={() => setMenu(p)}>
+                      <button
+                        className="icon"
+                        aria-label={'Manage ' + p.name}
+                        onClick={() => {
+                          setMenuId(p.id)
+                          setChecking(undefined)
+                          setChecked(undefined)
+                        }}
+                      >
                         <Ellipsis size={18} />
                       </button>
                     </>
@@ -385,7 +388,7 @@ export default function Browse({
           {error && !scan && <p role="alert">{error}</p>}
         </section>
       )}
-      {picker && !catalog && (
+      {picker && compare && (
         <button className="link" onClick={cancel}>
           <ArrowLeft size={17} /> Cancel
         </button>
@@ -417,10 +420,27 @@ export default function Browse({
         </Sheet>
       )}
       {menu && (
-        <Sheet title={menu.name} close={() => setMenu(undefined)}>
+        <Sheet title={menu.name} close={() => setMenuId(undefined)}>
           <p>
             {catName(data, menu.category)} · {menu.grams} g {menu.basis}
           </p>
+          <div className="checked-price">
+            <span>
+              <strong>{packLabel(menu, fx, true)}</strong>
+              <small>{day(menu.priceConfirmedAt)}</small>
+            </span>
+            <button
+              type="button"
+              className="secondary"
+              disabled={checking === 'pending'}
+              onClick={() => checkToday(menu)}
+            >
+              <Check size={17} /> Checked today
+            </button>
+          </div>
+          {checking === 'failed' && (
+            <p role="alert">Could not update the date. Close My Products to review the error.</p>
+          )}
           <button className="full secondary" onClick={() => choose(menu, true)}>
             <PenLine />
             Edit product
@@ -432,7 +452,7 @@ export default function Browse({
                 confirm('Delete ' + menu.name + ' from this device?') &&
                 (await write(remove(data, menu.id)))
               )
-                setMenu(undefined)
+                setMenuId(undefined)
             }}
           >
             <Trash2 />
