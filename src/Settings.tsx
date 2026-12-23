@@ -7,6 +7,7 @@ import { exportFile, parseBackup } from './storage'
 
 type Props = {
   rates: ReactNode
+  retryOffline?: () => void
   data: Data
   close: () => void
   write: Write
@@ -15,7 +16,16 @@ type Props = {
   failure: string
 }
 const names = new Intl.DisplayNames('en', { type: 'currency' })
-export default function Settings({ data, close, write, reset, temporary, failure, rates }: Props) {
+export default function Settings({
+  data,
+  close,
+  write,
+  reset,
+  temporary,
+  failure,
+  rates,
+  retryOffline,
+}: Props) {
   const [weights, setWeights] = useState(data.settings.weights)
   const [backup, setBackup] = useState<Data>()
   const [error, setError] = useState('')
@@ -36,6 +46,12 @@ export default function Settings({ data, close, write, reset, temporary, failure
   return (
     <Sheet title="Settings" close={close}>
       {failure && <p role="alert">{failure}</p>}
+      {retryOffline && (
+        <div className="notice">
+          Offline setup incomplete.
+          <button onClick={retryOffline}>Retry offline setup</button>
+        </div>
+      )}
       <section className="settings">
         <h3>
           <label htmlFor="currency">Currency</label>
@@ -152,7 +168,7 @@ export default function Settings({ data, close, write, reset, temporary, failure
           <small>
             <b>iPhone</b> · In Safari, tap Share → Add to Home Screen → Open as Web App.
           </small>
-          <small>Open the app from its icon once online. The cloud check means it’s ready offline.</small>
+          <small>Open the app from its icon once online.</small>
         </section>
       )}
       <button className="danger" onClick={() => replace(fresh())}>

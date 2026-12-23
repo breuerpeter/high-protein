@@ -268,7 +268,6 @@ button:active:not(:disabled) {
 }
 .line,
 .wrap,
-.status,
 .item,
 .product-row {
   display: flex;
@@ -285,17 +284,6 @@ button:active:not(:disabled) {
 }
 .grow {
   flex: 1;
-}
-.status {
-  font-size: 12px;
-  gap: 6px;
-  margin: 0;
-  font-weight: 490;
-}
-.status svg {
-  color: var(--primary);
-  width: 17px;
-  height: 17px;
 }
 .search {
   display: flex;
@@ -645,14 +633,9 @@ body:has(dialog[open]) {
   line-height: 1.5;
 }
 
-.offer > .status,
-main > .rate-note,
 main > .notice {
   padding: 8px 14px;
   margin: 0;
-}
-main > .status {
-  justify-content: center;
 }
 @media (prefers-reduced-motion: no-preference) {
   dialog[open] {

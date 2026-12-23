@@ -58,7 +58,9 @@ test('My Products only manages saved items and Add is the single entrance for ne
   await add.click()
   await button(page, 'Enter manually').click()
   await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
-  await button(page, 'Discard').click()
+  await expect(page.getByText('Discard offer')).toHaveCount(0)
+  await expect(button(page, 'Delete product')).toHaveCount(0)
+  await button(page, 'Close').click()
   await checkCollection(page, 1)
 })
 

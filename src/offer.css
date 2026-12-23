@@ -10,6 +10,16 @@
   letter-spacing: -0.025em;
   font-weight: 500;
 }
+@property --dial-depth {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .offer-grid {
+    transition: --dial-depth 180ms ease-out;
+  }
+}
 .offer-grid {
   display: flex;
   flex-direction: column;
@@ -32,27 +42,30 @@
   display: flex;
   flex-direction: column;
 }
-.dial::before,
-.dial::after {
+[data-cost='cheaper'] {
+  --near: #006e77;
+  --far: #004952;
+}
+[data-cost='dearer'] {
+  --near: #bb105e;
+  --far: #85083b;
+}
+[data-cost='cheaper'] .dial {
+  background: linear-gradient(154deg, #007370, var(--near) 46%, #006080);
+  --deep: linear-gradient(154deg, #005854, var(--far) 46%, #003849);
+}
+[data-cost='dearer'] .dial {
+  background: linear-gradient(154deg, #c41b5d, var(--near) 46%, #a51068);
+  --deep: linear-gradient(154deg, #9e0a40, var(--far) 46%, #6f0331);
+}
+.dial::before {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
   z-index: -1;
-}
-.dial::before {
-  background: linear-gradient(154deg, #006971, #005d6e 46%, #005265);
-  opacity: max(0, calc(-1 * var(--dial-tone)));
-}
-.dial::after {
-  background: linear-gradient(154deg, #b81b63, #a60c55 46%, #900640);
-  opacity: max(0, var(--dial-tone));
-}
-@media (prefers-reduced-motion: no-preference) {
-  .dial::before,
-  .dial::after {
-    transition: opacity 180ms ease-out;
-  }
+  background: var(--deep, transparent);
+  opacity: var(--dial-depth);
 }
 .price::after {
   content: '';
@@ -78,16 +91,24 @@
   gap: 6px;
   text-align: center;
 }
-.gear {
+.gear,
+.offline-info {
+  --inset: 9px;
   position: absolute;
   top: -8px;
-  right: 9px;
   width: 44px;
   height: 44px;
   color: white;
   border-radius: 50%;
 }
-.gear svg {
+.gear {
+  right: var(--inset);
+}
+.offline-info {
+  left: var(--inset);
+}
+.gear svg,
+.offline-info svg {
   stroke-width: 1.75;
 }
 .product-title h1 {
@@ -333,15 +354,11 @@
   width: 20px;
   height: 20px;
 }
-.collection-tools,
 .scan-fallback {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-top: 12px;
-  gap: 10px;
-}
-.scan-fallback {
+
   margin: 0 0 14px;
   gap: 6px;
 }
@@ -374,8 +391,9 @@
   border-radius: 11px;
   color: var(--primary);
 }
-.collection-tools button {
-  color: var(--soft);
+.label-actions .danger {
+  width: 44px;
+  height: 44px;
 }
 .scan-fallback button {
   flex: 1;
@@ -433,9 +451,10 @@
   .product-title small {
     font-size: 12px;
   }
-  .gear {
+  .gear,
+  .offline-info {
     top: -10px;
-    right: 6px;
+    --inset: 6px;
   }
   .price-actions {
     left: calc(100% + 3px);
@@ -539,9 +558,10 @@
   .product-title h1 {
     max-width: 100%;
   }
-  .gear {
+  .gear,
+  .offline-info {
     top: 16px;
-    right: 16px;
+    --inset: 16px;
   }
   .price-box {
     margin-top: 0;

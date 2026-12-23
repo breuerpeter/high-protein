@@ -390,9 +390,7 @@ function Direct({
   open: () => void
 }) {
   const fx = useExchange()
-  const { targetGrams: t, weights, sort } = data.settings
-  const { cost, headline, detail, summary } = verdict(p, r, t, fx)
-  const index = sort === 'balanced' ? relativeScore(p, r, weights, fx) : NaN
+  const { cost, headline, detail, summary } = verdict(p, r, data.settings.targetGrams, fx)
   const star = preferred(data, r)
   const saved = !selected && !star && r.id === p.id
   const description = selected
@@ -419,11 +417,6 @@ function Direct({
           <ChevronRight size={15} aria-hidden="true" />
         </span>
       </span>
-      {sort === 'balanced' && (
-        <small>
-          Balanced index {decimal(index)} · {r.name} = 100
-        </small>
-      )}
     </button>
   )
 }

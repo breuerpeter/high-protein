@@ -18,7 +18,7 @@ import { foodGroups, starterGroup, starters, type Data, type Product, type Sort 
 import { rank, metrics } from './math'
 import { money, quote } from './money'
 import { useExchange } from './exchange'
-import { remove, visibleProducts } from './draft'
+import { visibleProducts } from './draft'
 import { canonical, validGTIN } from './gtin'
 import { searchOff, type Hit } from './lookup'
 import Scanner from './Scanner'
@@ -27,6 +27,7 @@ import {
   catName,
   Credit,
   day,
+  deleteProduct,
   metric,
   packLabel,
   preferred,
@@ -448,11 +449,7 @@ export default function Browse({
           <button
             className="full danger"
             onClick={async () => {
-              if (
-                confirm('Delete ' + menu.name + ' from this device?') &&
-                (await write(remove(data, menu.id)))
-              )
-                setMenuId(undefined)
+              if (await deleteProduct(data, menu, write)) setMenuId(undefined)
             }}
           >
             <Trash2 />

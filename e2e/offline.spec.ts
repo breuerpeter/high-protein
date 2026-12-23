@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { discard, openSearch } from './navigation'
+import { openSearch } from './navigation'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -60,7 +60,7 @@ test('a label saved after an offline cold start matches locally on the next laun
   await expect(field(second, 'Offer price')).toHaveValue('1.29')
   await field(second, 'Offer price').fill('0.99')
   await expect(second.locator('.direct')).toHaveAccessibleName(/€0.14 cheaper · Same calories/)
-  await discard(second)
+  await button(second, 'Reset price').click()
   await button(second, 'My Products').click()
   await expect(second.locator('.product-row')).toHaveCount(1)
   await expect(second.locator('.product-row')).toContainText('€1.29')
@@ -266,11 +266,13 @@ test('a failed update leaves the app usable and a valid one waits silently durin
       }
     })
     await page.reload()
-    const retry = page.getByRole('button', { name: /retry/i }).first()
+    await button(page, 'Settings').click()
+    const retry = button(page, 'Retry offline setup')
     await expect(retry).toBeVisible()
     await expect(page.getByTitle('Ready offline', { exact: true })).toHaveCount(0)
     deploy('initial')
     await retry.click()
+    await button(page, 'Close').click()
     await expectReady(page)
     const update = () =>
       page.evaluate(async () => {
@@ -307,7 +309,7 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     await button(page, 'Close').click()
     await expect(field(page, 'Offer price')).toHaveValue('0.99')
     await expect(page.locator('.metrics')).toContainText('€0.47')
-    await discard(page)
+    await button(page, 'Reset price').click()
     await expect(button(page, 'Update app')).toHaveCount(0)
     await button(page, 'My Products').click()
     await expect(page.locator('.product-row')).toHaveCount(1)
@@ -356,7 +358,6 @@ test('close the entire browser, reopen offline, save, and reopen again', async (
     await typeCode(cold)
     await expect(field(cold, 'Offer price')).toHaveValue('1.29')
     await field(cold, 'Offer price').fill('0.99')
-    cold.once('dialog', (d) => d.accept())
     await cold.getByRole('button', { name: /Update saved price/ }).click()
     await expect(cold.locator('.price-caption')).toHaveText('Saved')
     await expect(field(cold, 'Offer price')).toHaveValue('0.99')

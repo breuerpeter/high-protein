@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { discard, openSearch } from './navigation'
+import { openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
 
 const feed = 'https://api.frankfurter.dev/v2/providers/ecb/rates'
@@ -16,6 +16,12 @@ async function switchTo(page: Page, code: string) {
   await menu.selectOption(code)
   await expect(menu).toHaveValue(code)
   await button(page, 'Close').click()
+}
+async function checkRateNotice(page: Page, text: string) {
+  await button(page, 'Settings').click()
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toContainText(text)
+  await button(page, 'Close').click()
+  await expect(page.locator('main .rate-note')).toHaveCount(0)
 }
 async function open(page: Page, name: string) {
   await openSearch(page)
@@ -55,17 +61,18 @@ test('switches price entry and comparisons while retaining originals after reloa
   const original = await backup(page)
   expect(requests).toBe(0)
   await switchTo(page, 'USD')
-  await expect(page.locator('main')).toContainText('29 Feb 2024')
+  await checkRateNotice(page, 'ECB rates · 29 Feb 2024')
   await open(page, 'ja! Skyr Natur')
   await expect(price(page)).toHaveValue('1.61')
   await expect(page.locator('.comparison')).toContainText('Same cost')
   await price(page).fill('1.61')
   await page.locator('.direct').click()
   await expect(page.getByRole('dialog')).toContainText('Cheaper at $1.59')
+  await expect(page.getByRole('dialog')).toContainText('$1.61 (€1.29)')
+  await expect(page.getByRole('dialog')).not.toContainText('≈')
   await button(page, 'Close').click()
   await button(page, 'Reset price').click()
   await expect(page.locator('.comparison')).toContainText('Same cost')
-  await discard(page)
   await open(page, 'Arla Skyr Natur')
   await price(page).fill('1,25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
@@ -81,13 +88,14 @@ test('switches price entry and comparisons while retaining originals after reloa
   expect(updated.settings.currency).toBe('USD')
   await context.setOffline(true)
   await page.reload()
-  await expect(page.locator('main')).toContainText('Cached')
+  await checkRateNotice(page, 'Cached ECB rates · 29 Feb 2024')
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row').first()).toContainText('$1.25')
   await button(page, 'Close').click()
   await switchTo(page, 'EUR')
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row').first()).toContainText('€1.00')
+  await expect(page.locator('.product-row').first()).not.toContainText('≈')
   await button(page, 'Close').click()
   expect((await backup(page)).products).toEqual(updated.products)
   expect(requests).toBe(1)
@@ -97,7 +105,7 @@ test('a provider outage keeps unconvertible products available and local entry u
   await page.route(feed, (route) => route.fulfill({ status: 503 }))
   await saveEuro(page)
   await switchTo(page, 'USD')
-  await expect(page.locator('main')).toContainText('Rates unavailable')
+  await checkRateNotice(page, 'Rates unavailable')
   await expect(page.locator('.price-caption')).toContainText('€1.29')
   await expect(page.getByRole('button', { name: /Confirm saved price|Update saved price/ })).toHaveCount(0)
   await button(page, 'My Products').click()
@@ -112,7 +120,10 @@ test('a provider outage keeps unconvertible products available and local entry u
   await expect(page.getByText('1 of 2').first()).toBeVisible()
   await page.unroute(feed)
   await page.route(feed, (route) => route.fulfill({ json: rates }))
+  await button(page, 'Settings').click()
   await button(page, 'Retry rates').click()
+  await expect(page.getByRole('dialog')).toContainText('ECB rates · 29 Feb 2024')
+  await button(page, 'Close').click()
   await expect(page.locator('.comparison')).toContainText('$0.13 cheaper')
   await expect(price(page)).toHaveValue('1.25')
 })
@@ -143,7 +154,7 @@ test('finishing a partial euro price after switching to yen keeps all digits in 
   await open(page, 'Arla Skyr Natur')
   await price(page).fill('1.')
   await switchTo(page, 'JPY')
-  await expect(page.locator('main')).toContainText('29 Feb 2024')
+  await checkRateNotice(page, 'ECB rates · 29 Feb 2024')
   await price(page).focus()
   await price(page).press('End')
   await price(page).pressSequentially('29')

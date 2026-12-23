@@ -100,7 +100,9 @@ test('three-way results, live simulation and threshold precision', async ({ page
   await page.getByLabel('Rank by').selectOption('calories')
   await expect(page.getByText('1 of 4')).toBeVisible()
   await page.getByLabel('Rank by').selectOption('balanced')
-  await expect(page.getByText(/106\.6/).first()).toBeVisible()
+  await page.getByRole('button', { name: /Head to head/ }).click()
+  await expect(page.getByRole('row', { name: /Balanced index/ }).locator('td')).toHaveText(['106.6', '100.0'])
+  await button(page, 'Close').click()
   await discard(page)
   await page.reload()
   await button(page, 'My Products').click()
@@ -204,6 +206,8 @@ test('live edits one key at a time preserve the exact cents and updated ranks', 
     ['0.99', '111.2'],
   ]) {
     await input.fill(amount)
-    await expect(page.locator('.comparison')).toContainText(index)
+    await page.getByRole('button', { name: /Head to head/ }).click()
+    await expect(page.getByRole('row', { name: /Balanced index/ }).locator('td')).toHaveText([index, '100.0'])
+    await button(page, 'Close').click()
   }
 })

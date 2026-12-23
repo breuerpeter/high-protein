@@ -241,14 +241,14 @@ test('starting with a usual product leaves the unedited demo behind', async ({ p
   await expect(page.locator('.product-title')).toContainText('ja! Skyr Natur')
 })
 
-test('offline status fits above the bottom controls and a missing conversion cannot save an invisible price', async ({
+test('offline icon stays on the dial and a missing conversion cannot save an invisible price', async ({
   page,
   context,
 }) => {
   await page.goto('/')
   await expect(page.getByTitle('Ready offline')).toBeVisible()
   await context.setOffline(true)
-  await expect(page.getByRole('status')).toHaveText('Offline')
+  await expect(page.locator('.dial').getByRole('button', { name: 'Offline' })).toBeVisible()
   await expect(action(page, 'Add product')).toBeInViewport({ ratio: 1 })
   await action(page, 'Add product').click()
   await action(page, 'Use this example').click()
@@ -296,28 +296,37 @@ test('dial color follows the equal-protein cost gap and the selected comparison'
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const dial = page.locator('.dial')
-  const tints = () =>
-    dial.evaluate((el) =>
-      ['::before', '::after'].map((pseudo) => Number(getComputedStyle(el, pseudo).opacity)),
-    )
-  const duration = () =>
-    dial.evaluate((el) => parseFloat(getComputedStyle(el, '::before').transitionDuration))
+  const grid = page.locator('.offer-grid')
+  const depth = () => dial.evaluate((el) => Number(getComputedStyle(el, '::before').opacity))
+  const duration = () => grid.evaluate((el) => parseFloat(getComputedStyle(el).transitionDuration))
+  const base = () => dial.evaluate((el) => getComputedStyle(el).backgroundImage)
   expect(await duration()).toBe(0)
   await amount(page).fill('0.80')
-  expect(await tints()).toEqual([1, 0])
+  expect(await depth()).toBe(1)
+  const cheaper = await base()
   await amount(page).fill('1.10')
-  // An 8.7% saving uses about 35% of the 25% color range.
-  expect((await tints())[0]).toBeCloseTo(0.348, 2)
+  // An 8.7% saving uses about 35% of the teal shading range.
+  expect(await depth()).toBeCloseTo(0.348, 2)
   await amount(page).fill('1.18')
-  expect((await tints())[0]).toBeGreaterThan(0)
+  expect(await base()).toBe(cheaper)
+  expect(await depth()).toBeGreaterThan(0)
+  expect(await depth()).toBeLessThan(0.15)
   await ruler(page).press('ArrowRight')
-  expect(await tints()).toEqual([0, 0])
+  const equal = await base()
+  expect(equal).not.toBe(cheaper)
+  expect(await depth()).toBe(0)
   await amount(page).fill('1.23')
-  expect((await tints())[1]).toBeGreaterThan(0)
+  const dearer = await base()
+  expect(dearer).not.toBe(equal)
+  expect(dearer).not.toBe(cheaper)
+  expect(await depth()).toBeGreaterThan(0)
+  expect(await depth()).toBeLessThan(0.15)
   await amount(page).fill('1.80')
-  expect(await tints()).toEqual([0, 1])
+  expect(await base()).toBe(dearer)
+  expect(await depth()).toBe(1)
   await amount(page).fill('')
-  expect(await tints()).toEqual([0, 0])
+  expect(await base()).toBe(equal)
+  expect(await depth()).toBe(0)
   await amount(page).fill('1.10')
   await page.locator('.ranking').last().click()
   await page
@@ -325,9 +334,40 @@ test('dial color follows the equal-protein cost gap and the selected comparison'
     .getByRole('button', { name: /Speisequark/ })
     .click()
   await action(page, 'Close').click()
-  expect((await tints())[1]).toBeGreaterThan(0)
+  expect(await base()).toBe(dearer)
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   expect(await duration()).toBeGreaterThan(0)
   await amount(page).fill('0.65')
-  await expect.poll(tints).toEqual([1, 0])
+  expect(await base()).toBe(cheaper)
+  await expect.poll(depth).toBe(1)
+})
+
+test('crossing the tie switches the dial and arrow hue immediately even during motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  const readColors = () =>
+    page.evaluate(() => {
+      const dial = document.querySelector('.dial')!
+      const arrow = document.querySelector('.result-verdict svg')!
+      const ctx = document.createElement('canvas').getContext('2d')!
+      ctx.fillStyle = getComputedStyle(arrow).color
+      ctx.fillRect(0, 0, 1, 1)
+      const [red, green, blue] = ctx.getImageData(0, 0, 1, 1).data
+      return { base: getComputedStyle(dial).backgroundImage, red, green, blue }
+    })
+  await amount(page).fill('1.18')
+  const cheap = await readColors()
+  expect(cheap.green).toBeGreaterThan(cheap.red + 50)
+  await amount(page).fill('1.19')
+  const tie = await readColors()
+  expect(tie.blue).toBeGreaterThan(tie.green + 100)
+  expect(tie.base).not.toBe(cheap.base)
+  await amount(page).fill('1.23')
+  const more = await readColors()
+  expect(more.red).toBeGreaterThan(more.blue + 45)
+  expect(more.base).not.toBe(tie.base)
+  await amount(page).fill('1.18')
+  const back = await readColors()
+  expect(back.green).toBeGreaterThan(back.red + 50)
+  expect(back.base).toBe(cheap.base)
 })

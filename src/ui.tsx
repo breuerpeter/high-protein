@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { ChevronDown, Star, Target, X } from 'lucide-react'
 import type { Data, Product, Settings, Sort } from './model'
+import { remove } from './draft'
 import { metrics, packPrice } from './math'
 import { money, type Exchange } from './money'
 
@@ -106,11 +107,14 @@ export function packLabel(p: Product, fx: Exchange, includeOriginal = false) {
   const amount = packPrice(p, fx)
   if (!p.priceCents) return '—'
   if (p.priceCurrency === fx.currency || !Number.isFinite(amount)) return original
-  const converted = '≈' + money(amount, fx.currency)
+  const converted = money(amount, fx.currency)
   return includeOriginal ? converted + ' (' + original + ')' : converted
 }
 export const preferred = (data: Data, p: Product) => data.preferred[p.category] === p.id
 export type Write = (data: Data) => Promise<boolean>
+export async function deleteProduct(data: Data, product: Product, write: Write) {
+  return confirm('Delete ' + product.name + ' from this device?') && write(remove(data, product.id))
+}
 export const isOffProduct = (url: string) => /^https:\/\/world\.openfoodfacts\.org\/product\/\d+$/.test(url)
 export function Credit({ url = '', inline = false }: { url?: string; inline?: boolean }) {
   const Tag = inline ? 'span' : 'small'

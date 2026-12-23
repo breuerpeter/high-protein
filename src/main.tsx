@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { WifiOff } from 'lucide-react'
 import { money } from './money'
 import { Sheet } from './ui'
 import { blank, fresh, type Product, type Data } from './model'
@@ -76,7 +75,8 @@ function App() {
       !writing.current &&
       !temporary &&
       !settings &&
-      !active &&
+      (!active || (!!active.base && !active.changed && !active.editing && !active.peer && !active.warning)) &&
+      !usual &&
       !held &&
       !error &&
       !conflict
@@ -351,12 +351,6 @@ function App() {
         aria-hidden={browsing || settings || undefined}
         title={ready ? 'Ready offline' : undefined}
       >
-        {!online && ready && (
-          <small className="status" role="status">
-            <WifiOff /> Offline
-          </small>
-        )}
-        {notice}
         {temporary && (
           <div className="notice">
             Storage unavailable. Saves last only in this tab. Export a backup before closing.{' '}
@@ -368,12 +362,6 @@ function App() {
             >
               Retry storage
             </button>
-          </div>
-        )}
-        {offline.failed && (
-          <div className="notice">
-            Offline setup incomplete. {temporary ? '' : 'Saves still persist on this device.'}
-            <button onClick={offline.retry}>Retry</button>
           </div>
         )}
         {feedback && (
@@ -424,18 +412,12 @@ function App() {
             online={online}
             toggle={toggle}
           />
-          {mine && active && (
-            <div className="collection-tools">
-              <button aria-label="Discard" onClick={finish}>
-                Discard offer
-              </button>
-            </div>
-          )}
         </Sheet>
       )}
       {settings && (
         <Settings
           rates={notice}
+          retryOffline={offline.failed ? offline.retry : undefined}
           data={data}
           write={write}
           close={() => setSettings(false)}

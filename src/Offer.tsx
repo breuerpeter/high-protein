@@ -5,6 +5,8 @@ import {
   PenLine,
   Star,
   Undo2,
+  Trash2,
+  WifiOff,
   Settings,
   Search,
   Plus,
@@ -40,7 +42,7 @@ import { money, places, symbol, priceText } from './money'
 import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
 import { validGTIN } from './gtin'
-import { catName, packLabel, Sheet, type Write } from './ui'
+import { catName, deleteProduct, packLabel, Sheet, type Write } from './ui'
 import Results, { labels, referenceFor } from './Results'
 import PriceRuler from './PriceRuler'
 import Scanner from './Scanner'
@@ -128,6 +130,7 @@ export default function Offer({
 }: Props) {
   const { p, editing } = d
   const [scanning, setScanning] = useState(false)
+  const [offlineInfo, setOfflineInfo] = useState(false)
   const [custom, setCustom] = useState(false)
   const [name, setName] = useState('')
   const [newGroup, setNewGroup] = useState<FoodGroup>()
@@ -195,6 +198,7 @@ export default function Offer({
     !d.invalid.length &&
     (!p.barcode || validGTIN(p.barcode))
   )
+  const canCompare = valid && (!other || other.id === p.id)
   const category = d.custom?.id === p.category ? d.custom.name : catName(snapshot, p.category)
   useEffect(() => {
     if (!idle && !editing && valid) input.current?.focus({ preventScroll: true })
@@ -301,21 +305,9 @@ export default function Offer({
       !confirm('Energy looks low for this protein content. Have you checked that both values are per 100 g?')
     )
       return
-    if (
-      action === 'price' &&
-      old &&
-      !confirm(
-        'Update saved price from ' +
-          packLabel(old, fx, true) +
-          ' to ' +
-          packLabel(p, fx, true) +
-          '? Only the price and date will change.',
-      )
-    )
-      return
     submit(action)
   }
-  const invalidLabel = busy || !valid || !!(other && other.id !== p.id) || (otherSize && !choice)
+  const invalidLabel = busy || !canCompare || (otherSize && !choice)
   const disabled = invalidLabel || !priceValid || !inputPrice || !!d.example
   const showingSaved = old && !changedPrice && !!inputPrice
   const caption = d.example ? 'Example offer' : showingSaved ? 'Saved' : 'Offer'
@@ -328,8 +320,9 @@ export default function Offer({
   const categories = includesCustom ? [...snapshot.categories, d.custom!] : snapshot.categories
   const reference = referenceFor(snapshot, p, d.peer)
   const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : 0
-  // Full tint at a 25% price difference in either direction.
-  const tone = Number.isFinite(change) ? Math.min(1, Math.max(-1, change / 25)) : 0
+  // Switch hue with the verdict. Only the depth of that hue interpolates.
+  const direction = change < 0 ? 'cheaper' : change > 0 ? 'dearer' : 'equal'
+  const depth = Number.isFinite(change) ? Math.min(1, Math.abs(change) / 25) : 0
   const limit =
     reference && unit === fx.currency ? threshold(p, reference, fx, settings.targetGrams).max : undefined
   const placeholder = digits ? '0.00' : '0'
@@ -354,7 +347,7 @@ export default function Offer({
   function closeLabel() {
     if (old) {
       set(withTrial(old, d))
-    } else if (valid && (!other || other.id === p.id)) {
+    } else if (canCompare) {
       set({ ...d, editing: false })
     } else if (!d.changed || confirm('Discard this incomplete label?')) finish()
     window.scrollTo(0, 0)
@@ -419,7 +412,8 @@ export default function Offer({
       {!editing && problem}
       <div
         className="offer-grid"
-        style={{ '--dial-tone': tone } as CSSProperties}
+        data-cost={direction}
+        style={{ '--dial-depth': depth } as CSSProperties}
         inert={editing}
         aria-hidden={editing || undefined}
       >
@@ -432,6 +426,17 @@ export default function Offer({
             ) : (
               <div className="product-title">
                 <h1>{heading}</h1>
+                {!online && (
+                  <button
+                    className="offline-info"
+                    aria-haspopup="dialog"
+                    aria-label="Offline"
+                    title="Offline"
+                    onClick={() => setOfflineInfo(true)}
+                  >
+                    <WifiOff size={20} aria-hidden="true" />
+                  </button>
+                )}
                 <button className="gear" aria-label="Settings" title="Settings" onClick={openSettings}>
                   <Settings size={22} />
                 </button>
@@ -703,15 +708,21 @@ export default function Offer({
           )}
           {old ? (
             <div className="label-actions">
-              <button className="secondary" onClick={closeLabel}>
-                Cancel
-              </button>
               <button
                 className="primary"
                 disabled={invalidLabel || !labelChanged}
                 onClick={() => check('label')}
               >
                 Save details
+              </button>
+              <button
+                className="danger"
+                aria-label="Delete product"
+                title="Delete product"
+                disabled={busy}
+                onClick={() => deleteProduct(data, old, write)}
+              >
+                <Trash2 size={20} />
               </button>
             </div>
           ) : (
@@ -744,13 +755,21 @@ export default function Offer({
                   </>
                 )}
               </div>
-              <div className="offer-exit">
-                <button onClick={finish} aria-label="Discard">
-                  Discard offer
-                </button>
-              </div>
             </>
           )}
+          {(old ? picker : canCompare && (!d.example || d.changed || d.peer)) && (
+            <div className="offer-exit">
+              <button onClick={finish}>{picker ? 'Back to offer' : 'Discard offer'}</button>
+            </div>
+          )}
+        </Sheet>
+      )}
+      {offlineInfo && (
+        <Sheet title="Offline" close={() => setOfflineInfo(false)}>
+          <p>
+            Compare saved products, scan known barcodes or enter labels manually. Online lookup needs a
+            connection.
+          </p>
         </Sheet>
       )}
       {scanning && (

@@ -1,10 +1,5 @@
 import { expect, type Page } from '@playwright/test'
 
-async function openProducts(page: Page) {
-  await page.getByRole('button', { name: 'My Products', exact: true }).click()
-  return page.getByRole('dialog', { name: 'My Products', exact: true })
-}
-
 export async function openSearch(page: Page) {
   await page.getByRole('button', { name: 'Add product', exact: true }).click()
   const add = page.getByRole('dialog', { name: 'Add product', exact: true })
@@ -13,7 +8,7 @@ export async function openSearch(page: Page) {
 }
 
 export async function discard(page: Page) {
-  const products = await openProducts(page)
-  await products.getByRole('button', { name: 'Discard', exact: true }).click()
-  await expect(products).toHaveCount(0)
+  await page.getByRole('button', { name: 'Edit label', exact: true }).click()
+  await page.getByRole('button', { name: 'Discard offer', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 }

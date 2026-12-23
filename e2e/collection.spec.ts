@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { discard, openSearch } from './navigation'
+import { openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
 import type { Data } from '../src/model'
 
@@ -101,7 +101,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
     'settings',
   ])
   await expect(price(page)).toHaveValue('15.00')
-  await discard(page)
+  await click(page, 'Reset price')
   await click(page, 'Settings')
   await preview(page, { ...backup, preferred: { 0: backup.products[0].id } })
   await expect(page.getByText(/missing or belongs to another category/)).toBeVisible()
@@ -166,12 +166,11 @@ test('a saved sale compares to its old price, can reset, then updates exactly on
   await expect(page.locator('.result-verdict')).toHaveText('Same cost')
   await expect(page.locator('.direct')).toContainText('Same calories')
   await price(page).fill('0.99')
-  await discard(page)
+  await click(page, 'Reset price')
   expect((await exportBackup(page)).products).toEqual(before.products)
   await open(page, 'ja! Skyr Natur')
   await price(page).fill('0.99')
   const update = page.getByRole('button', { name: /Update saved price/ })
-  page.once('dialog', (d) => d.accept())
   await update.click()
   await expect(page.getByRole('status')).toContainText('€1.29 → €0.99')
   await expect(page.locator('.result-verdict')).toHaveText('Same cost')
@@ -274,7 +273,7 @@ test('manual entry checks bounds, creates an ungrouped category and distinguishe
   await expect(page.getByRole('button', { name: /New variant|Copy as new size/ })).toHaveCount(0)
   await click(page, 'Correct existing pack')
   await expect(page.getByRole('button', { name: 'Save details' })).toBeEnabled()
-  await click(page, 'Cancel')
+  await click(page, 'Close')
   await click(page, 'Add product')
   await click(page, 'Copy as new size')
   await expect(input(page, 'Barcode')).toHaveValue('')
@@ -373,7 +372,10 @@ test('custom balanced weights reject all zero, affect only the index and persist
   await price(page).fill('1.10')
   await input(page, 'Rank by').selectOption('balanced')
   const comparison = page.locator('.comparison')
-  await expect(comparison).toContainText('106.6')
+  const index = page.getByRole('row', { name: /Balanced index/ }).locator('td')
+  await page.getByRole('button', { name: /Head to head/ }).click()
+  await expect(index).toHaveText(['106.6', '100.0'])
+  await click(page, 'Close')
   await click(page, 'Settings')
   const settings = page.getByRole('dialog')
   const slider = (name: RegExp) => settings.getByRole('slider', { name })
@@ -383,10 +385,11 @@ test('custom balanced weights reject all zero, affect only the index and persist
   await click(page, 'Apply weights')
   await expect(settings).toHaveCount(0)
   // Price-only utility is 45 g/€ divided by (53 g / €1.29), scaled to 100.
-  await expect(comparison).toContainText('109.5')
+  await page.getByRole('button', { name: /Head to head/ }).click()
+  await expect(index).toHaveText(['109.5', '100.0'])
+  await click(page, 'Close')
   await expect(page.locator('.direct')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
   await expect(comparison).toContainText('€1.18')
-  await discard(page)
   await page.reload()
   expect((await exportBackup(page)).settings).toMatchObject({
     sort: 'balanced',

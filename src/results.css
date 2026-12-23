@@ -93,29 +93,25 @@
   line-height: 1.1;
 }
 .result-verdict svg {
-  --equal: #153ce9;
-  --cheaper: #005d6e;
-  --dearer: #a60c55;
-  --saving: max(0%, calc(-100% * var(--dial-tone, 0)));
-  --extra: max(0%, calc(100% * var(--dial-tone, 0)));
-  --tint: color-mix(in srgb, var(--equal), var(--cheaper) var(--saving));
   color: var(--primary);
-  color: color-mix(in srgb, var(--tint), var(--dearer) var(--extra));
+  color: color-mix(
+    in srgb,
+    var(--near, var(--primary)),
+    var(--far, var(--primary)) calc(100% * var(--dial-depth))
+  );
   flex: none;
   width: 1.04em;
   height: 1.04em;
   stroke-width: 2.1;
 }
 @media (prefers-color-scheme: dark) {
-  .result-verdict svg {
-    --equal: #aabaff;
-    --cheaper: #5de5d9;
-    --dearer: #ff8cb4;
+  [data-cost='cheaper'] .result-verdict svg {
+    --near: #59cabe;
+    --far: #76ffeb;
   }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .result-verdict svg {
-    transition: color 180ms ease-out;
+  [data-cost='dearer'] .result-verdict svg {
+    --near: #ff78a5;
+    --far: #ffc1d6;
   }
 }
 .results .result-reference {
@@ -138,8 +134,7 @@
 .results .result-reference svg {
   flex: none;
 }
-.results .result-reference b span,
-.results .direct > small {
+.results .result-reference b span {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
