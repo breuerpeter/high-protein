@@ -1,12 +1,31 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { appendFileSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  build: { assetsDir: 'static' },
   plugins: [
     react(),
+    {
+      name: 'pages-cache-headers',
+      apply: 'build',
+      writeBundle({ dir }, bundle) {
+        // A wildcard also caches missing assets during a rolling deploy.
+        const rules = Object.keys(bundle)
+          .filter((file) => file.startsWith('static/'))
+          .sort()
+          .map(
+            (file) =>
+              '\n/' +
+              file +
+              '\n  Cache-Control: public, max-age=31536000, immutable, no-transform\n',
+          )
+        if (dir && rules.length) appendFileSync(join(dir, '_headers'), rules.join(''))
+      },
+    },
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -32,7 +51,7 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ['**/*.{html,js,css,woff2,svg,png,json,wasm}'],
-        globIgnores: ['**/_routes.json', '**/sw.js'],
+        globIgnores: ['**/_routes.json', '**/sw.js', '**/404.html'],
         // Reject partial releases, including hosts returning the app HTML for a missing chunk.
         manifestTransforms: [
           (entries) => ({

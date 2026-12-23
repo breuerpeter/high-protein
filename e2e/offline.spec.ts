@@ -3,6 +3,25 @@ import { openSearch } from './navigation'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
+import { readFileSync, readdirSync } from 'node:fs'
+
+test('Pages only caches real build assets as immutable and returns 404 for missing ones', () => {
+  const rules = readFileSync('dist/_headers', 'utf8')
+    .trim()
+    .split(/\n\s*\n/)
+  const immutable = rules
+    .filter((rule) => rule.includes('immutable'))
+    .map((rule) => rule.split('\n')[0])
+  expect(immutable.length).toBeGreaterThan(0)
+  for (const path of immutable) {
+    expect(path).not.toContain('*')
+    expect(readFileSync('dist' + path).length).toBeGreaterThan(0)
+  }
+  const assets = readdirSync('dist/static').map((file) => '/static/' + file)
+  expect(immutable.sort()).toEqual(assets.sort())
+  expect(readFileSync('dist/404.html', 'utf8')).not.toContain('type="module"')
+  expect(readFileSync('dist/sw.js', 'utf8')).not.toContain('404.html')
+})
 
 async function expectReady(page: Page) {
   await expect(page.getByTitle('Ready offline', { exact: true }).first()).toBeVisible()
