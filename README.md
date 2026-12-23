@@ -4,9 +4,9 @@
 
 Drag the ruler on the opening example or tap the amount to type. **Add** opens the camera and also lets you type a barcode, search, enter a label or use an example. **My Products** opens your saved collection. Next time, the app opens on the last selected saved item.
 
-Try a different amount without saving. **Reset** restores the original price. **Save** beside a changed price asks before replacing it. **Edit** saves product details separately. To record that the saved price is still current, use **My Products → … → Checked today**.
+On a saved product, try a different price. Tap the undo arrow beside the amount to restore the saved price or the checkmark below it to review and confirm a change. **Edit** saves product details separately. To record that the saved price is still current, use **My Products → … → Checked today**.
 
-Install from the browser menu and open the app online once from its icon. Use **Settings → Export backup** before changing devices. Restore with **Choose backup**.
+Install from the browser menu and open the app online once from its icon. Before changing devices, tap the Settings gear at the top right and choose **Export backup**. Restore with **Choose backup**.
 
 The React and TypeScript app runs locally with Node 24, `npm ci` and `npm run dev`. Run `npm test`, `npm run build` and `npm run e2e` with Playwright Chromium installed. The [operations guide](OPERATIONS.md) covers architecture, test setup, Cloudflare Pages deployment and recovery.
 

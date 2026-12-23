@@ -21,7 +21,7 @@ A shopper has saved three products. Their preferred Skyr is ja! Skyr Natur (€1
 The default currency is EUR. This example uses p01, p03 and p04 as the saved collection and p02 as the candidate.
 
 ```text
-                  Arla Skyr Natur
+                  Arla Skyr Natur                  [⚙]
          450 g pack · 11 g protein, 63 kcal / 100 g
                        €1.10                   [Save]
                       OFFER
@@ -36,10 +36,10 @@ Rankings                                    By cost ▾
 Skyr ›                          All products ›
 1 of 3                          2 of 4
 
-[My Products] [Settings] [★] [Edit] [Add]
+[My Products]              [★]     [Edit]      [Add]
 ```
 
-The sketch spells out the icon controls for a new offer after using Add. An existing item has separate price actions for saving a change and resetting a trial. Explain the trade-off in plain English before showing a score. A different price updates the entire result in place.
+The sketch shows a new offer after using Add. An existing item has separate price actions for saving a change and resetting a trial. Explain the trade-off in plain English before showing a score. A different price updates the entire result in place.
 
 **Usability target**
 
@@ -83,10 +83,11 @@ Design for a supermarket aisle with no signal or an unreliable connection. The s
 
 Use the [original Vernier HTML](https://github.com/breuerpeter/proteinz/blob/ee22d76fe88336581cb0f9a2671fba35cc4e009b/designs/vernier/index.html) as a visual reference for typography, spacing, dial, lime pointer, results and sheets. Follow the [shopper decisions](DECISIONS.md) and this specification wherever the prototype differs. See [visual checks](OPERATIONS.md#vernier-ui-checks).
 
-- Keep **proteinz** lowercase in the title and installation metadata. Use the ruler icon for the tab and home screen. Omit the header, wordmark, logo and price nudge buttons.
-- Keep the offer on screen. **Edit** opens the label editor. Leave the product title free of controls. Tap the equal-protein amounts below the ruler for Nutrition & sources, the verdict for Head to head or the threshold for Prices to beat. Sheets open from the bottom on phones and center on wider screens.
+- Keep **proteinz** lowercase in the title and installation metadata. Use the ruler icon for the tab and home screen. Omit the wordmark, logo and price nudge buttons on the dial.
+- Center the product name and let it wrap clear of the unboxed **Settings** gear at the top right of the dial. On phones align it with the first line of the name. On desktop keep it in the upper corner above the name. Omit a separate header or title pencil.
+- Keep the offer on screen. **Edit** opens the label editor. Tap the equal-protein amounts below the ruler for Nutrition & sources, the verdict for Head to head or the threshold for Prices to beat. Sheets open from the bottom on phones and center on wider screens.
 - Give the money difference the largest type after the price. Keep the calorie difference and named reference immediately below it. Use text and a directional arrow for gains and losses. Keep the threshold row and both rank columns in place even when a value is unavailable.
-- Use one bottom row for My Products, Settings, preferred star, **Edit** and **Add**. Edit stays in reach when a shopper is trying a different price. Keep price actions beside the amount. Avoid a second navigation row in the editor.
+- Start the bottom row with the stack icon and the words **My Products**. Follow with the preferred star, secondary **Edit** with a pencil and primary **Add** with the scanner icon. Keep this order during trials. Avoid a second navigation row in the editor.
 - Closing My Products, Settings or Add preserves the offer and its selected peer. Confirm before replacing an edited offer. Keep **Discard offer** off the main comparison, available in My Products or the editor.
 
 ### Launch and product selection
@@ -115,9 +116,9 @@ Keep [trying, saving and checking](DECISIONS.md#2-separate-trying-a-price-mainta
 | Action | Required behavior |
 |---|---|
 | Enter price or Apply label | Use one editor for new scans, imports and manual items. The shopper can enter a first price here or continue to the dial. Enter price and Apply label both return to the unsaved draft. Require a name only to save. Confirm before discarding an incomplete edited label. |
-| Save product | For a new item, save the valid label and first price together. Never silently commit a scan, search, starter, trial or sample peer. |
+| Save product | For a new item, show **Save** alone by the amount and **Save product** in the editor. Save the valid label and first price together. Never silently commit a scan, search, starter, trial or sample peer. |
 | Save details | For an existing item, keep the offer field out of Edit. Commit corrected details inside the editor, leaving the saved amount, currency, date and current trial intact. Cancel returns to the prior state. |
-| Save price | To the right of a changed price, offer Save and Reset as separate controls. Confirm the old and proposed amounts, including currencies, before replacing the amount, currency and date only. Declining preserves the trial. Never save an invisible converted price. |
+| Save price | Confirm the old and proposed amounts, including currencies, before replacing the amount, currency and date only. Declining preserves the trial. Never save an invisible converted price. |
 | Reset price | Restore the saved amount in its original currency without a write. Preserve label, date, preference and selected peer. Remain available for an unfinished or cleared trial. |
 | Make preferred | For an existing item, change only its category preference, even during a trial. Explicitly making a valid new item preferred saves it and sets the preference atomically. |
 | Checked today | In the saved product menu, refresh the date of the stored price alone. An unchanged amount needs no primary confirmation action. |
@@ -183,7 +184,9 @@ Keep the target on the comparison screen. Settings contains Currency, Balanced r
 
 Use one signed percentage against the selected reference to drive both the price panel and the directional arrow. A [cost tie](#4-calculation-contract) uses neutral cobalt and no directional claim. Missing comparisons also stay neutral, with a different message. Blend toward teal for savings and raspberry for higher costs, reaching full color at 25% in either direction. A change of protein target can move the offer into or out of a tie. Changing sort alone cannot. Keep the arrow legible on light and dark surfaces. Ease both colors over 180 ms together and skip the transition when reduced motion is enabled. Keep the written verdict, lime needle and neutral results with quiet dividers.
 
-Keep the amount centered independently of Save and Reset. Stack the two controls to its right with distinct touch targets of at least 44 × 44 CSS px. Keep them clear of the amount and ruler even with long currency codes. Reserve space for the caption, validation and comparison symbol. Use stable lines for the money verdict and the calorie comparison with the named reference. Make the full reference available in details and to assistive technology. At any given viewport and zoom, changing the price alone must preserve the positions and heights of the ruler, verdict, threshold, ranks and bottom controls, including at ties and during invalid input.
+When trying a different price on a saved product, stack two icons just to the right of the digits. Use a plain undo arrow for **Reset** above a white **Save** checkmark in a subtle translucent circle. Omit visible text, a shared capsule and a divider. Give each a separate target of at least 44 × 44 CSS px. Match keyboard order to visual order. Name both actions for assistive technology and announce the amount Reset restores or the change Save proposes. Hide the pair at the stored price and on the opening example.
+
+Keep the amount centered on the ruler as the controls appear and disappear. Keep the targets clear of the amount and ruler even with long currency codes. When the price field loses focus, formatting the amount must never cancel or redirect a tap. Reserve space for the caption, validation and comparison symbol. Use stable lines for the money verdict and the calorie comparison with the named reference. Make the full reference available in details and to assistive technology. At any given viewport and zoom, changing the price alone must preserve the positions and heights of the ruler, verdict, threshold, ranks and bottom controls, including at ties and during invalid input.
 
 Align the figures in the ruler, metrics and rankings. On a wide screen place the price and results side by side. Show the trade-off, price threshold and both ranks together, without three dashboards. Use one disclosure for technical details. No score gauge, chart, marketing header, badge wall or decorative illustrations. Follow system light/dark mode. Support 320 px phones through desktop, touch targets of at least 44 CSS px for primary actions, visible focus, full keyboard access, semantic labels, screen-reader status updates, 200% zoom and long German retail names. Avoid color-only signals, horizontal page scrolling and input focus loss during recalculation. Verify key results remain reachable with the software keyboard open.
 
@@ -342,7 +345,7 @@ Implement with real data and functioning controls. Use the unchanged starter sna
 | Empty collection | Launch on Example offer with 13 categories, 33 searchable examples and zero personal products. Adjust to €1.11, then choose Add → Use this example. Expect the same amount, zero sample peers, no automatic save and both ranks unavailable. Save only the candidate. On a fresh profile selecting the same starter through search starts with a blank price. |
 | Opening scenario | Save p01 as preferred, plus p03 and p04. Evaluate p02 at 110 cents for 25 g. Verify €0.56, 143 kcal, 227 g, savings of €0.05 and 10 kcal, cost ranks 1/3 and 2/4. Calorie ranks 1/3 and 1/4. With default weights the index vs p01 is 106.6. Discard leaves three items and the original preference. |
 | Price ruler | With the opening collection at 25 g, €1.19 through €1.22 for p02 all tie p01, with “Same cost”, 10 fewer kcal, neutral color, Skyr rank 1/3 and overall rank 2/4. Both €1.20 and €1.21 display €0.61 per 25 g. At €1.23 expect €0.01 more, 2/3 and 3/4. Tap, keyboard and drag must agree. Check one-yen increments, scroll, cancellation, a blank example and immediate edits after a save. |
-| Navigation | Reach My Products and Settings from the bottom. Closing a sheet or cancelling a scan preserves the amount and peer. Discard clears the draft. Relaunch on the last selected saved item at its saved price, even after an unsaved price edit. |
+| Navigation | Open My Products at bottom left and Settings at top right. Closing a sheet or cancelling a scan preserves the amount and peer. Discard clears the draft. Relaunch on the last selected saved item at its saved price, even after an unsaved price edit. |
 | Live edits | Replay €1.99 → €1.10 → €0.99 → €0.97 on p02 with the opening collection. Verify the table in section 1 on every keystroke that yields a valid amount. Balanced indices vs p01 are 84.1, 106.6, 111.2 and 112.1. Check both separators. Clearing the field or typing `1,` suppresses stale cost output. Discard leaves the saved state and dates unchanged. No request, history entry or IndexedDB write occurs while typing. |
 | Multiple thresholds | For p02 vs p01, p03 and p04 at 25 g expect winning maximums of €1.18, €2.54 and €0.97 per 450 g. At €1.10 the reduction needed to beat p04 is €0.13. At €0.99 the cost ranks are 1, 1, 3, 4. Tapping the €0.97 maximum must actually beat p04. |
 | Online offer | Synthetic whey, 1,000 g, 80 g protein and 372 kcal per 100 g, compared to saved p01, p04 and p18. Try €25, €18.75 and €15. Expect €0.78, €0.59 and €0.47 per 25 g, cost ranks 3/4, 2/4 and 1/4. Each pack contains 32 portions. The maximums to beat p01, p04 and p18 are €19.15, €15.81 and €39.04 per 1 kg pack. No preferred whey or category peers are required. |

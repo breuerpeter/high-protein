@@ -9,7 +9,7 @@ A shopper is often holding a pack in one hand. Their question is whether the she
 - Start in a working comparison. On first use, label a real, adjustable example. Sample peers never enter the shopper’s collection. Subsequently open the last selected saved item at its saved price. Never silently revive a trial price.
 - Give the pack amount first priority and the money difference second. Keep the calorie trade-off, named benchmark, useful winning price and both ranks in sight. Put the portion control beside the numbers it affects, and use one ranking selector for both scopes.
 - Typing, dragging a fixed-pointer ruler, tapping a tick and trying a threshold operate on the same price. Preserve the active comparison behind secondary sheets. Omit redundant price nudges, repeated sort headings and a separate simulation page.
-- Reserve the thumb area for frequent actions. Keep branding in the tab and install icon. A repeated wordmark or a tiny edit button in the header would take space from the decision.
+- Treat switching packs as a frequent shopping action. Keep **My Products** at bottom left and **Add** at bottom right so a shopper can reach either with the hand holding the phone. Settings can take the longer reach to the top right of the dial. This leaves space to spell out **My Products**. Keep branding in the tab and install icon.
 
 **Check.** At 390 × 844, open on the €1.10 example, change its price, inspect a ranking and return. The same candidate, price and peer remain in place. A backup still contains zero products.
 
@@ -22,9 +22,13 @@ A sale is often temporary. Correcting a pack weight should not establish a new u
 | Try or reset | Keep the trial in memory. Reset restores the exact original amount and currency, including after a conversion. Keep the label, peer, favorite and date. |
 | Save price | Beside a changed amount, show a distinct Save and Reset with independent touch targets. Confirm the old and new amounts before replacing a saved price. Write only the amount, currency and date. Disable saving an invalid or unavailable amount. |
 | Edit details | Keep **Edit** in the same bottom position during trials. Omit the title pencil. Save details inside Edit. Keep an existing price, currency, date and any trial amount intact. Cancelling leaves the prior state. |
-| Save a new item | A valid label and first price form one record. Review details before the first save. Opening an example, importing or scanning alone creates nothing. |
+| Save a new item | A valid label and first price form one record. Show the pack, label summary and price together before the first save. A complete item can be saved directly from the dial. Use Edit for missing details. Opening an example, importing or scanning alone creates nothing. |
 | Choose a favorite | A star on a saved item only changes the category preference. It must never commit a trial. A first save as preferred requires a valid new item and explicit intent. |
 | Check an unchanged amount | Put **Checked today** with the dated amount in the saved item menu. Refresh the date alone. An unchanged amount never needs a prominent Confirm button. |
+
+**Why Reset above Save?** The lower action is closer to the thumb coming off the ruler. A stray tap on Save opens a review the shopper can cancel. Reset immediately discards the trial, so keep it farther from the ruler.
+
+**Why a checkmark?** The design review favored the clarity of a small Save label. We chose the quieter checkmark for price changes so the amount stays prominent. The soft circle distinguishes it from the plain undo arrow. A checkmark can mean “finished typing”, so name both actions precisely for assistive technology and show the old and proposed amounts before committing. Spell out **Save** for a new product because it creates a whole record.
 
 A successful write is already complete. Announce success briefly and leave the dial editable, with the selected peer wherever still valid. Avoid a locked receipt and a second Done tap. For an update against the old saved price, make the old and new amounts clear and resume with the real saved benchmark. Report failures in place, keep the draft, and prevent duplicate submissions.
 
