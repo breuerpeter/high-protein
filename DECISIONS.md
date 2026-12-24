@@ -60,7 +60,7 @@ A winning pack price must save at least one increment for that portion. Changing
 
 ## 5. Keep the decision legible and still
 
-When a finger is on the ruler, moving the content breaks the connection between movement and result. Keep the amount centered independently of its right-side controls. Reserve space for the caption, validation, symbol, money line and calorie/reference line. Use a common uppercase caption such as **SAVED** or **OFFER · SAVED €1.10**. Keep the date in price details and attribution in nutrition details.
+When a finger is on the ruler, moving the content breaks the connection between movement and result. Keep the amount centered independently of its right-side controls. Reserve space for the caption, validation, symbol, money line and calorie/reference line. Use **SAVED** for the unchanged price and **OFFER · FROM €1.10** during a trial. Putting “Saved” next to an amount can make the original price look like a discount. Keep the date in price details and attribution in nutrition details.
 
 - A tie says **Same cost** and still gives the calorie comparison on the second line. Distinguish an unavailable comparison from a tie. Make a long reference available in full in details and to assistive technology.
 - A drag from cheaper to dearer should change hue once. The dial and equals sign hold the last teal (cheaper) or raspberry (dearer) shade through the entire tie. Switch hue immediately when the opposite verdict appears. Start a fresh tie in cobalt until the first saving or higher cost. Keep the shade in memory only for the current product and reference. An unavailable comparison stays neutral.

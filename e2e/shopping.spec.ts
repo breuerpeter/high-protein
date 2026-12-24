@@ -23,7 +23,7 @@ test('saving keeps the comparison live and edit never takes over a trial price',
   await editor.getByLabel('Name', { exact: true }).fill('My skyr')
   await action(page, 'Save details').click()
   await expect(price(page)).toHaveValue('0.78')
-  await expect(page.locator('.price-caption')).toContainText('Saved €1.10')
+  await expect(page.locator('.price-caption')).toContainText('From €1.10')
   await action(page, 'Reset price').click()
   await expect(price(page)).toHaveValue('1.10')
   await expect(page.getByRole('heading', { name: 'My skyr' })).toBeVisible()

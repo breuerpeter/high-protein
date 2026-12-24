@@ -154,7 +154,7 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
   const showingSaved = old && !changedPrice && !!inputPrice
   const caption = d.example ? 'Example offer' : showingSaved ? 'Saved' : 'Offer'
   const info = old
-    ? 'Saved ' + packLabel(old, fx, true)
+    ? 'From ' + packLabel(old, fx, true)
     : starter && !d.price && !d.example
       ? 'Example ' + packLabel(starter, fx)
       : ''

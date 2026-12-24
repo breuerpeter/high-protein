@@ -196,7 +196,7 @@ test('editing a label, moving a favorite and deleting it never promote another i
   await input(page, 'Name').fill('Corrected label')
   await click(page, 'Save details')
   await expect(price(page)).toHaveValue('0.99')
-  await expect(page.locator('.price-caption')).toContainText('Saved €1.29')
+  await expect(page.locator('.price-caption')).toContainText('From €1.29')
   const moved = await exportBackup(page)
   expect(moved.preferred).toEqual({})
   expect(moved.products).toHaveLength(2)

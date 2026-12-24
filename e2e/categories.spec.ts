@@ -62,7 +62,7 @@ test('cancelling a new category discards it and keeps the trial price', async ({
   await expect(button(page, 'Save details')).toBeEnabled()
   await button(page, 'Close').click()
   await expect(field(page, 'Offer price')).toHaveValue('0.95')
-  await expect(page.locator('.price-caption')).toContainText('Saved €1.29')
+  await expect(page.locator('.price-caption')).toContainText('From €1.29')
   await button(page, 'Edit label').click()
   await expect(field(page, 'Category name')).toHaveCount(0)
   await expect(field(page, 'Category')).not.toContainText('Discarded category')

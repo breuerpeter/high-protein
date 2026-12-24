@@ -274,9 +274,9 @@ test('a saved price and a trial offer share one uppercase caption and keep the d
   await expect(caption).toHaveText('Saved')
   await expect(amount(page)).toHaveAccessibleDescription('Saved')
   await amount(page).fill('0.99')
-  await expect(amount(page)).toHaveAccessibleDescription('Saved €1.29')
+  await expect(amount(page)).toHaveAccessibleDescription('From €1.29')
   await expect(caption.locator('label')).toHaveText('Offer')
-  await expect(caption.locator('span')).toHaveText('Saved €1.29')
+  await expect(caption.locator('span')).toHaveText('From €1.29')
   const fonts = await caption.locator('label, span').evaluateAll((nodes) =>
     nodes.map((node) => {
       const css = getComputedStyle(node)
@@ -288,6 +288,8 @@ test('a saved price and a trial offer share one uppercase caption and keep the d
   await action(page, 'Prices to beat').click()
   await expect(page.locator('.result-ref')).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
   await action(page, 'Close').click()
+  await amount(page).fill('1.49')
+  await expect(caption.locator('span')).toHaveText('From €1.29')
   await action(page, 'Reset price').click()
   await expect(caption).toHaveText('Saved')
   await expect(amount(page)).toHaveValue('1.29')

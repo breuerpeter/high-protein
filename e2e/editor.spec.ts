@@ -36,7 +36,7 @@ test('a short phone shows all essential label fields and save before scrolling',
   await expectUncovered(button(page, 'Save details'))
   await button(page, 'Save details').click()
   await expect(field(page, 'Offer price')).toHaveValue('0.78')
-  await expect(page.locator('.price-caption')).toContainText('Saved €1.10')
+  await expect(page.locator('.price-caption')).toContainText('From €1.10')
 })
 
 test('category creation is an integrated action with a neutral start and reversible focus', async ({
