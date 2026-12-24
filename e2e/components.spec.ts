@@ -139,4 +139,16 @@ test('desktop option lists have insets, keyboard selection and Escape dismissal'
   await page.keyboard.press('Escape')
   await expect(currency).toBeVisible()
   await expect(currency).toHaveValue('EUR')
+  await button(page, 'Close').click()
+  await page.setViewportSize({ width: 950, height: 890 })
+  await button(page, 'Edit label').click()
+  for (const name of ['Category', 'Weight basis']) {
+    const field = select(page, name)
+    const before = await field.inputValue()
+    await field.click()
+    await expect(field.locator('option:checked')).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(field).toBeVisible()
+    await expect(field).toHaveValue(before)
+  }
 })

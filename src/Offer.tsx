@@ -815,8 +815,11 @@ export default function Offer({
               )}
               <div
                 className="editor"
-                // WebKit can leave the label above the visible area when tabbing backward.
-                onFocus={(event) => event.target.closest('label')?.scrollIntoView({ block: 'nearest' })}
+                onFocus={({ target }) => {
+                  // Reveal the input's label on backward Tab. Scrolling a native picker can dismiss it.
+                  if (target instanceof HTMLInputElement)
+                    target.closest('label')?.scrollIntoView({ block: 'nearest' })
+                }}
               >
                 {codeFirst && <div className="label-core">{barcode}</div>}
                 <div className="label-core">
