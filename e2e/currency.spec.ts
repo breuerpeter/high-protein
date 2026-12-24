@@ -121,7 +121,7 @@ test('a provider outage keeps unconvertible products available and local entry u
   await expect(page.locator('.verdict')).toHaveText('Cost unavailable')
   const positions = () =>
     page
-      .locator('.price-ruler,.result-unit,.answer,.win,.scoreboard,.offer-actions')
+      .locator('.price-ruler,.result-unit,.answer,.win,.scoreboard,.ranked,.offer-actions')
       .evaluateAll((nodes) =>
         nodes.map((el) => [el.getBoundingClientRect().y, el.getBoundingClientRect().height]),
       )
@@ -247,7 +247,7 @@ test('clearing and changing a converted offer keeps long saved captions and cost
   await page.evaluate(() => document.fonts.ready)
   const geometry = () =>
     page
-      .locator('.price-caption,.price-ruler,.result-unit,.answer,.win,.scoreboard,.offer-actions')
+      .locator('.price-caption,.price-ruler,.result-unit,.answer,.win,.scoreboard,.ranked,.offer-actions')
       .evaluateAll((nodes) =>
         nodes.map((el) => {
           const { y, height } = el.getBoundingClientRect()

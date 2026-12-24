@@ -18,7 +18,6 @@ import {
   Preferred,
   Sheet,
   SortPicker,
-  sorts,
   TargetPicker,
 } from './ui'
 import './results.css'
@@ -380,30 +379,39 @@ function RankingRows({
   choose: (id: string) => void
 }) {
   const fx = useExchange()
+  const firstChoice = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    // The card shortens the list only on the first choice. Reveal a clipped
+    // checkmark then, but leave the scroll position alone on subsequent switches.
+    firstChoice.current?.scrollIntoView({ block: 'nearest' })
+    firstChoice.current = null
+  }, [peer])
   return rows.map(({ product: row, rank: n }) => {
-    const own = row.id === p.id,
-      selected = row.id === peer
-    // The scope already shows our rank. Only peers belong in the inline list so
-    // changing our price cannot move another product out from under a finger.
-    if (own && !peer) return null
+    // The candidate's rank is in the scope control. Inserting a row for it
+    // would move the other tap targets as the shopper adjusts the price.
+    if (row.id === p.id) return null
+    const selected = row.id === peer
     const amount = metric(row, data.settings, fx)
     const pack = packLabel(row, fx, true)
     const favorite = preferred(data, row)
-    const description = [peer && n ? 'Rank ' + n : '', 'Pack price ' + pack, favorite ? 'Favorite' : '']
+    const description = [n ? 'Rank ' + n : '', 'Pack price ' + pack, favorite ? 'Favorite' : '']
       .filter(Boolean)
       .join(' · ')
-    const label = own ? '' : selected ? 'Comparing with ' : 'Compare against '
+    const label = selected ? 'Comparing with ' : 'Compare against '
     return (
-      <Item key={row.id} asChild variant={own ? 'muted' : 'default'}>
+      <Item key={row.id} asChild variant={selected ? 'muted' : 'default'}>
         <button
           className="item ranked"
-          disabled={own || selected}
-          aria-current={own || undefined}
+          aria-pressed={selected}
+          aria-disabled={selected || undefined}
           aria-description={description}
           aria-label={label + (row.name || 'This offer') + ' · ' + row.grams + ' g · ' + amount}
-          onClick={() => choose(row.id)}
+          onClick={(event) => {
+            if (selected) return
+            if (!peer) firstChoice.current = event.currentTarget
+            choose(row.id)
+          }}
         >
-          {peer && <b>{n ?? '—'}</b>}
           <span className="grow">
             <span className="peer-name">
               <span>{row.name || 'This offer'}</span>
@@ -411,13 +419,12 @@ function RankingRows({
             </span>
             <small>
               {row.grams} g{row.basis === 'as sold' ? '' : ' ' + row.basis} · {pack}
-              {selected ? ' · Comparing' : ''}
             </small>
           </span>
           <span className="amount">
             <b>{amount}</b>
           </span>
-          {own ? <span className="pad-arrow" /> : selected ? <Check size={17} /> : <ChevronRight size={17} />}
+          {selected ? <Check size={17} aria-hidden /> : <ChevronRight size={17} aria-hidden />}
         </button>
       </Item>
     )
@@ -434,12 +441,6 @@ function Rankings({
   const fx = useExchange()
   const { sort, weights, targetGrams: t } = data.settings
   const [inCategory, filter] = useState(false)
-  const [showList, show] = useState(false)
-  const list = useRef<HTMLDivElement>(null)
-  const scroll = useRef(0)
-  useLayoutEffect(() => {
-    if (list.current) list.current.scrollTop = scroll.current
-  }, [peer, inCategory, sort])
   const others = data.products.filter((row) => row.id !== p.id)
   if (!others.length) return null
   const group = others.filter((row) => row.category === p.category)
@@ -458,8 +459,8 @@ function Rankings({
           ...(peerRanks.length ? peerRanks : peers.map((product) => ({ product, rank: null }))),
         ]
     const summary = (
-      <span className="scope" key={String(categoryOnly)}>
-        <span>{name}</span>
+      <span className="scope">
+        <span title={name}>{name}</span>
         <strong>
           {position ? (
             <>
@@ -471,88 +472,42 @@ function Rankings({
         </strong>
       </span>
     )
-    return { name, categoryOnly, rows, summary }
+    return { categoryOnly, rows, summary }
   }
   const all = scope(allName, others, false)
   const subset = group.length && group.length !== others.length ? scope(category, group, true) : null
   const scopes = subset ? [subset, all] : [all]
   const current = inCategory && subset ? subset : all
-  const picker = (
-    <SortPicker
-      label="Rank by"
-      sort={sort}
-      change={(s) => {
-        scroll.current = 0
-        sortBy(s)
-      }}
-    />
-  )
-  const tabs = subset && (
-    <div className="segments" role="group" aria-label="Ranking scope">
-      {scopes.map((sc) => (
-        <button
-          key={String(sc.categoryOnly)}
-          aria-pressed={sc === current}
-          onClick={() => {
-            if (sc !== current) {
-              scroll.current = 0
-              filter(sc.categoryOnly)
-            }
-          }}
-        >
-          {peer ? sc.name : sc.summary}
-        </button>
-      ))}
-    </div>
-  )
-  const rows = (
-    <RankingRows
-      rows={current.rows}
-      p={p}
-      data={data}
-      peer={peer}
-      choose={(id) => {
-        if (list.current) scroll.current = list.current.scrollTop
-        setPeer(id)
-        show(false)
-      }}
-    />
-  )
-  if (!peer)
-    return (
-      <section className="scoreboard expanded" aria-label="Rankings">
-        <div className="rank-head">
-          <h2>Rankings</h2>
-          {picker}
-        </div>
-        {tabs || <div className="only-scope">{all.summary}</div>}
-        <div className="solo-list" ref={list} role="group" aria-label="Select a product to compare">
-          {rows}
-        </div>
-      </section>
-    )
   return (
-    <section className="scoreboard compact" aria-label="Rankings">
-      <button className="open-ranks" aria-haspopup="dialog" onClick={() => show(true)}>
-        <span className="rank-title">Rankings</span>
-        <span className="rank-summary">
-          {scopes.map((sc) => sc.summary)}
-          <ChevronRight size={17} aria-hidden />
-        </span>
-      </button>
-      {picker}
-      {showList && (
-        <Sheet title="Rankings" close={() => show(false)}>
-          <div className="ranking-sheet">
-            {tabs}
-            <p>
-              {sort === 'balanced' ? 'Balanced score' : sorts[sort] + ' per ' + t + ' g protein'} · Tap a
-              product to compare
-            </p>
-            {rows}
-          </div>
-        </Sheet>
+    <section className="scoreboard" aria-label="Rankings">
+      <div className="rank-head">
+        <h2>Rankings</h2>
+        <SortPicker label="Rank by" sort={sort} change={sortBy} />
+      </div>
+      {subset ? (
+        <div className="segments" role="group" aria-label="Ranking scope">
+          {scopes.map((sc) => (
+            <button
+              key={String(sc.categoryOnly)}
+              aria-pressed={sc === current}
+              onClick={() => filter(sc.categoryOnly)}
+            >
+              {sc.summary}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="only-scope">{all.summary}</div>
       )}
+      {!peer && <p className="rank-hint">Choose a product to compare</p>}
+      <div
+        key={sort + current.categoryOnly}
+        className="rank-list"
+        role="group"
+        aria-label="Select a product to compare"
+      >
+        <RankingRows rows={current.rows} p={p} data={data} peer={peer} choose={setPeer} />
+      </div>
     </section>
   )
 }

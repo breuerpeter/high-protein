@@ -420,7 +420,7 @@ dialog:has(.add-panel[data-mode='search']) {
   color: var(--primary);
 }
 @media (hover: hover) {
-  .offer button:hover:not(:disabled, dialog *) {
+  .offer button:hover:not(:disabled, dialog *, .ranked) {
     opacity: 0.74;
   }
 }
@@ -598,17 +598,11 @@ dialog:has(.add-panel[data-mode='search']) {
   }
 }
 @media (max-width: 899px) and (max-height: 829px) {
-  .offer-actions {
-    padding: 18px 0 max(18px, env(safe-area-inset-bottom));
-  }
   .price-box {
     margin-top: 12px;
   }
 }
 @media (max-width: 899px) and (max-height: 790px) {
-  .offer-actions {
-    padding: 15px 0 max(15px, env(safe-area-inset-bottom));
-  }
   .price-box {
     margin-top: 8px;
     height: 92px;
@@ -616,15 +610,9 @@ dialog:has(.add-panel[data-mode='search']) {
   }
 }
 @media (max-width: 899px) and (max-height: 667px) {
-  .offer-actions {
-    padding: 9px 0 max(9px, env(safe-area-inset-bottom));
-  }
   .price-box {
     height: 90px;
     --max-price: 75px;
-  }
-  .offer-actions button {
-    height: 47px;
   }
 }
 @media (min-width: 570px) {
@@ -649,9 +637,26 @@ dialog:has(.add-panel[data-mode='search']) {
     box-shadow: 0 22px 65px #121e4616;
   }
 }
-@media (min-height: 800px) and (max-width: 899px) {
+@media (max-width: 899px) {
+  .offer-summary {
+    --action-bottom: max(14px, env(safe-area-inset-bottom));
+    --action-height: clamp(47px, 7.3svh, 54px);
+  }
   .offer-actions {
-    padding-top: clamp(24px, 4svh, 43px);
+    padding-block: 10px var(--action-bottom);
+  }
+  .offer-actions button {
+    height: var(--action-height);
+  }
+}
+/* Leave room for the winning price when the keyboard shortens the viewport. */
+@media (max-width: 899px) and (min-height: 551px) {
+  .offer-actions {
+    position: sticky;
+    bottom: 0;
+  }
+  .offer-summary {
+    --action-space: calc(10px + var(--action-height) + var(--action-bottom));
   }
 }
 @media (min-width: 570px) and (max-width: 899px) {
@@ -674,7 +679,7 @@ dialog:has(.add-panel[data-mode='search']) {
   .offer-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    min-height: 565px;
+    min-height: clamp(590px, 74svh, 720px);
   }
   .offer-body .dial {
     height: 100%;

@@ -75,10 +75,10 @@ test('fixed dial layout keeps controls and verdict still across same, cheaper, d
     await price(page).focus()
     const bounds = () =>
       page.evaluate(() =>
-        ['.price-ruler', '.result-unit', '.answer', '.win', '.scoreboard', '.offer-actions'].map(
+        ['.price-ruler', '.result-unit', '.answer', '.win', '.scoreboard', '.ranked', '.offer-actions'].map(
           (selector) => {
-            const { y, height } = document.querySelector(selector)!.getBoundingClientRect()
-            return [y, height]
+            const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
+            return [x, y, width, height]
           },
         ),
       )

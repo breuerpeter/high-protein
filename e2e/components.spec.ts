@@ -48,20 +48,23 @@ test('product highlights inset the label and star on every row without moving co
   }
 })
 
-test('rank columns remain aligned when highlighted and prices have space on both sides', async ({ page }) => {
+test('inline ranking names, prices and icons stay aligned on selected and hovered rows', async ({ page }) => {
   await page.goto('/')
-  await page.locator('.open-ranks').click()
-  const rows = page.getByRole('dialog', { name: 'Rankings' }).locator('.ranked')
-  await expect(rows).toHaveCount(4)
+  const rows = page.locator('.rank-list .ranked')
+  await expect(rows).toHaveCount(3)
+  await expect(page.locator('.rank-list').getByRole('button', { pressed: true })).toHaveCount(1)
   const positions = []
   for (const row of await rows.all()) {
-    const rank = row.locator('b').first()
+    const name = row.locator('.grow')
     const amount = row.locator('.amount')
+    const icon = row.locator(':scope > svg')
     await row.hover()
     await expect(row).toHaveCSS('opacity', '1')
-    await checkSurface(row, rank, amount)
+    await checkSurface(row, name, icon)
     const box = (await amount.boundingBox())!
-    positions.push([(await rank.boundingBox())!.x, box.x + box.width])
+    const iconX = (await icon.boundingBox())!.x
+    expect(iconX).toBeGreaterThan(box.x + box.width)
+    positions.push([(await name.boundingBox())!.x, box.x + box.width, iconX])
   }
   for (const pos of positions) expect(pos).toEqual(positions[0])
 })

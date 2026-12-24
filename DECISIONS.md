@@ -12,18 +12,20 @@ A shopper is often holding a pack in one hand. Their question is whether the she
 - A shopper may open a pack just to read the comparison or try the ruler. Keep the results visible on touch devices until they tap the price. This also applies when choosing a comparison, returning from Edit and resetting a ruler change. Preserve immediate typing for desktop users.
 - Treat switching packs as a frequent shopping action. Keep **My Products** at bottom left and **Add** at bottom right so a shopper can reach either with the hand holding the phone. Settings can take the longer reach to the top right of the dial. This leaves space to spell out **My Products**. Keep branding in the tab and install icon.
 
-**Check.** At 390 × 844, open on the €1.10 example, change its price, inspect a ranking and return. The same candidate, price and peer remain in place. A backup still contains zero products.
+**Check.** At 390 × 844, open on the €1.10 example, change its price and filter Rankings to Skyr. The same candidate, trial and peer remain in place. A backup still contains zero products.
 
 ### Make the comparison an explicit choice
 
 A saved price tells the shopper where a trial started. A favorite marks a pack they often buy. Neither means they chose a second product. Comparing a pack with itself produced a false “Same cost” verdict and a price to beat even with just one product.
 
-- Choose or switch the other product only in **Rankings**. With one pack on the dial, use the available space for directly selectable peers. Its own rank belongs in the scope summary. Leaving the candidate out of the list keeps tap targets still when its price moves it up or down the ranking. Let a long list scroll independently.
+- Keep **Rankings** inline whenever another pack is available. Shoppers often try several alternatives. Switching should take the same single tap as the first choice, with no dialog to reopen. Preserve the trial, sort, filter and place in the list.
+- Explain the row action just above the choices until the shopper selects a peer. Then the named comparison and a checked row show what a tap does. Make the selection clear without relying on color, including to screen readers.
+- Count the dial product in each applicable rank but leave it out of the list. Otherwise a price change can move another pack out from under a finger. Keep the scope name and rank on one line to leave room for alternatives. On short screens let the page scroll so shoppers can see more than one choice at a time.
 - Choosing another pack makes the comparison visible as one card. Name the other product, show the saving or extra cost for equal protein and the calorie trade-off, then give the highest winning price for the whole candidate pack. Suppress the card, winning marker and directional colors whenever there is no peer.
 - Keep the two actions distinct. The verdict opens read-only details. Tapping the winning amount tries it directly for the same pair. One inset line separates those actions. Let spacing and the card tint separate the other areas.
-- With a comparison active, collapse Rankings to a summary that opens the list for switching. The card’s × ends only the comparison. Return to the inline list with the trial and favorite intact. Reserve Reset for the price.
+- End the comparison only with the card’s ×. Repeated taps on the checked row must leave the pair intact. Reserve Reset for the price.
 
-**Check.** Open a favorite on its own and drag the price. Expect a neutral dial with the original amount under the trial. Choose another pack from Rankings, try its winning price, then tap ×. The tried amount remains editable, the card and marker disappear and the saved values stay unchanged.
+**Check.** Open a favorite on its own and drag the price. Expect a neutral dial with the original amount under the trial. Choose another pack from Rankings, try its winning price, switch peers in one tap and tap ×. The tried amount remains editable, the card and marker disappear and the saved values stay unchanged.
 
 ## 2. Separate price trials, price saves and label edits
 
@@ -77,7 +79,7 @@ When a finger is on the ruler, moving the content breaks the connection between 
 - A drag from cheaper to dearer should change hue once. The dial and equals sign hold the last teal (cheaper) or raspberry (dearer) shade through the entire tie. Switch hue immediately when the opposite verdict appears. Start a fresh tie in cobalt until the first saving or higher cost. Keep the shade in memory only for the current product and reference. An unavailable comparison stays neutral.
 - For a saving or higher cost, shade the dial and arrow together using the absolute percentage difference, reaching full depth at 25%. Animate only intensity, respect reduced motion and adapt contrast on dark surfaces. The words and symbol must work without color.
 - Show rankings only for scopes with another product and the sort control only when there is a ranking. When the category contains every peer, one list answers both ranking questions. Compare membership before calculating ranks. Equal ranks in different lists never justify merging them. Missing prices or rates may replace ranks with dashes, but leave the controls and peer selection in place.
-- Use one sort selector across both scopes. Keep the target and sort controls on the dial. In the full ranking, show the candidate once with a highlight and accessible state. Identify same-name packs by weight. The favorite mark in Rankings and the peer name on the comparison card are informational.
+- Use one sort selector across both scopes. Keep the target and sort controls on the dial. Identify same-name packs by weight. The favorite mark in Rankings and the peer name on the comparison card are informational.
 - Sorting changes the order of products. Keep the Balanced index in the existing **Head to head** table, where its reference is clear. Never insert an extra row on the dial. Valid slider changes persist like the currency choice, with no second confirmation. Keep the last valid weights if all sliders reach zero. Offer Reset only away from the defaults.
 - Allow a different layout at another viewport or zoom. Within a layout, changing the price, ranking mode or connection must never move the ruler, portion row, verdict, winning price, rank controls or navigation. Keep targets at least 44 CSS px and avoid clipping values.
 - In My Products, the shopper scans aligned prices and chooses either the pack or its star. Highlight the whole row once and show keyboard focus on the specific action. Dimming the text suggests a disabled choice. Keep selects native so touch users retain the platform picker and keyboard users can navigate options without opening another sheet.

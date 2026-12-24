@@ -141,8 +141,8 @@ test('three-way results, live simulation and threshold precision', async ({ page
     [/Speisequark/, '€0.97'],
     [/ja! Skyr Natur/, '€1.18'],
   ] as const) {
-    await page.locator('.open-ranks').click()
-    await page.getByRole('dialog', { name: 'Rankings' }).getByRole('button', { name: peer }).click()
+    await page.locator('.rank-list').getByRole('button', { name: peer }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.locator('.win')).toContainText(maximum)
     await expect(price(page)).toHaveValue('1.10')
   }
@@ -199,7 +199,15 @@ test('known pack and values stay in place as the keyboard opens', async ({ page 
   await price(page).focus()
   await page.setViewportSize({ width: 390, height: 425 })
   await expect(price(page)).toBeFocused()
-  await expect(page.locator('.slab .win')).toBeInViewport({ ratio: 0.9 })
+  const win = page.locator('.slab .win')
+  await expect(win).toBeInViewport({ ratio: 0.9 })
+  // Intersection alone also passes when the bottom actions cover the winning price.
+  expect(
+    await win.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+    }),
+  ).toBe(true)
   const y = (await price(page).boundingBox())!.y
   await price(page).press('Home')
   await price(page).press('Delete')
@@ -251,7 +259,7 @@ test('live edits one key at a time preserve the exact cents and updated ranks', 
     } else {
       await expect(page.locator('.scope')).toHaveCount(2)
       await expect(page.locator('.scope strong').first()).toContainText('—')
-      await expect(page.locator('.solo-list .ranked')).toHaveCount(3)
+      await expect(page.locator('.rank-list .ranked')).toHaveCount(3)
     }
   }
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()

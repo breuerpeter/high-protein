@@ -4,9 +4,9 @@
 
 Drag the ruler on the opening example or tap the amount to type. **Add** starts the camera. Enter a barcode, switch to **Manual** or use **Search** for a name or code. Turn on **Examples only** there to explore the starter catalog. **Use label** lets you try a label without saving it.
 
-Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark saves the new price and date. To correct the label or delete the product, open **Edit** on the dial. For a different pack of the same product, choose **Add → Copy for another size** and enter its weight and price.
+Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark beside the price saves the new amount and date. To correct the label or delete the product, open **Edit** on the dial. For a different pack of the same product, choose **Add → Copy for another size** and enter its weight and price.
 
-Tap another product in **Rankings** to compare. Tap the verdict for a breakdown or the maximum pack price to try it. Open **Rankings** to switch products. Tap **×** on the comparison card to return to the list and keep your trial price. The star sets a category favorite independently.
+Tap a product in **Rankings** to compare. A check marks your selection. Tap another row to switch. Tap the verdict for a breakdown or the maximum pack price to try it. Tap **×** on the card to stop comparing and keep your trial price. The star sets a category favorite independently.
 
 Install from the browser menu and open the app online once from its icon. Before changing devices, tap the Settings gear at the top right and choose **Export backup**. Restore with **Choose backup**.
 
