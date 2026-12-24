@@ -15,7 +15,7 @@ const validPack = (p: Product) => validProtein(p) && positive(p.servings ?? p.gr
 const validEnergy = (p: Product) => validProtein(p) && p.kcal > 0 && p.kcal <= (p.servings ? 500000 : 1000)
 
 // The label's decimal representation is authoritative. Keep ratios exact until
-// after comparing, subtracting or finding the last winning currency increment.
+// after comparing, subtracting or finding the break-even currency increment.
 type Ratio = { n: bigint; d: bigint }
 
 function productOf(factors: number[]): Ratio {
@@ -88,26 +88,24 @@ export function costChangePercent(candidate: Product, reference: Product, fx = e
   return percent(gap, value(baseline))
 }
 
-export function threshold(candidate: Product, reference: Product, fx = euros, targetGrams = 25) {
+// Equal cost per gram gives a pack price independent of the selected portion.
+// Apply the one-increment tolerance only to portion verdicts and rankings.
+export function threshold(candidate: Product, reference: Product, fx = euros) {
   const step = priceStep(fx.currency)
   const parity =
     validPack(candidate) &&
     validPack(reference) &&
     priced(reference, fx, pack(candidate), [...pack(reference), step])
-  if (!parity || !positive(targetGrams)) {
-    return { max: NaN, match: null, reduction: NaN }
-  }
+  if (!parity) return { max: NaN, match: null, reduction: NaN }
   const { n, d } = parity
-  // Save one display increment per target portion. Floor only the final pack amount.
-  const portions = ratio(pack(candidate), [100, targetGrams])
-  const limit = { n: cross(parity, portions), d: d * portions.d }
-  const winning = limit.n > 0n ? limit.n / limit.d : 0n
-  const max = Number(winning) * step
-  const match = n % d === 0n ? Number(n / d) * step : null
+  const increments = n / d
+  const max = Number(increments) * step
+  if (!validPrice(max)) return { max, match: null, reduction: NaN }
+  const match = n % d === 0n ? max : null
   const offer = priced(candidate, fx, [], [step])
-  // An existing foreign price can already win between the last two whole increments.
+  // A converted price can already meet parity between two payable ticks.
   const reduction =
-    max > 0 && offer ? (cross(offer, limit) <= 0n ? 0 : difference(offer, { n: winning, d: 1n }) * step) : NaN
+    offer && cross(offer, parity) <= 0n ? 0 : difference(offer, { n: increments, d: 1n }) * step
   return { max, match, reduction }
 }
 

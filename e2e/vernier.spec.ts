@@ -96,7 +96,7 @@ test('drag, tap and keyboard step through the full cost tie without saving', asy
   await page.mouse.click(x - (rect.width * 3) / 44, y)
   await expect(amount(page)).toHaveValue('1.20')
   await expect(page.getByLabel('Rank by')).toHaveCount(1)
-  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
+  await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.getByLabel('Rank by')).toHaveCount(1)
   await expect(page.locator('.rank-list')).not.toContainText('Rank by')
@@ -121,6 +121,7 @@ test('scanning from an offer protects unsaved entries and can open a different l
   await amount(page).fill('1.99')
   for (const replace of [false, true]) {
     await action(page, 'Add product').click()
+    await action(page, 'Scan barcode').click()
     await page.getByLabel('Barcode', { exact: true }).fill('96385074')
     page.once('dialog', (d) => (replace ? d.accept() : d.dismiss()))
     await action(page, 'Use barcode').click()
@@ -129,7 +130,7 @@ test('scanning from an offer protects unsaved entries and can open a different l
   await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue('96385074')
   await expect(amount(page)).toHaveValue('')
 })
-test('a winning price stays read-only before entry, after save and during a trial', async ({ page }) => {
+test('the break-even price stays read-only before entry, after save and during a trial', async ({ page }) => {
   await page.goto('/')
   await offer(page, 'ja! Skyr Natur')
   await amount(page).fill('1.29')
@@ -139,8 +140,8 @@ test('a winning price stays read-only before entry, after save and during a tria
   // Feedback for the previous save cannot imply this new pack was also saved.
   expect(await page.locator('.save-feedback').count()).toBe(0)
   await expect(amount(page)).toHaveValue('')
-  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
-  await expect(page.locator('.verdict')).toContainText('Pay up to €1.18')
+  await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.verdict')).toContainText('Pay up to €1.20')
   await expect(page.getByRole('button', { name: /Try .*price|Try .*per pack/ })).toHaveCount(0)
   await page.locator('.answer').click()
   await expect(page.getByRole('dialog', { name: 'Head to head' })).toBeVisible()
@@ -152,7 +153,7 @@ test('a winning price stays read-only before entry, after save and during a tria
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await expect(ruler(page)).not.toHaveAttribute('aria-disabled', 'true')
   await ruler(page).press('ArrowRight')
-  await expect(page.locator('.win')).toContainText('€1.18')
+  await expect(page.locator('.win')).toContainText('€1.20')
   await page.locator('.win').click()
   await expect(amount(page)).toHaveValue('1.19')
   await action(page, 'Reset price').click()
@@ -194,8 +195,11 @@ test('opens the working example without seeding My Products, then reopens the la
   page,
 }) => {
   await page.goto('/')
-  await expect(page.locator('.price-caption')).toHaveText('Example')
-  await expect(amount(page)).toHaveAccessibleDescription('Example')
+  const hint = 'Example · Tap Add to start'
+  await expect(page.locator('.price-caption')).toHaveText(hint)
+  await expect(amount(page)).toHaveAccessibleDescription(hint)
+  await expect(action(page, 'Edit label')).toHaveCount(0)
+  await expect(action(page, 'Make preferred')).toHaveCount(0)
   await expect(amount(page)).toHaveValue('3.00')
   await expect(amount(page)).not.toBeFocused()
   await expect(page.locator('.verdict')).toHaveText('€0.38 cheaper')

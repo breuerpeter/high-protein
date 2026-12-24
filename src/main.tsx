@@ -98,7 +98,12 @@ function App() {
       !temporary &&
       !settings &&
       (!active ||
-        (!!active.base && !hasChanges(active) && !active.editing && !active.peer && !active.warning)) &&
+        (!!active.base &&
+          !hasChanges(active) &&
+          !active.editing &&
+          !active.peer &&
+          !active.peerTrial &&
+          !active.warning)) &&
       !error &&
       !conflict
     )
@@ -120,7 +125,12 @@ function App() {
   }, [])
   const { fx, notice } = useRates(
     store?.data.settings.currency ?? 'EUR',
-    [...(store?.data.products ?? []), ...trips.map((row) => row.p), draft.p]
+    [
+      ...(store?.data.products ?? []),
+      ...trips.map((row) => row.p),
+      draft.p,
+      ...(draft.peerTrial ? [draft.peerTrial] : []),
+    ]
       .filter((p) => p.priceCents)
       .map((p) => p.priceCurrency),
     online,
@@ -197,8 +207,11 @@ function App() {
       setFullLabel(false)
     }
     if (d) {
-      const id = trip.keep(d)
-      if (id && id !== selected) remember(id, true)
+      const item = trip.record(d, available.products, adding ?? d.fromScan)
+      if (item) {
+        if (item.id !== selected) remember(item.id, true)
+        if (item.peer !== d.peer) d = { ...d, peer: item.peer }
+      }
     }
     if (!conflict) setError('')
     setDraft(d)
@@ -251,19 +264,45 @@ function App() {
     }
     setMine(false)
   }
+  function openUnpriced(id: string) {
+    const row = trips.find((item) => item.p.id === id)
+    if (!row || row.p.priceCents) return
+    if (!draft.p.priceCents && hasChanges(draft) && !leave()) return
+    // A changed saved price can be used as a reference without writing it to either store.
+    const priced = !!draft.p.priceCents
+    change({
+      ...resume(row),
+      peer: priced ? draft.p.id : undefined,
+      peerTrial: priced && draft.base && draft.changed ? draft.p : draft.peerTrial,
+    })
+    setFeedback('')
+    setSelection((n) => n + 1)
+    window.scrollTo(0, 0)
+  }
   function choose(p: Product) {
     setFeedback('')
     const saved = findMatch(data, p)
     const recent = trips.find((row) => row.p.id === p.id)
+    if (p.id !== draft.p.id && !leave()) return
+    if (adding === 'search') trip.rememberSearch()
     if (p.id === draft.p.id) {
       setAdding(undefined)
       setMine(false)
       return
     }
-    if (!leave()) return
     if (saved) remember(saved.id)
     setSelection((n) => n + 1)
-    change(recent ? resume(recent) : start(saved ?? p))
+    if (recent) remember(recent.p.id, true)
+    cancelRequest()
+    setAdding(undefined)
+    const next = recent ? resume(recent) : start(saved ?? p)
+    const trial = draft.peerTrial
+    if (trial && trial.id === p.id && saved) {
+      setDraft(withTrial(saved, start(trial)))
+    } else {
+      setDraft(next)
+    }
+    if (!conflict) setError('')
     setMine(false)
     window.scrollTo(0, 0)
   }
@@ -325,7 +364,7 @@ function App() {
     setMine(false)
     const d: Draft = {
       ...start({ ...blank(), priceCurrency: data.settings.currency, barcode }, true),
-      fromScan: true,
+      fromScan: adding === 'search' ? 'search' : 'scan',
     }
     change(d)
     setSelection((n) => n + 1)
@@ -345,11 +384,14 @@ function App() {
       label: 'Details saved',
       new: 'Product saved',
     }[action]
-    trip.remove(p.id)
+    const item = trip.record(draft, available.products, adding ?? draft.fromScan, true)
     setFeedback(message)
     remember(p.id)
-    const resumed = action === 'label' ? withTrial(saved, draft) : { ...start(saved), peer: draft.peer }
-    change(resumed.changed || resumed.peer ? resumed : undefined)
+    const resumed =
+      action === 'label'
+        ? withTrial(saved, draft)
+        : { ...start(saved), peer: item?.peer ?? draft.peer, peerTrial: draft.peerTrial }
+    change(resumed.changed || resumed.peer || resumed.peerTrial ? resumed : undefined)
     window.scrollTo(0, 0)
   }
   function toggle(p: Product) {
@@ -362,6 +404,7 @@ function App() {
   function switchAdd(mode?: AddMode) {
     if (mode === adding) return
     if (mode && !adding) {
+      if (mode === 'scan' && trip.fallback) mode = trip.fallback
       beforeAdd.current = active
       setFeedback('')
     }
@@ -447,6 +490,8 @@ function App() {
             window.scrollTo(0, 0)
           }}
           switchAdd={switchAdd}
+          camera={trip.camera}
+          openUnpriced={openUnpriced}
           choose={choose}
           data={data}
           write={write}

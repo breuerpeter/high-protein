@@ -1,6 +1,6 @@
 import { comparison, enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
-import { expectUncovered } from './navigation'
+import { expectUncovered, positions } from './navigation'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -74,35 +74,23 @@ test('fixed dial layout keeps controls and verdict still across same, cheaper, d
   ]) {
     await page.setViewportSize({ width, height })
     await price(page).focus()
-    const bounds = () =>
-      page.evaluate(() =>
-        [
-          '.price-ruler',
-          '.result-unit',
-          '.answer',
-          '.slab',
-          '.win',
-          '.scoreboard',
-          '.ranked',
-          '.offer-actions',
-        ].map((selector) => {
-          const { x, y, width, height } = document.querySelector(selector)!.getBoundingClientRect()
-          return [x, y, width, height]
-        }),
-      )
-    const baseline = await bounds()
+    const baseline = await positions(page, 'outer')
+    const priced = await positions(page)
     for (const [value, text] of [
       ['0.78', '€0.21 cheaper'],
       ['1.10', '€0.05 cheaper'],
       ['1.19', 'Same cost'],
       ['1.22', 'Same cost'],
       ['1.42', '€0.11 more'],
-      ['', 'Pay up to €1.18'],
-      ['1.', 'Pay up to €1.18'],
+      ['', 'Pay up to €1.20'],
+      ['1.', 'Pay up to €1.20'],
     ]) {
       await price(page).fill(value)
       await expect(page.locator('.verdict')).toHaveText(text)
-      expect(await bounds(), width + ' ' + value).toEqual(baseline)
+      expect(await positions(page, 'outer'), width + ' ' + value).toEqual(baseline)
+      if (!text.startsWith('Pay up to')) {
+        expect(await positions(page), width + ' priced ' + value).toEqual(priced)
+      }
       if (value === '0.78') {
         const digits = (await price(page).boundingBox())!
         const save = (await page.getByRole('button', { name: /Update saved price/ }).boundingBox())!
@@ -163,12 +151,14 @@ test('one click after typing a whole price saves or resets before formatting can
   await expect(page.locator('.price-caption')).toHaveText('Saved')
 })
 
-test('the arrow, price to beat and cost ranks agree across the whole tie range', async ({ page }) => {
+test('the arrow and cost ranks track ties while pack break-even stays fixed across portions', async ({
+  page,
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await comparison(page)
   const glyph = page.locator('.verdict svg')
   const ink = () => glyph.evaluate((el) => getComputedStyle(el).color)
-  await expect(page.locator('.win')).toContainText('€1.18')
+  await expect(page.locator('.win')).toContainText('€1.20')
   await price(page).fill('0.80')
   const cheap = await ink()
   await price(page).fill('1.10')
@@ -188,7 +178,8 @@ test('the arrow, price to beat and cost ranks agree across the whole tie range',
   await price(page).fill('1.80')
   expect(await ink()).not.toBe(more)
   await page.getByLabel('Protein target').selectOption('50')
-  await expect(page.locator('.win')).toContainText('€1.19')
+  await expect(page.getByLabel('Protein target')).toHaveValue('50')
+  await expect(page.locator('.win')).toContainText('€1.20')
   await page.locator('.win').click()
   await expect(price(page)).toHaveValue('1.80')
   await price(page).fill('1.19')
@@ -218,7 +209,7 @@ test('cancelled category change preserves a selected comparison', async ({ page 
   await skyr(page)
   await action(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await page.getByRole('button', { name: /Compare against Arla Skyr Natur/ }).click()
+  await expect(page.getByRole('button', { name: /Comparing with Arla Skyr Natur/ })).toBeDisabled()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.slab')).toContainText('Arla Skyr Natur')
   await action(page, 'Edit label').click()
@@ -230,6 +221,7 @@ test('cancelled category change preserves a selected comparison', async ({ page 
 test('starring a saved product leaves a price trial intact', async ({ page }) => {
   await saveSample(page)
   await skyr(page)
+  await action(page, 'Stop comparing').click()
   await action(page, 'My Products').click()
   await action(page, 'Make preferred Arla Skyr Natur').click()
   await action(page, 'Close').click()
@@ -239,9 +231,11 @@ test('starring a saved product leaves a price trial intact', async ({ page }) =>
   await expect(page.locator('.slab')).toContainText('Arla Skyr Natur')
 })
 
-test('a winning marker between major ticks stays visible', async ({ page }) => {
+test('a break-even marker between major ticks stays visible', async ({ page }) => {
   await comparison(page)
-  const marker = page.locator('.ruler-ticks .goal')
+  await page.getByRole('button', { name: /Compare against ja! Speisequark/ }).click()
+  await expect(page.locator('.win')).toContainText('€0.99')
+  const marker = page.locator('.ruler-ticks .goal:not(.major)')
   await expect(marker).toHaveCount(1)
   const tick = (await marker.boundingBox())!
   expect(tick.width).toBeGreaterThanOrEqual(3)
@@ -255,6 +249,7 @@ test('copying a size drops the identity and keeps per-100 g corrections', async 
   await page.getByLabel('Barcode', { exact: true }).fill('96385074')
   await action(page, 'Save details').click()
   await action(page, 'Add product').click()
+  await action(page, 'Scan barcode').click()
   await action(page, 'Copy for another size').click()
   const weight = page.getByLabel('Usable grams')
   await expect(weight).toBeFocused()
@@ -295,7 +290,7 @@ test('deleting the active item never turns it into a new unsaved product', async
   await action(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
   await action(page, 'Close').click()
-  await expect(page.locator('.price-caption')).toHaveText('Example')
+  await expect(page.locator('.price-caption')).toHaveText('Example · Tap Add to start')
   await expect(action(page, 'Save product')).toHaveCount(0)
 })
 
@@ -334,7 +329,7 @@ test('delete from Edit targets the saved product and keeps an edited label on di
   page.once('dialog', (d) => d.accept())
   await remove.click()
   await expect(editor).toHaveCount(0)
-  await expect(page.locator('.price-caption')).toHaveText('Example')
+  await expect(page.locator('.price-caption')).toHaveText('Example · Tap Add to start')
   await page.reload()
   await action(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
@@ -346,7 +341,7 @@ test('declining a switch in Add keeps the unsaved offer and selected peer', asyn
   await action(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await price(page).fill('1.28')
-  await page.getByRole('button', { name: /Compare against Arla Skyr Natur/ }).click()
+  await expect(page.getByRole('button', { name: /Comparing with Arla Skyr Natur/ })).toBeDisabled()
   await action(page, 'Add product').click()
   await expect(action(page, 'Add comparison')).toHaveCount(0)
   await action(page, 'Enter manually').click()
@@ -407,6 +402,7 @@ test('Add never offers to copy an unrelated saved pack while trying another prod
   await saveSample(page)
   await skyr(page)
   await action(page, 'Add product').click()
+  await action(page, 'Scan barcode').click()
   await expect(action(page, 'Add comparison')).toHaveCount(0)
   await expect(action(page, 'Copy for another size')).toHaveCount(0)
   await action(page, 'Close').click()

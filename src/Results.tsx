@@ -25,42 +25,40 @@ import './results.css'
 
 const isExample = (p: Product) => p.id === 'bar' || p.id === 'yogurt'
 
-function Reduction({ reduction }: { reduction: number }) {
-  const { currency } = useExchange()
-  // A converted pack price can sit a fraction of a tick above the winning amount.
-  if (!Number.isFinite(reduction) || (reduction > 0 && reduction < priceStep(currency))) return null
-  return (
-    <small>
-      {reduction === 0 ? (
-        <>
-          <Check size={14} /> Already cheaper
-        </>
-      ) : (
-        money(reduction / 100, currency) + ' less to beat it.'
-      )}
-    </small>
-  )
-}
 function Limit({ p, refItem: r, target }: { p: Product; refItem: Product; target: number }) {
   const fx = useExchange()
-  const { max, match, reduction } = threshold(p, r, fx, target)
-  if (!Number.isFinite(max)) return null
+  const { max, match, reduction } = threshold(p, r, fx)
+  if (!Number.isSafeInteger(max)) return null
   return (
     <div className="result-limit-detail">
-      {match !== null && <>Matches at {moneyFromCents(match, fx.currency)}. </>}
       {max > 0 ? (
         <>
-          Cheaper at <b>{moneyFromCents(max, fx.currency)} or less</b> per {p.grams ? packSize(p) + ' ' : ''}
-          pack.
+          Break-even price · <b>{moneyFromCents(max, fx.currency)}</b> for this pack.{' '}
+          {match === null
+            ? 'Rounded down to the nearest payable price.'
+            : 'Matches the cost per gram of protein.'}
+          {delta(p, r, target, fx).cost < 0 && (
+            <small>
+              <Check size={14} /> Already cheaper
+            </small>
+          )}
+          {reduction >= priceStep(fx.currency) && (
+            <small>{money(reduction / 100, fx.currency)} less to reach break-even.</small>
+          )}
         </>
       ) : (
-        'No positive pack price wins.'
+        'No positive pack price reaches break-even.'
       )}
-      <Reduction reduction={reduction} />
     </div>
   )
 }
-function CompareTable({ p, r, data, trip }: { p: Product; r: Product; data: Data; trip: Product[] }) {
+function CompareTable({
+  p,
+  r,
+  data,
+  trip,
+  trial,
+}: Pick<Props, 'p' | 'data' | 'trip' | 'trial'> & { r: Product }) {
   const { targetGrams: t, weights: w } = data.settings
   const fx = useExchange()
   const a = metrics(p, t, w, fx),
@@ -76,9 +74,11 @@ function CompareTable({ p, r, data, trip }: { p: Product; r: Product; data: Data
         Compared with {r.name} ·{' '}
         {isExample(r)
           ? 'Example price'
-          : trip.some((t) => t.id === r.id)
-            ? 'This trip'
-            : day(r.priceConfirmedAt)}
+          : trial === r.id
+            ? 'Trial price'
+            : trip.some((t) => t.id === r.id)
+              ? 'This trip'
+              : day(r.priceConfirmedAt)}
       </small>
       <table>
         <thead>
@@ -290,15 +290,16 @@ type Props = {
   p: Product
   data: Data
   peer?: string
+  trial?: string
   setPeer: (id?: string) => void
   sortBy: (s: Sort) => void
   setTarget: (targetGrams: number) => void
   trip: Product[]
 }
 
-// Use this same explicit choice for the ruler, dial color, verdict and winning price.
+// Use this same explicit choice for the ruler, dial color, verdict and break-even price.
 export function referenceFor(data: Data, p: Product, peer?: string) {
-  return peer && peer !== p.id ? data.products.find((row) => row.id === peer) : undefined
+  return peer && peer !== p.id ? data.products.find((row) => row.id === peer && row.priceCents) : undefined
 }
 
 function Comparison({
@@ -306,8 +307,9 @@ function Comparison({
   data,
   reference: r,
   stop,
+  trial,
   trip,
-}: Pick<Props, 'p' | 'data' | 'trip'> & {
+}: Pick<Props, 'p' | 'data' | 'trip' | 'trial'> & {
   reference: Product
   stop: () => void
 }) {
@@ -315,7 +317,7 @@ function Comparison({
   const [details, showDetails] = useState(false)
   const target = data.settings.targetGrams
   const { cost, headline, detail, summary } = verdict(p, r, target, fx)
-  const { max } = threshold(p, r, fx, target)
+  const { max } = threshold(p, r, fx)
   const name = p.name === r.name && p.grams !== r.grams ? packSize(r) + ' ' + r.name : r.name
   const Icon = cost === 0 ? Equal : cost < 0 ? ArrowDownLeft : ArrowUpRight
   const limit = !Number.isFinite(max)
@@ -324,7 +326,7 @@ function Comparison({
       ? 'Outside range'
       : max > 0
         ? moneyFromCents(max, fx.currency)
-        : 'No lower price'
+        : 'Below minimum'
   const waiting = !p.priceCents && Number.isSafeInteger(max) && max > 0
   const title = waiting ? 'Pay up to ' + limit : headline
   return (
@@ -338,7 +340,7 @@ function Comparison({
         </button>
       </div>
       <button
-        className="answer"
+        className={waiting ? 'answer guide' : 'answer'}
         onClick={() => showDetails(true)}
         aria-haspopup="dialog"
         aria-label={'Head to head · ' + name + ' · ' + (waiting ? title : summary)}
@@ -352,29 +354,23 @@ function Comparison({
           {waiting ? <Flag aria-hidden /> : Number.isFinite(cost) && <Icon aria-hidden />}
           {title}
         </span>
-        <small>
-          {waiting ? (
-            <>For a lower cost per {target} g protein</>
-          ) : (
-            <>
-              Per {target} g protein{detail && ' · ' + detail}
-            </>
-          )}
-        </small>
+        {!waiting && (
+          <small>
+            Per {target} g protein{detail && ' · ' + detail}
+          </small>
+        )}
         <ChevronRight size={17} aria-hidden />
       </button>
-      <div className="win">
-        {!waiting && (
-          <>
-            <Flag size={17} aria-hidden />
-            <span>Max pack price to win</span>
-            <b>{limit}</b>
-          </>
-        )}
-      </div>
+      {!waiting && (
+        <div className="win">
+          <Flag size={17} aria-hidden />
+          <span>Break-even price</span>
+          <b>{limit}</b>
+        </div>
+      )}
       {details && (
         <Sheet title="Head to head" close={() => showDetails(false)}>
-          <CompareTable p={p} r={r} data={data} trip={trip} />
+          <CompareTable trial={trial} p={p} r={r} data={data} trip={trip} />
           <Limit p={p} refItem={r} target={target} />
         </Sheet>
       )}
@@ -390,8 +386,9 @@ function RankingRows({
   data,
   peer,
   choose,
+  trial,
   trip,
-}: Pick<Props, 'p' | 'data' | 'peer' | 'trip'> & {
+}: Pick<Props, 'p' | 'data' | 'peer' | 'trip' | 'trial'> & {
   rows: RankRow[]
   choose: (id: string) => void
 }) {
@@ -409,12 +406,16 @@ function RankingRows({
     if (row.id === p.id) return null
     const selected = row.id === peer
     const amount = metric(row, data.settings, fx)
-    const pack = packLabel(row, fx, true)
+    const pack = row.priceCents ? packLabel(row, fx, true) : 'No price'
     const favorite = preferred(data, row)
-    const description = [n ? 'Rank ' + n : '', 'Pack price ' + pack, favorite ? 'Favorite' : '']
+    const description = [
+      n ? 'Rank ' + n : '',
+      row.priceCents ? 'Pack price ' + pack : pack,
+      favorite ? 'Favorite' : '',
+    ]
       .filter(Boolean)
       .join(' · ')
-    const label = selected ? 'Comparing with ' : 'Compare against '
+    const label = !row.priceCents ? 'Enter price for ' : selected ? 'Comparing with ' : 'Compare against '
     return (
       <Item key={row.id} asChild variant={selected ? 'muted' : 'default'}>
         <button
@@ -436,7 +437,7 @@ function RankingRows({
             </span>
             <small>
               {packSize(row)} · {pack}
-              {trip.some((item) => item.id === row.id) ? ' · This trip' : ''}
+              {row.id === trial ? ' · Trial' : trip.some((item) => item.id === row.id) ? ' · This trip' : ''}
             </small>
           </span>
           <span className="amount">
@@ -455,8 +456,9 @@ function Rankings({
   peer,
   setPeer,
   sortBy,
+  trial,
   trip,
-}: Pick<Props, 'p' | 'data' | 'peer' | 'setPeer' | 'sortBy' | 'trip'>) {
+}: Pick<Props, 'p' | 'data' | 'peer' | 'setPeer' | 'sortBy' | 'trip' | 'trial'>) {
   const fx = useExchange()
   const { sort, weights, targetGrams: t } = data.settings
   const [inCategory, filter] = useState(false)
@@ -522,13 +524,21 @@ function Rankings({
         role="group"
         aria-label="Select a product to compare"
       >
-        <RankingRows trip={trip} rows={current.rows} p={p} data={data} peer={peer} choose={setPeer} />
+        <RankingRows
+          trial={trial}
+          trip={trip}
+          rows={current.rows}
+          p={p}
+          data={data}
+          peer={peer}
+          choose={setPeer}
+        />
       </div>
     </section>
   )
 }
 
-export default function Results({ p, data, peer, setPeer, sortBy, setTarget, trip }: Props) {
+export default function Results({ p, data, peer, setPeer, sortBy, setTarget, trip, trial }: Props) {
   const [facts, showFacts] = useState(false)
   const fx = useExchange()
   const { targetGrams: t, weights } = data.settings
@@ -559,7 +569,16 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
           </span>
         </button>
       </div>
-      {reference && <Comparison p={p} data={data} reference={reference} stop={() => setPeer()} trip={trip} />}
+      {reference && (
+        <Comparison
+          trial={trial}
+          p={p}
+          data={data}
+          reference={reference}
+          stop={() => setPeer()}
+          trip={trip}
+        />
+      )}
       {!data.products.some((row) => row.id !== p.id) && (
         <div className="solo-insight">
           <div className="pack-pair" aria-hidden="true">
@@ -571,15 +590,18 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
           </div>
           <strong>{decimalText(+m.packProtein.toFixed(2))} g protein in this pack</strong>
           <p>
-            Use <b>Add</b> to compare another pack.
-            <br />
-            {trip.some((item) => item.id === p.id)
-              ? 'We’ll keep this one for this trip.'
-              : 'This one is saved in My Products.'}
+            {p.priceCents ? (
+              <>
+                Tap <b>Add</b> for the second pack. No need to save.
+              </>
+            ) : (
+              'Enter the shelf price, then add another pack.'
+            )}
           </p>
         </div>
       )}
       <Rankings
+        trial={trial}
         trip={trip}
         key={p.id}
         p={p}

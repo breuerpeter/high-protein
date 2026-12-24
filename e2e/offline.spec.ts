@@ -243,7 +243,7 @@ test('opening another copy leaves the first tab and its active comparison on the
     await saveLabel(page)
     await enterPack(page, 'Arla Skyr Natur')
     await field(page, 'Offer price').fill('1.10')
-    await page.getByRole('button', { name: /Compare against Local Skyr/ }).click()
+    await expect(page.getByRole('button', { name: /Comparing with Local Skyr/, pressed: true })).toBeVisible()
     await page.getByRole('button', { name: /Head to head/ }).click()
     await expect(page.getByRole('dialog', { name: 'Head to head' })).toBeVisible()
     deploy('valid')

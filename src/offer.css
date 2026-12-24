@@ -329,6 +329,10 @@
   padding-inline: 8px;
   font-size: 14px;
 }
+.offer-actions .library:first-child:nth-last-child(2) {
+  flex-grow: 0;
+  padding-inline: 16px;
+}
 .offer-actions .library svg {
   width: 19px;
   height: 19px;
@@ -649,7 +653,7 @@ dialog:has(.add-panel[data-mode='search']) {
     height: var(--action-height);
   }
 }
-/* Leave room for the winning price when the keyboard shortens the viewport. */
+/* Leave room for the break-even price when the keyboard shortens the viewport. */
 @media (max-width: 899px) and (min-height: 551px) {
   .offer-actions {
     position: sticky;

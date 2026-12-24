@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { movePrice, tickOffset } from './ruler'
 
 describe('offer price ruler', () => {
-  it('moves from the 450 g Skyr price to its last winning cent and one beyond', () => {
+  it('moves from the 450 g Skyr price to its break-even tick and one beyond', () => {
     // At 396 px wide, each of the 44 intervals covers nine CSS pixels.
     expect(movePrice(110, tickOffset(90, 396), 'EUR')).toBe(120)
     expect(movePrice(110, tickOffset(99, 396), 'EUR')).toBe(121)

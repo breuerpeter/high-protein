@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { positions } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -43,27 +44,18 @@ test('compares two scans without saving, keeps the price blank and the layout st
   await expect(page.locator('.metrics')).toContainText('€1.50')
   await scan(page, theBar)
   await expect(page.locator('.ranked')).toHaveCount(1)
-  await page.locator('.ranked').click()
-  await expect(page.locator('.verdict')).toContainText('Pay up to €1.19')
+  await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
+  // The bar provides 20 g vs. 50 g in the €3 tub. Break-even is €3 × 20 / 50.
+  await expect(page.locator('.answer')).toHaveText('Pay up to €1.20')
+  await expect(page.locator('.answer small,.win')).toHaveCount(0)
   await expect(price(page)).toHaveValue('')
   await page.locator('.answer').click()
-  await expect(page.getByRole('dialog')).toContainText('€1.19')
+  await expect(page.getByRole('dialog')).toContainText('€1.20')
   await button(page, 'Close').click()
   await expect(price(page)).toHaveValue('')
   await expect(page.getByRole('button', { name: /Try .*price|Try .*per pack/ })).toHaveCount(0)
   await expect(page.locator('.metrics')).not.toContainText('kcal')
   await page.evaluate(() => document.fonts.ready)
-  const geometry = () =>
-    page
-      .locator(
-        '.price-box,.price-caption,.price-ruler,.result-unit,.slab,.verdict,.answer small,.scoreboard,.ranked,.offer-actions',
-      )
-      .evaluateAll((nodes) =>
-        nodes.map((el) => {
-          const { top, height } = el.getBoundingClientRect()
-          return [el.className, top, height]
-        }),
-      )
   for (const [width, height] of [
     [320, 680],
     [390, 844],
@@ -72,7 +64,10 @@ test('compares two scans without saving, keeps the price blank and the layout st
   ]) {
     await page.setViewportSize({ width, height })
     await price(page).fill('')
-    const baseline = await geometry()
+    const baseline = await positions(page, 'outer')
+    const unpriced = (await page.locator('.answer').boundingBox())!
+    const verdict = (await page.locator('.verdict').boundingBox())!
+    expect(Math.abs(verdict.y + verdict.height / 2 - unpriced.y - unpriced.height / 2)).toBeLessThan(4)
     for (const [value, result] of [
       ['1.', 'Pay up to'],
       ['1.19', 'cheaper'],
@@ -83,13 +78,19 @@ test('compares two scans without saving, keeps the price blank and the layout st
     ]) {
       await price(page).fill(value)
       await expect(page.locator('.verdict')).toContainText(result)
-      expect(await geometry(), width + ' at ' + value).toEqual(baseline)
+      expect(await positions(page, 'outer'), width + ' at ' + value).toEqual(baseline)
+      if (value === '1.20') {
+        const last = (await page.locator('.win').boundingBox())!
+        expect(last.y + last.height).toBeCloseTo(unpriced.y + unpriced.height, 1)
+      }
     }
   }
   await price(page).fill('1.20')
   await page.getByRole('slider').press('ArrowLeft')
   await expect(price(page)).toHaveValue('1.19')
   await expect(page.locator('.verdict')).toContainText('cheaper')
+  await expect(page.locator('.win')).toContainText('Break-even price')
+  await expect(page.locator('.win')).toContainText('€1.20')
   await page.locator('.win').click()
   await expect(price(page)).toHaveValue('1.19')
   expect(dialogs).toEqual([])
@@ -140,7 +141,7 @@ test('cancelling a full label leaves a temporary comparison intact', async ({ pa
   await scan(page, yogurt)
   await price(page).fill('3.00')
   await scan(page, theBar)
-  await page.locator('.ranked').click()
+  await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
   await price(page).fill('1.19')
   await button(page, 'Add product').click()
   await button(page, 'Enter manually').click()

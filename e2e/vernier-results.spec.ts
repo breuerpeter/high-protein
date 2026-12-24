@@ -1,4 +1,5 @@
 import { comparison, enterPack } from './labels'
+import { positions, startNextTrip } from './navigation'
 import { expect, test, type Page } from '@playwright/test'
 
 test('Rankings stay inline with two full rows while comparing and a hint only before selection', async ({
@@ -68,10 +69,12 @@ test('switching ranking criteria keeps the dial still and leaves the index in He
     const baseline = await positions(page)
     const target = page.getByLabel('Protein target')
     await target.selectOption('50')
-    await expect(page.locator('.win')).toContainText('€1.19')
+    await expect(target).toHaveValue('50')
+    await expect(page.locator('.win')).toContainText('€1.20')
     expect(await positions(page), width + ' at 50 g').toEqual(baseline)
     await target.selectOption('25')
-    await expect(page.locator('.win')).toContainText('€1.18')
+    await expect(target).toHaveValue('25')
+    await expect(page.locator('.win')).toContainText('€1.20')
     for (const criterion of ['balanced', 'calories', 'cost']) {
       await sort.selectOption(criterion)
       await expect(sort).toHaveValue(criterion)
@@ -85,18 +88,6 @@ test('switching ranking criteria keeps the dial still and leaves the index in He
 })
 
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
-function positions(page: Page) {
-  return page
-    .locator(
-      '.price-ruler, .result-unit, .slab, .answer, .verdict, .answer small, .win, .scoreboard, .scoreboard .picker, .segments, .scope, .rank-list, .ranked, .offer-actions',
-    )
-    .evaluateAll((elements) =>
-      elements.map((el) => {
-        const { x, y, width, height } = el.getBoundingClientRect()
-        return [x, y, width, height]
-      }),
-    )
-}
 
 test('switching peers takes one tap and opens details only on a verdict tap', async ({ page }) => {
   await comparison(page)
@@ -111,7 +102,7 @@ test('switching peers takes one tap and opens details only on a verdict tap', as
   await expect(sheet).toHaveCount(0)
   await expect(price(page)).toHaveValue('1.10')
   await expect(page.locator('.slab')).toContainText('Speisequark')
-  await expect(page.locator('.win')).toContainText('€0.97')
+  await expect(page.locator('.win')).toContainText('€0.99')
   await expect(
     page.getByRole('button', {
       name: /Comparing with ja! Speisequark/,
@@ -154,17 +145,17 @@ test('only meaningful controls appear with no products, a saved price or a peer 
   const ranks = results.locator('.scope')
   await expect(ranks).toHaveCount(0)
   await expect(results.locator('.ranked')).toHaveCount(1)
-  await page.getByRole('button', { name: /Compare against Arla Skyr Natur/ }).click()
+  await expect(page.getByRole('button', { name: /Comparing with Arla Skyr Natur/ })).toBeDisabled()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(results.locator('.slab')).toContainText('Arla Skyr Natur')
-  // 59 g in this pack. Pay at most 59 × (€1.10 / 49.5 − €0.01 / 25) = €1.2875...
-  await expect(results.locator('.verdict')).toHaveText('Pay up to €1.28')
-  await expect(results.locator('.win')).toBeEmpty()
-  const oneScope = await positions(page)
+  // 59 g in this pack. The full pack breaks even at €1.10 × 59 / 49.5 = €1.3111…
+  await expect(results.locator('.verdict')).toHaveText('Pay up to €1.31')
+  await expect(results.locator('.win')).toHaveCount(0)
+  const oneScope = await positions(page, 'outer')
   await price(page).fill('1.19')
-  expect(await positions(page)).toEqual(oneScope)
+  expect(await positions(page, 'outer')).toEqual(oneScope)
   await expect(results.locator('.ranked')).toHaveAccessibleDescription(/Rank 2/)
-  await expect(results.locator('.win')).toContainText('€1.28')
+  await expect(results.locator('.win')).toContainText('€1.31')
   await expect(results.getByLabel('Rank by')).toHaveValue('cost')
 })
 
@@ -179,7 +170,7 @@ test('unavailable prices preserve both scopes, the valid threshold and a still d
     [1440, 900],
   ]) {
     await page.setViewportSize({ width, height })
-    const baseline = await positions(page)
+    const baseline = await positions(page, 'outer')
     const labels = () =>
       page.locator('.metrics span').evaluateAll((elements) =>
         elements.map((el) => {
@@ -199,12 +190,12 @@ test('unavailable prices preserve both scopes, the valid threshold and a still d
       ['1.10', '€0.56'],
     ]) {
       await price(page).fill(amount)
-      await expect(page.locator(cost === '—' ? '.verdict' : '.win')).toContainText('€1.18')
+      await expect(page.locator(cost === '—' ? '.verdict' : '.win')).toContainText('€1.20')
       await expect(page.locator('.metrics strong')).toHaveText(cost)
       if (cost === '—') {
         await expect(page.locator('.scope strong')).toHaveText(['—', '—'])
       }
-      expect(await positions(page), width + ' ' + amount).toEqual(baseline)
+      expect(await positions(page, 'outer'), width + ' ' + amount).toEqual(baseline)
       expect(await labels(), width + ' ' + amount).toEqual(labelPositions)
     }
   }
@@ -297,11 +288,13 @@ async function saveSample(page: Page) {
   await expect(page.locator('.price-caption')).toHaveText('Saved')
 }
 
-test('neither a favorite nor a saved price starts a comparison, and stopping keeps the trial', async ({
+test('an earlier trip’s saved favorite does not start a comparison, and stopping keeps the trial', async ({
   page,
 }) => {
   await saveSample(page)
   await click(page, 'Make preferred')
+  await expect(page.getByRole('button', { name: 'Unset preferred', exact: true })).toBeVisible()
+  await startNextTrip(page)
   await expect(page.locator('.slab,.goal,.win,.scoreboard')).toHaveCount(0)
   await enterPack(page, 'ja! Skyr Natur')
   await price(page).fill('0.78')
@@ -374,15 +367,13 @@ test('two sizes with the same name identify the comparison pack on the dial', as
   await page.setViewportSize({ width: 320, height: 680 })
   await saveSample(page)
   await click(page, 'Add product')
+  await click(page, 'Scan barcode')
   await page.getByRole('button', { name: /Copy .*size/ }).click()
   await page.getByLabel('Usable grams').fill('900')
   await price(page).fill('2.20')
   await click(page, 'Save product')
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await page
-    .locator('.rank-list')
-    .getByRole('button', { name: /Arla Skyr Natur.*450 g/ })
-    .click()
+  await expect(page.getByRole('button', { name: /Comparing with Arla Skyr Natur.*450 g/ })).toBeDisabled()
   const reference = page.locator('.slab')
   await expect(reference).toContainText('450 g')
   await expect(reference).toHaveAccessibleName(/450 g/)

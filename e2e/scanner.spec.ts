@@ -92,11 +92,17 @@ test('switching from Add to search or manual entry releases the active camera', 
     await expect.poll(() => trackState(page)).toBe('ended')
     if (name === 'Enter manually') {
       await expect(page.getByLabel('Protein on the label', { exact: true })).toBeVisible()
+      await page.getByLabel('Protein (g)', { exact: true }).fill('20')
+      await page.getByRole('button', { name: 'Use label' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(0)
     } else {
       await expect(page.getByRole('searchbox')).toBeVisible()
       await page.getByRole('button', { name: 'Close', exact: true }).click()
     }
   }
+  // With a working camera, completing a manual label should still leave Scan as the default.
+  await scan(page)
+  await expect.poll(() => trackState(page)).toBe('live')
 })
 
 test('one unknown scan releases the camera, looks up the code once and focuses price', async ({ page }) => {

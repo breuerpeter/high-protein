@@ -275,6 +275,7 @@ test('manual entry checks bounds, creates a category and distinguishes a multipa
   await expect(page.getByRole('button', { name: 'Save details' })).toBeEnabled()
   await click(page, 'Close')
   await click(page, 'Add product')
+  await click(page, 'Scan barcode')
   await click(page, 'Copy for another size')
   await expect(input(page, 'Usable grams')).toBeFocused()
   await expect(input(page, 'Usable grams')).toHaveValue('')
@@ -318,7 +319,9 @@ test('filters stay local to My Products and a selected peer survives price edits
   const comparison = page.locator('.slab')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.locator('.answer').click()
-  await expect(page.getByRole('dialog', { name: 'Head to head' })).toContainText('€0.13 less to beat it.')
+  await expect(page.getByRole('dialog', { name: 'Head to head' })).toContainText(
+    '€0.11 less to reach break-even.',
+  )
   await click(page, 'Close')
   await price(page).fill('0.99')
   await expect(comparison).toContainText('Speisequark')
@@ -342,7 +345,7 @@ test('filters stay local to My Products and a selected peer survives price edits
   await expect(page.locator('.metrics')).toContainText('€1.00')
   await expect(page.locator('.metrics')).toContainText('286')
   await expect(page.locator('.metrics')).toContainText('455')
-  await expect(comparison).toContainText('€1.19')
+  await expect(comparison).toContainText('€1.20')
   await expect(page.getByText('1 of 4')).toBeVisible()
   await click(page, 'Make preferred')
   await expect(page.getByRole('button', { name: 'Unset preferred', exact: true })).toBeVisible()
@@ -384,7 +387,7 @@ test('custom balanced weights reject all zero, affect only the index and persist
   await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1.10')
   await input(page, 'Rank by').selectOption('balanced')
-  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
+  await expect(page.getByRole('button', { name: /Comparing with ja! Skyr Natur/ })).toBeDisabled()
   const comparison = page.locator('.slab')
   const index = page.getByRole('row', { name: /Balanced index/ }).locator('td')
   await page.getByRole('button', { name: /Head to head/ }).click()
@@ -405,7 +408,7 @@ test('custom balanced weights reject all zero, affect only the index and persist
   await expect(index).toHaveText(['109.5', '100.0'])
   await click(page, 'Close')
   await expect(page.locator('.answer')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
-  await expect(comparison).toContainText('€1.18')
+  await expect(comparison).toContainText('€1.20')
   await page.reload()
   expect((await exportBackup(page)).settings).toMatchObject({
     sort: 'balanced',

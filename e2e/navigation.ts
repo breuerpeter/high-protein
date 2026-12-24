@@ -1,5 +1,11 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
+// A reload within 24 hours continues the same shopping trip.
+export async function startNextTrip(page: Page) {
+  await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000))
+  await page.reload()
+}
+
 export async function openSearch(page: Page) {
   await page.getByRole('button', { name: 'Add product', exact: true }).click()
   const add = page.getByRole('dialog', { name: 'Add product', exact: true })
@@ -11,6 +17,22 @@ export async function discard(page: Page) {
   await page.getByRole('button', { name: 'Edit label', exact: true }).click()
   await page.getByRole('button', { name: 'Discard offer', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
+}
+
+// With a blank price one centered amount spans the regular verdict and break-even rows.
+// Measure the surrounding card and controls across that change, and every row while priced.
+export function positions(page: Page, scope: 'outer' | 'all' = 'all') {
+  const regions =
+    '.price-box, .price-caption, .price-ruler, .result-unit, .slab, .against, .scoreboard, .scoreboard .picker, .segments, .scope, .rank-list, .ranked, .offer-actions'
+  const details = scope === 'all' ? ', .answer, .verdict, .answer small, .win' : ''
+  return page.locator(regions + details).evaluateAll((elements) =>
+    elements.map((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect()
+      // "Saved" and "From …" hug their text, but must keep the same center and height.
+      if (el.matches('.price-caption')) return [Math.round(2 * x + width) / 2, y, height]
+      return [x, y, width, height]
+    }),
+  )
 }
 
 // An element can intersect the viewport while a sticky header or footer still covers it.

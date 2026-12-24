@@ -25,9 +25,9 @@ async function localReader() {
   return new BrowserMultiFormatOneDReader(new Map([[DecodeHintType.POSSIBLE_FORMATS, formats]]))
 }
 
-type Props = { onCode(code: string): void; onClose(): void }
+type Props = { onCamera(available: boolean): void; onCode(code: string): void; onClose(): void }
 
-export default function Scanner({ onCode, onClose }: Props) {
+export default function Scanner({ onCode, onClose, onCamera }: Props) {
   const video = useRef<HTMLVideoElement>(null)
   const [code, setCode] = useState('')
   const [error, setError] = useState(false)
@@ -47,6 +47,7 @@ export default function Scanner({ onCode, onClose }: Props) {
     else onCode(value)
   }
 
+  const camera = useEffectEvent(onCamera)
   const scanned = useEffectEvent(finish)
   useEffect(() => {
     const screen = video.current!
@@ -77,6 +78,8 @@ export default function Scanner({ onCode, onClose }: Props) {
       if (cancelled) return teardown()
       screen.srcObject = stream
       await screen.play()
+      if (cancelled) return
+      camera(true)
       let detector = await nativeDetector().catch(() => undefined)
       let reader: Awaited<ReturnType<typeof localReader>> | undefined
       async function frame() {
@@ -107,6 +110,7 @@ export default function Scanner({ onCode, onClose }: Props) {
     function fail() {
       if (cancelled) return
       teardown()
+      camera(false)
       setUnavailable(true)
     }
     document.addEventListener('visibilitychange', background)

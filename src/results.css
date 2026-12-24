@@ -89,8 +89,10 @@
   font-weight: 670;
 }
 
-/* Only the two distinct actions within the comparison need a rule. */
+/* The unpriced guide occupies the same space as verdict and break-even row together. */
 .slab {
+  --limit-height: 44px;
+  --answer-height: clamp(70px, 8svh, 80px);
   --mark: var(--near, var(--primary));
   border-radius: 20px;
   padding: 2px 16px 0;
@@ -147,8 +149,11 @@
   text-align: left;
   width: 100%;
   gap: 3px;
-  height: clamp(70px, 8svh, 80px);
+  height: var(--answer-height);
   padding: 0 17px 6px 0;
+}
+.answer.guide {
+  height: calc(var(--answer-height) + var(--limit-height));
 }
 .answer > svg {
   position: absolute;
@@ -192,11 +197,11 @@
 .win {
   display: flex;
   align-items: center;
-  height: 44px;
+  height: var(--limit-height);
   width: 100%;
   font-size: clamp(13px, 3.8vw, 16px);
   font-weight: 540;
-  min-height: 44px;
+  min-height: var(--limit-height);
   text-align: left;
   gap: 8px;
   letter-spacing: -0.026em;
@@ -211,9 +216,6 @@
   color: var(--ink);
   font-weight: 655;
   text-align: right;
-}
-.win:empty {
-  border-color: transparent;
 }
 @media (max-width: 365px) {
   .against {
@@ -436,6 +438,9 @@
   font-weight: 650;
 }
 .solo-insight p {
+  width: min(100%, 245px);
+  min-height: 3.1em;
+  text-wrap: balance;
   font-size: 15px;
   line-height: 1.55;
   margin: 0;

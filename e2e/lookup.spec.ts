@@ -311,6 +311,7 @@ test('a successful lookup returning the original pack weight keeps the copy open
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await button(page, 'Add product').click()
+  await button(page, 'Scan barcode').click()
   await button(page, 'Copy for another size').click()
   await field(page, 'Offer price').fill('2.20')
   await field(page, 'Barcode').fill(code)

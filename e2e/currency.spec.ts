@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
+import { openSearch, positions, startNextTrip } from './navigation'
 import { readFile } from 'node:fs/promises'
 
 const feed = 'https://api.frankfurter.dev/v2/providers/ecb/rates'
@@ -38,6 +38,9 @@ async function saveEuro(page: Page) {
   await price(page).fill('1.29')
   await button(page, 'Make preferred').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
+  // Simulate shopping with an existing collection and manual peer selection.
+  await startNextTrip(page)
+  await expect(page.locator('.dial h1')).toHaveText('ja! Skyr Natur')
 }
 test('switches price entry and comparisons while retaining originals after reload and offline', async ({
   page,
@@ -67,10 +70,11 @@ test('switches price entry and comparisons while retaining originals after reloa
   await price(page).fill('1,25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
-  await expect(page.locator('.win')).toContainText('$1.48')
+  await expect(page.locator('.win')).toContainText('$1.50')
   await expect(page.locator('.slab')).toContainText('$0.13 cheaper')
   await page.locator('.answer').click()
-  await expect(page.getByRole('dialog')).toContainText('Cheaper at $1.48')
+  await expect(page.getByRole('dialog')).toContainText('Break-even price')
+  await expect(page.getByRole('dialog')).toContainText('$1.50')
   await expect(page.getByRole('dialog')).toContainText('$1.61 (€1.29)')
   await expect(page.getByRole('dialog')).not.toContainText('≈')
   await button(page, 'Close').click()
@@ -116,13 +120,7 @@ test('a provider outage keeps unconvertible products available and local entry u
   await expect(page.locator('.ranked')).toContainText('—')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await expect(page.locator('.verdict')).toHaveText('Cost unavailable')
-  const positions = () =>
-    page
-      .locator('.price-ruler,.result-unit,.answer,.win,.scoreboard,.ranked,.offer-actions')
-      .evaluateAll((nodes) =>
-        nodes.map((el) => [el.getBoundingClientRect().y, el.getBoundingClientRect().height]),
-      )
-  const before = await positions()
+  const before = await positions(page)
   await page.getByLabel('Rank by').selectOption('calories')
   await expect(page.locator('.ranked')).toHaveAccessibleDescription(/Rank 2/)
   await page.unroute(feed)
@@ -132,7 +130,7 @@ test('a provider outage keeps unconvertible products available and local entry u
   await expect(page.getByRole('dialog')).toContainText('ECB rates · 29 Feb 2024')
   await button(page, 'Close').click()
   await expect(page.locator('.slab')).toContainText('$0.13 cheaper')
-  expect(await positions()).toEqual(before)
+  expect(await positions(page)).toEqual(before)
   await expect(price(page)).toHaveValue('1.25')
 })
 
@@ -147,7 +145,7 @@ test('whole yen pricing and changing settings during an unsaved offer preserve t
   await expect(button(page, 'Save product')).toHaveCount(0)
   await price(page).fill('150')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
-  await expect(page.locator('.win')).toContainText('¥178')
+  await expect(page.locator('.win')).toContainText('¥180')
   await switchTo(page, 'EUR')
   await expect(price(page)).toHaveValue('1.00')
   await expect(page.locator('.price-caption')).toHaveText('This trip · Entered ¥150')
@@ -242,21 +240,12 @@ test('clearing and changing a converted offer keeps long saved captions and cost
   await expect(price(page)).toHaveValue('1135750.00')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await page.evaluate(() => document.fonts.ready)
-  const geometry = () =>
-    page
-      .locator('.price-caption,.price-ruler,.result-unit,.answer,.win,.scoreboard,.ranked,.offer-actions')
-      .evaluateAll((nodes) =>
-        nodes.map((el) => {
-          const { y, height } = el.getBoundingClientRect()
-          return [el.className, y, height]
-        }),
-      )
   for (const width of [320, 375, 390, 900]) {
     await page.setViewportSize({ width, height: 640 })
-    const initial = await geometry()
+    const initial = await positions(page, 'outer')
     for (const amount of ['', '1.', '999999999', '1135750.00']) {
       await price(page).fill(amount)
-      expect.soft(await geometry(), width + ' at ' + amount).toEqual(initial)
+      expect.soft(await positions(page, 'outer'), width + ' at ' + amount).toEqual(initial)
     }
     await button(page, 'Reset price').click()
   }

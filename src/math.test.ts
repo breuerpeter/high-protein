@@ -109,7 +109,8 @@ describe('opening collection, unmodified starter data', () => {
         )
       }
     }
-    expect(saved.map((p) => threshold(candidate, p).max)).toEqual([118, 254, 97])
+    // At 49.5 g per pack, compare with 53 g for €1.29, 38.4 g for €1.99 and 59 g for €1.19.
+    expect(saved.map((p) => threshold(candidate, p).max)).toEqual([120, 256, 99])
   })
 
   it('computes absolute and percentage differences before rounding', () => {
@@ -132,7 +133,7 @@ describe('opening collection, unmodified starter data', () => {
     expect(rows[0]).toEqual({ product: sale, rank: 1 })
     expect(usual.priceCents).toBe(129)
     expect(delta(sale, usual, 25).cost).toBeCloseTo((-0.3 * 25) / 53)
-    expect(threshold(sale, usual)).toMatchObject({ match: 129, max: 126, reduction: 0 })
+    expect(threshold(sale, usual)).toMatchObject({ match: 129, max: 129, reduction: 0 })
   })
 
   it('checks a different category with no saved category peer', () => {
@@ -148,7 +149,7 @@ describe('opening collection, unmodified starter data', () => {
       const rows = rank(refs, item, 'cost', weights)
       expect(rows).toHaveLength(4)
       expect(rows.find((row) => row.product.id === item.id)?.rank).toBe(position)
-      expect(refs.map((p) => threshold(item, p).max)).toEqual([1915, 1581, 3904])
+      expect(refs.map((p) => threshold(item, p).max)).toEqual([1947, 1613, 3936])
     }
   })
 })
@@ -228,7 +229,7 @@ describe('normalization and balanced ranking', () => {
     expect(rank(saved, blank, 'calories', weights)).toHaveLength(4)
     expect(rank(saved, blank, 'cost', weights)).toHaveLength(3)
     expect(metrics(blank, 25, { price: 0, calories: 1, quality: 0 }).utility).toBe(m.y)
-    expect(threshold(blank, usual)).toMatchObject({ max: 118, match: null, reduction: NaN })
+    expect(threshold(blank, usual)).toMatchObject({ max: 120, match: null, reduction: NaN })
     expect(verdict(blank, usual, 25).summary).toBe('Enter a price · 10 fewer kcal')
     for (const kcal of [0, -1, 1001, NaN, Infinity]) {
       expect(calculate({ ...arla, kcal }).calories).toBeNaN()
@@ -247,11 +248,12 @@ describe('normalization and balanced ranking', () => {
 })
 
 describe('parity, exact ties and competition ranking', () => {
-  it('distinguishes a match, a win, and a required reduction', () => {
-    expect(threshold(offer(118), usual)).toMatchObject({ max: 118, match: null, reduction: 0 })
-    expect(threshold(offer(121), usual)).toMatchObject({ max: 118, match: null, reduction: 3 })
-    expect(threshold(offer(110), quark).reduction).toBe(13)
-    expect(threshold(usual, usual)).toMatchObject({ max: 126, match: 129, reduction: 3 })
+  it('rounds break-even down to a payable price and keeps portion verdicts independent', () => {
+    // Exact parity is 129 × 49.5 / 53 = 120.481… cents. At 25 g, €1.20 and €1.21 both tie.
+    expect(threshold(offer(120), usual)).toMatchObject({ max: 120, match: null, reduction: 0 })
+    expect(threshold(offer(121), usual)).toMatchObject({ max: 120, match: null, reduction: 1 })
+    expect(threshold(offer(110), quark).reduction).toBe(11)
+    expect(threshold(usual, usual)).toMatchObject({ max: 129, match: 129, reduction: 0 })
     expect(delta(offer(118), usual, 25).cost).toBeLessThanOrEqual(-0.01)
     expect(delta(offer(123), usual, 25).cost).toBeGreaterThanOrEqual(0.01)
     expect(threshold(offer(99), { ...usual, priceCents: 1 })).toMatchObject({
@@ -259,6 +261,24 @@ describe('parity, exact ties and competition ranking', () => {
       match: null,
       reduction: NaN,
     })
+  })
+
+  it('matches €1.50 for 20 g at €3.75 for 50 g, even as the one-cent verdict changes', () => {
+    const bar = { ...usual, grams: 50, protein: 40, priceCents: 150 }
+    const tub = { ...arla, grams: 500, protein: 10, priceCents: 374 }
+    expect(threshold(tub, bar)).toEqual({ max: 375, match: 375, reduction: 0 })
+    expect(delta(tub, bar, 25).cost).toBe(0)
+    expect(delta(tub, bar, 50).cost).toBe(-0.01)
+    expect(delta({ ...tub, priceCents: 375 }, bar, 50).cost).toBe(0)
+    expect(threshold({ ...tub, priceCents: 376 }, bar)).toEqual({ max: 375, match: 375, reduction: 1 })
+  })
+
+  it('never claims an exact payable match outside the safe price range', () => {
+    const high = { ...usual, priceCents: Number.MAX_SAFE_INTEGER }
+    const result = threshold({ ...usual, grams: 1000 }, high)
+    expect(result.max).toBeGreaterThan(Number.MAX_SAFE_INTEGER)
+    expect(result.match).toBeNull()
+    expect(result.reduction).toBeNaN()
   })
 
   it('ties €1.19–€1.22 at 25 g and recomputes when the portion changes', () => {
@@ -271,7 +291,7 @@ describe('parity, exact ties and competition ranking', () => {
       expect(rank([usual], item, 'cost', weights).map((row) => row.rank)).toEqual([1, 1])
     }
     const item = offer(119)
-    expect(threshold(item, usual, euros, 50).max).toBe(119)
+    expect(threshold(item, usual, euros).max).toBe(120)
     expect(costChangePercent(item, usual, euros, 50)).toBeLessThan(0)
     expect(rank([usual], item, 'cost', weights, euros, 50).map((row) => row.rank)).toEqual([1, 2])
     expect(verdict(item, usual, 50).summary).toContain('€0.01 cheaper')
@@ -289,7 +309,7 @@ describe('parity, exact ties and competition ranking', () => {
       { product: third, rank: 2 },
     ])
     const fullCent = item('d', 510)
-    expect(threshold(first, fullCent)).toEqual({ max: 500, match: 510, reduction: 0 })
+    expect(threshold(first, fullCent)).toEqual({ max: 510, match: 510, reduction: 0 })
     expect(delta(fullCent, first, 25).cost).toBe(0.01)
     expect(delta(first, fullCent, 25).cost).toBe(-0.01)
     expect(rank([fullCent, first], null, 'cost', weights).map((row) => row.rank)).toEqual([1, 2])
@@ -301,7 +321,7 @@ describe('parity, exact ties and competition ranking', () => {
     const a = { ...usual, id: 'a', protein: 4.1, grams: 30, kcal: 41 }
     const b = { ...usual, id: 'b', protein: 12.3, grams: 10, kcal: 123 }
     const c = { ...a, id: 'c', priceCents: 130, kcal: 42 }
-    expect(threshold(a, b)).toMatchObject({ max: 128, match: 129 })
+    expect(threshold(a, b)).toMatchObject({ max: 129, match: 129 })
     expect(verdict(a, b, 25).summary).toBe('Same cost · Same calories')
     for (const sort of ['cost', 'calories', 'balanced'] as const) {
       const expected = [
@@ -356,7 +376,6 @@ it('suppresses invalid target-based results but retains pack and efficiency metr
     expect(m.packProtein).toBe(53)
     expect(m.x).toBeCloseTo(53 / 1.29)
     expect(verdict(arla, usual, target).summary).toBe('Cost unavailable')
-    expect(threshold(arla, usual, euros, target).max).toBeNaN()
     expect(costChangePercent(arla, usual, euros, target)).toBeNaN()
   }
 })

@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { discard, openSearch } from './navigation'
+import { discard, openSearch, startNextTrip } from './navigation'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
 async function choose(page: Page, name: string, amount: string) {
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 test('the opening demo stays out of Add and My Products', async ({ page }) => {
-  await expect(page.locator('.price-caption')).toHaveText('Example')
+  await expect(page.locator('.price-caption')).toHaveText('Example · Tap Add to start')
   await expect(page.locator('.ranked')).toHaveCount(1)
   await openSearch(page)
   const sheet = page.getByRole('dialog')
@@ -88,7 +88,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
     await expect(page.locator('.metrics')).toContainText('227')
     await expect(page.getByText(skyr + ' of 3')).toBeVisible()
     await expect(page.getByText(all + ' of 4')).toBeVisible()
-    await expect(page.locator('.slab')).toContainText('€1.18')
+    await expect(page.locator('.slab')).toContainText('€1.20')
     if (skyr === 1 && all === 2) {
       await expect(page.locator('.verdict')).toHaveText('€0.05 cheaper')
       await expect(page.locator('.answer')).toContainText('10 fewer kcal')
@@ -97,7 +97,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
   for (const incomplete of ['', '1,', '0', '-1', '1.101']) {
     await price(page).fill(incomplete)
     await expect(page.locator('.metrics')).not.toContainText('€0.50')
-    await expect(page.locator('.slab')).toContainText('€1.18')
+    await expect(page.locator('.slab')).toContainText('€1.20')
     await expect(button(page, 'Save product')).toHaveCount(0)
   }
   expect(requests).toEqual([])
@@ -107,9 +107,9 @@ test('three-way results, live simulation and threshold precision', async ({ page
   ])
   await price(page).fill('1.10')
   for (const [peer, maximum] of [
-    [/Arla Der Cremige/, '€2.54'],
-    [/Speisequark/, '€0.97'],
-    [/ja! Skyr Natur/, '€1.18'],
+    [/Arla Der Cremige/, '€2.56'],
+    [/Speisequark/, '€0.99'],
+    [/ja! Skyr Natur/, '€1.20'],
   ] as const) {
     await page.locator('.rank-list').getByRole('button', { name: peer }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -133,6 +133,7 @@ test('selecting a favorite in Rankings keeps an unsaved offer while reviewing My
   await choose(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'Make preferred').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await startNextTrip(page)
   await choose(page, 'Arla Skyr Natur', '1.10')
   await expect(page.locator('.slab')).toHaveCount(0)
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
@@ -170,7 +171,7 @@ test('known pack and values stay in place as the keyboard opens', async ({ page 
   await expect(price(page)).toBeFocused()
   const win = page.locator('.slab .win')
   await expect(win).toBeInViewport({ ratio: 0.9 })
-  // Intersection alone also passes when the bottom actions cover the winning price.
+  // Intersection alone also passes when the bottom actions cover the break-even price.
   expect(
     await win.evaluate((el) => {
       const { x, y, width, height } = el.getBoundingClientRect()

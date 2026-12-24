@@ -76,6 +76,8 @@ type Props = {
   replaceLabel: (match: Product) => void
   fullLabel: boolean
   mode?: AddMode
+  camera: (available: boolean) => void
+  openUnpriced: (id: string) => void
   switchAdd: (mode?: AddMode) => void
   choose: (p: Product) => void
   draft: Draft
@@ -167,7 +169,7 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
     : d.price
   const showingSaved = old && !changedPrice && !!inputPrice
   const context = d.example
-    ? 'Example'
+    ? 'Example · Tap Add to start'
     : showingSaved
       ? 'Saved'
       : old
@@ -205,6 +207,8 @@ export default function Offer({
   idle,
   mode,
   switchAdd,
+  camera,
+  openUnpriced,
   choose,
   data,
   write,
@@ -244,13 +248,20 @@ export default function Offer({
     viewport?.addEventListener('resize', reveal)
     return () => viewport?.removeEventListener('resize', reveal)
   }, [])
+  const fx = useExchange()
+  const products = [...data.products, ...trip]
+  const hasReference =
+    (mode === 'manual' || editing) &&
+    products.some(
+      (row) => (!editing || row.id !== p.id) && row.priceCents && Number.isFinite(packPrice(row, fx)),
+    )
   const snapshot = d.example
     ? exampleComparison(data)
-    : { ...data, products: [...data.products, ...trip.filter((row) => row.priceCents && row.id !== p.id)] }
+    : { ...data, products: products.map((row) => (d.peerTrial?.id === row.id ? d.peerTrial : row)) }
   const settings = data.settings
   const old = data.products.find((o) => o.id === p.id)
   const other = findMatch(
-    { ...data, products: [...data.products, ...trip].filter((row) => row.id !== p.id) },
+    { ...data, products: products.filter((row) => row.id !== p.id) },
     { barcode: p.barcode, starterId: p.starterId },
   )
   const counted = p.servings !== undefined
@@ -277,7 +288,6 @@ export default function Offer({
         key !== 'origins' &&
         p[key as keyof Product] !== old[key as keyof Product],
     )
-  const fx = useExchange()
   const [finishingPrice, setFinishingPrice] = useState(false)
   const {
     priceValid,
@@ -495,8 +505,7 @@ export default function Offer({
   const disabled = pendingCurrency || invalidLabel || !priceValid || !inputPrice || !!d.example
   const reference = referenceFor(snapshot, p, d.peer)
   const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : NaN
-  const limit =
-    reference && unit === fx.currency ? threshold(p, reference, fx, settings.targetGrams).max : undefined
+  const limit = reference && unit === fx.currency ? threshold(p, reference, fx).max : undefined
   const preferred = old && snapshot.preferred[p.category] === old.id
   const updatePrice =
     old && priceValid
@@ -508,7 +517,7 @@ export default function Offer({
     (loading ? 'Looking up barcode…' : p.barcode ? 'Not saved yet — enter label' : 'Enter product label')
   const reset = () => {
     setFinishingPrice(false)
-    if (old) set({ ...start(old), peer: d.peer })
+    if (old) set({ ...start(old), peer: d.peer, peerTrial: d.peerTrial })
     focusPriceOnDesktop()
   }
   function closeLabel() {
@@ -533,7 +542,7 @@ export default function Offer({
       aria-description={editing ? undefined : caption || undefined}
       disabled={pendingCurrency}
       value={inputPrice}
-      placeholder={placeholder}
+      placeholder={editing && hasReference ? 'Leave blank to see what to pay' : placeholder}
       inputMode={digits ? 'decimal' : 'numeric'}
       autoComplete="off"
       ref={input}
@@ -611,17 +620,21 @@ export default function Offer({
       <button className="library" onClick={navigate}>
         <ToolIcon name="products" /> My Products
       </button>
-      {star}
-      <button
-        className="edit-offer"
-        aria-label="Edit label"
-        onClick={() => {
-          set({ ...d, editing: true })
-          window.scrollTo(0, 0)
-        }}
-      >
-        <PenLine /> Edit
-      </button>
+      {!d.example && (
+        <>
+          {star}
+          <button
+            className="edit-offer"
+            aria-label="Edit label"
+            onClick={() => {
+              set({ ...d, editing: true })
+              window.scrollTo(0, 0)
+            }}
+          >
+            <PenLine /> Edit
+          </button>
+        </>
+      )}
       <button className="scan-offer" aria-label="Add product" onClick={() => switchAdd('scan')}>
         <ToolIcon name="scan" /> Add
       </button>
@@ -765,7 +778,11 @@ export default function Offer({
               peer={d.peer}
               trip={trip}
               setTarget={(targetGrams) => write({ ...data, settings: { ...settings, targetGrams } })}
-              setPeer={(peer) => set({ ...d, peer })}
+              trial={d.peerTrial?.id}
+              setPeer={(peer) => {
+                if (peer && trip.some((row) => row.id === peer && !row.priceCents)) openUnpriced(peer)
+                else set({ ...d, peer })
+              }}
               sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
             />
           )}
@@ -802,11 +819,12 @@ export default function Offer({
               </div>
               {mode === 'scan' && (
                 <div className="product-picker">
-                  <Scanner onClose={() => switchAdd()} onCode={code} />
+                  <Scanner onCamera={camera} onClose={() => switchAdd()} onCode={code} />
                 </div>
               )}
               {mode === 'manual' && !fullLabel && (
                 <QuickLabel
+                  hasReference={hasReference}
                   settings={settings}
                   dirty={quickDirty}
                   use={newLabel}
@@ -896,7 +914,7 @@ export default function Offer({
                     <button onClick={() => decide('correct')}>
                       {choice ? '✓ ' : ''}Correct existing pack
                     </button>
-                    <small>For another size, use Add → Copy for another size.</small>
+                    <small>For another size, use Add → Scan → Copy for another size.</small>
                   </div>
                 )}
                 {pendingCurrency && <CurrencySelect onChange={changeCurrency} />}
@@ -909,7 +927,7 @@ export default function Offer({
                           {digits ? 'Positive · up to 2 decimals' : 'Positive whole amount'}
                         </span>
                       ) : (
-                        <span>{priceValid ? '' : 'Optional'}</span>
+                        <span>{priceValid || hasReference ? '' : 'Optional'}</span>
                       )}
                     </div>
                     {priceInput}

@@ -1,7 +1,7 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { openSearch } from './navigation'
+import { openSearch, startNextTrip } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -83,6 +83,7 @@ test('add by online search and reuse the saved barcode locally without duplicati
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await button(page, 'Add product').click()
+  await button(page, 'Scan barcode').click()
   await page.getByLabel('Barcode', { exact: true }).fill(code)
   await button(page, 'Use barcode').click()
   await expect(price(page)).toHaveValue('1.10')
@@ -186,7 +187,7 @@ test('filtering Add results keeps the search box still', async ({ page }) => {
   expect(await searchBar.boundingBox()).toEqual(before)
 })
 
-test('a scanned product only becomes a comparison through Rankings', async ({ page }) => {
+test('a scanned favorite from an earlier visit is selected through Rankings', async ({ page }) => {
   const product = {
     code: '96385074',
     product_name_de: 'Reference Skyr',
@@ -203,6 +204,7 @@ test('a scanned product only becomes a comparison through Rankings', async ({ pa
   await price(page).fill('1.10')
   await button(page, 'Make preferred').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await startNextTrip(page)
   await enterPack(page, 'ja! Skyr Natur')
   await price(page).fill('1.29')
   await expect(page.locator('.slab')).toHaveCount(0)
@@ -245,6 +247,7 @@ test('a saved barcode opens the original product and never duplicates it or star
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await button(page, 'Add product').click()
+  await button(page, 'Scan barcode').click()
   await page.getByLabel('Barcode', { exact: true }).fill('96385074')
   await button(page, 'Use barcode').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)

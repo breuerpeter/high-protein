@@ -11,6 +11,7 @@ import { CurrencySelect } from './Settings'
 import './quick-label.css'
 
 type Props = {
+  hasReference: boolean
   settings: Settings
   onCurrency: (value: Currency) => void
   use: (draft: Draft) => void
@@ -18,7 +19,7 @@ type Props = {
   dirty: (edited: boolean) => void
 }
 
-export default function QuickLabel({ settings, onCurrency, use, full, dirty }: Props) {
+export default function QuickLabel({ hasReference, settings, onCurrency, use, full, dirty }: Props) {
   const { currency, currencyPending } = settings
   const [basis, setBasis] = useState('Per pack')
   const [protein, setProtein] = useState('')
@@ -165,7 +166,7 @@ export default function QuickLabel({ settings, onCurrency, use, full, dirty }: P
             inputMode={places(currency) ? 'decimal' : 'numeric'}
             value={price}
             disabled={currencyPending}
-            placeholder="Optional"
+            placeholder={hasReference ? 'Leave blank to see what to pay' : 'Optional'}
             aria-invalid={badPrice}
             onChange={(event) => setPrice(event.target.value)}
           />
