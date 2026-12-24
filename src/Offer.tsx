@@ -4,7 +4,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
-import { labelUnit, packSize } from './label'
+import { labelUnit, packSize, nextPackName } from './label'
 import { CurrencySelect } from './Settings'
 import QuickLabel from './QuickLabel'
 import { nutrients, type Data, type Product, type Quality } from './model'
@@ -19,7 +19,7 @@ import {
   start,
   withTrial,
 } from './draft'
-import { costChangePercent, packPrice, parsePrice, threshold } from './math'
+import { costChangePercent, packPrice, parsePrice, threshold, validPrice } from './math'
 import {
   decimalText,
   type Currency,
@@ -71,6 +71,8 @@ type Props = {
   problem: ReactNode
   idle: boolean
   trip: Product[]
+  capture?: Draft
+  cancelLookup: () => void
   quickDirty: (dirty: boolean) => void
   newLabel: (next: Draft) => void
   replaceLabel: (match: Product) => void
@@ -153,7 +155,13 @@ function OfferGrid({
     </div>
   )
 }
-function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPrice = false) {
+function priceView(
+  d: Draft,
+  old: Product | undefined,
+  fx: Exchange,
+  finishingPrice: boolean,
+  hasGuide: boolean,
+) {
   const { p } = d
   const priceValid = !!p.priceCents
   const changedPrice = !!old && (old.priceCents !== p.priceCents || old.priceCurrency !== p.priceCurrency)
@@ -170,14 +178,16 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
     : d.price
   const showingSaved = old && !changedPrice && !!inputPrice
   const context = d.example
-    ? 'Example · Tap Add to start'
+    ? 'Example'
     : showingSaved
       ? 'Saved'
       : old
         ? 'From ' + packLabel(old, fx, true)
         : priceValid
           ? 'This trip'
-          : 'Enter shelf price'
+          : hasGuide
+            ? 'Shelf price · optional'
+            : 'Enter shelf price'
   const entered = converted && !showingSaved ? 'Entered ' + moneyFromCents(p.priceCents, p.priceCurrency) : ''
   const caption = [context, entered].filter(Boolean).join(' · ')
   const placeholder = '—'
@@ -201,6 +211,8 @@ export default function Offer({
   draft: d,
   setTarget,
   trip,
+  capture,
+  cancelLookup,
   quickDirty,
   newLabel,
   fullLabel,
@@ -290,6 +302,8 @@ export default function Offer({
         key !== 'origins' &&
         p[key as keyof Product] !== old[key as keyof Product],
     )
+  const reference = referenceFor(snapshot, p, d.peer)
+  const max = reference ? threshold(p, reference, fx).max : NaN
   const [finishingPrice, setFinishingPrice] = useState(false)
   const {
     priceValid,
@@ -304,7 +318,7 @@ export default function Offer({
     caption,
     scaleValue,
     partial,
-  } = priceView(d, old, fx, finishingPrice)
+  } = priceView(d, old, fx, finishingPrice, validPrice(max))
   const valid = !!(
     (counted ? p.servings : p.grams) &&
     !impossibleWeight &&
@@ -505,9 +519,8 @@ export default function Offer({
   )
   const invalidLabel = busy || !canUseLabel || (otherSize && !choice)
   const disabled = pendingCurrency || invalidLabel || !priceValid || !inputPrice || !!d.example
-  const reference = referenceFor(snapshot, p, d.peer)
   const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : NaN
-  const limit = reference && unit === fx.currency ? threshold(p, reference, fx).max : undefined
+  const limit = unit === fx.currency && validPrice(max) ? max : undefined
   const preferred = old && snapshot.preferred[p.category] === old.id
   const updatePrice =
     old && priceValid
@@ -532,7 +545,7 @@ export default function Offer({
     if (old) {
       set(withTrial(old, d))
     } else if (canUseLabel) {
-      set({ ...d, p: d.p.name.trim() ? d.p : { ...d.p, name: 'Pack ' + packSize(d.p) }, editing: false })
+      set({ ...d, p: d.p.name.trim() ? d.p : { ...d.p, name: nextPackName(products) }, editing: false })
     } else if (!hasChanges(d) || confirm('Discard this incomplete label?')) finish()
     window.scrollTo(0, 0)
   }
@@ -619,9 +632,11 @@ export default function Offer({
   )
   const actions = (
     <nav className="offer-actions" aria-label="Offer actions">
-      <button className="library" onClick={navigate}>
-        <ToolIcon name="products" /> My Products
-      </button>
+      {!!products.length && (
+        <button className="library" onClick={navigate}>
+          <ToolIcon name="products" /> My Products
+        </button>
+      )}
       {!d.example && (
         <>
           {star}
@@ -637,8 +652,12 @@ export default function Offer({
           </button>
         </>
       )}
-      <button className="scan-offer" aria-label="Add product" onClick={() => switchAdd('scan')}>
-        <ToolIcon name="scan" /> Add
+      <button
+        className="scan-offer"
+        aria-label={products.length ? 'Add product' : undefined}
+        onClick={() => switchAdd('scan')}
+      >
+        <ToolIcon name="scan" /> {products.length ? 'Add' : 'Add first product'}
       </button>
     </nav>
   )
@@ -827,10 +846,13 @@ export default function Offer({
               {mode === 'manual' && !fullLabel && (
                 <QuickLabel
                   hasReference={hasReference}
+                  packName={nextPackName(products)}
+                  capture={capture}
+                  loading={loading}
+                  cancelLookup={cancelLookup}
                   settings={settings}
                   dirty={quickDirty}
-                  use={newLabel}
-                  full={newLabel}
+                  onAccept={newLabel}
                   onCurrency={changeCurrency}
                 />
               )}

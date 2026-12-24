@@ -6,20 +6,33 @@ import { asPrice, readNumber, start, type Draft } from './draft'
 import { gramsFor, type Unit } from './label'
 import { parsePrice } from './math'
 import { other, type Settings } from './model'
-import { decimalText, places, type Currency } from './money'
+import { places, type Currency } from './money'
 import { CurrencySelect } from './Settings'
 import './quick-label.css'
 
 type Props = {
+  packName: string
+  capture?: Draft
+  loading: boolean
+  cancelLookup: () => void
   hasReference: boolean
   settings: Settings
   onCurrency: (value: Currency) => void
-  use: (draft: Draft) => void
-  full: (draft: Draft) => void
+  onAccept: (draft: Draft) => void
   dirty: (edited: boolean) => void
 }
 
-export default function QuickLabel({ hasReference, settings, onCurrency, use, full, dirty }: Props) {
+export default function QuickLabel({
+  packName,
+  capture,
+  loading,
+  cancelLookup,
+  hasReference,
+  settings,
+  onCurrency,
+  onAccept,
+  dirty,
+}: Props) {
   const { currency, currencyPending } = settings
   const [basis, setBasis] = useState('Per pack')
   const [protein, setProtein] = useState('')
@@ -52,7 +65,7 @@ export default function QuickLabel({ hasReference, settings, onCurrency, use, fu
 
   function finish(editing: boolean) {
     if (!valid || (!editing && !complete)) return
-    const draft = start()
+    const draft = capture ? { ...capture, p: { ...capture.p }, warning: undefined } : start()
     draft.p.priceCurrency = currency
     draft.p.priceCents = priceCents ?? 0
     draft.price = priceCents ? asPrice(draft.p) : ''
@@ -60,12 +73,11 @@ export default function QuickLabel({ hasReference, settings, onCurrency, use, fu
     draft.changed = editing && edited
     if (protein || quantity) {
       // Carry the printed basis through to Edit, even before a serving count is entered.
-      const total = (amount ?? 0) * (weighed ? grams / 100 : (count ?? 0))
       draft.p = {
         ...draft.p,
         category: other.id,
         basis: other.basis,
-        name: total ? 'Pack ' + decimalText(+total.toFixed(3)) + ' g protein' : 'Pack',
+        name: packName,
         grams,
         protein: amount ?? 0,
         origins: {
@@ -76,19 +88,38 @@ export default function QuickLabel({ hasReference, settings, onCurrency, use, fu
         ...(weighed ? {} : { servings: count ?? 0 }),
       }
     }
-    if (editing) full(draft)
-    else use(draft)
+    onAccept(draft)
   }
 
   return (
     <form
       className="quick-label"
       autoComplete="off"
+      onChangeCapture={loading ? cancelLookup : undefined}
       onSubmit={(event) => {
         event.preventDefault()
         finish(false)
       }}
     >
+      {capture && (
+        <div className="captured-code line">
+          <div>
+            <small>Barcode {capture.p.barcode}</small>
+            <small role="status">{loading ? 'Looking up barcode…' : capture.warning}</small>
+          </div>
+          {loading && (
+            <Button
+              type="button"
+              variant="link"
+              aria-label="Cancel lookup"
+              className="text-active"
+              onClick={cancelLookup}
+            >
+              Cancel
+            </Button>
+          )}
+        </div>
+      )}
       <label>
         Protein on the label
         <NativeSelect

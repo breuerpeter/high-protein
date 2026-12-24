@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { addProduct } from './navigation'
 
 // Fixed black/white module patterns. The actual bundled decoder reads the pixels.
 const codes = {
@@ -49,7 +50,7 @@ async function camera(page: Page, bars: string, native = false) {
 }
 
 const trackState = (page: Page) => page.evaluate(() => Reflect.get(window, 'testTrack')?.readyState)
-const scan = (page: Page) => page.getByRole('button', { name: 'Add product', exact: true }).click()
+const scan = (page: Page) => addProduct(page).click()
 
 for (const [code, bars] of Object.entries(codes)) {
   test('offline fallback decodes ' + code + ' and releases camera', async ({ page, context }) => {
@@ -60,8 +61,9 @@ for (const [code, bars] of Object.entries(codes)) {
     await page.reload()
     expect(await trackState(page)).toBeUndefined()
     await scan(page)
-    await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
-    await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue(code)
+    await expect(page.getByLabel('Protein on the label', { exact: true })).toBeVisible()
+    await expect(page.getByRole('dialog')).toContainText(code)
+    await expect(page.getByLabel('Name', { exact: true })).toHaveCount(0)
     expect(await trackState(page)).toBe('ended')
   })
 }
@@ -148,7 +150,9 @@ test('permission denied leaves manual codes available and validates check digits
   await expect(page.getByText(/Check the barcode length/)).toBeVisible()
   await input.fill('96385074')
   await page.getByRole('button', { name: 'Use barcode' }).click()
-  await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
+  await expect(page.getByText(/No match\./)).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText('96385074')
+  await expect(page.getByLabel('Protein on the label', { exact: true })).toBeVisible()
 })
 
 test('rescan a saved UPC-A on an offline cold launch', async ({ page, context }) => {
@@ -157,6 +161,8 @@ test('rescan a saved UPC-A on an offline cold launch', async ({ page, context })
   await expect(page.getByTitle('Ready offline', { exact: true }).first()).toBeVisible()
   await context.setOffline(true)
   await scan(page)
+  await expect(page.getByRole('dialog')).toContainText('034000470693')
+  await page.getByRole('button', { name: 'Full label' }).click()
   await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue('034000470693')
   await page.getByLabel('Name', { exact: true }).fill('Store Skyr')
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: 'Skyr' })

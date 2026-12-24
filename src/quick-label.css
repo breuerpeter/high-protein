@@ -12,3 +12,10 @@
   flex-direction: column;
   justify-content: flex-end;
 }
+
+.captured-code {
+  min-height: 44px;
+}
+.captured-code small {
+  margin: 0;
+}

@@ -133,7 +133,7 @@ test('custom categories can be reused and filtered without changing favorites or
 
 test('cancelling category creation leaves an untouched manual form clean', async ({ page }) => {
   await page.goto('/')
-  await button(page, 'Add product').click()
+  await button(page, 'Add first product').click()
   await button(page, 'Enter manually').click()
   await button(page, 'Full label').click()
   await create(page)

@@ -1,5 +1,14 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
+export const addProduct = (page: Page) => page.getByRole('button', { name: /^Add (first )?product$/ })
+
+export async function expectEmptyFooter(page: Page) {
+  const actions = page.getByRole('navigation').getByRole('button')
+  await expect(actions).toHaveCount(1)
+  await expect(actions).toHaveAccessibleName('Add first product')
+  await expect(actions).toHaveText('Add first product')
+}
+
 // A reload within 24 hours continues the same shopping trip.
 export async function startNextTrip(page: Page) {
   await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000))
@@ -7,7 +16,7 @@ export async function startNextTrip(page: Page) {
 }
 
 export async function openSearch(page: Page) {
-  await page.getByRole('button', { name: 'Add product', exact: true }).click()
+  await addProduct(page).click()
   const add = page.getByRole('dialog', { name: 'Add product', exact: true })
   await add.getByRole('button', { name: 'Search products', exact: true }).click()
   await expect(add.getByRole('searchbox')).toBeVisible()

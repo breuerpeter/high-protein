@@ -58,6 +58,7 @@ function App() {
       // If preferences are blocked, the selection still lasts for this session.
     }
   }
+  const [capture, setCapture] = useState<Draft>()
   const [fullLabel, setFullLabel] = useState(false)
   const quickDirty = useRef(false)
   const [settings, setSettings] = useState(false)
@@ -215,6 +216,7 @@ function App() {
   }
   function change(d?: Draft) {
     cancelRequest()
+    setCapture(undefined)
     if (!d?.editing || adding !== 'manual') {
       setAdding(undefined)
       setFullLabel(false)
@@ -319,7 +321,7 @@ function App() {
     setMine(false)
     window.scrollTo(0, 0)
   }
-  async function lookup(d: Draft) {
+  async function lookup(d: Draft, initial = false) {
     if (!online || d.p.servings !== undefined) return
     cancelRequest()
     const controller = new AbortController()
@@ -345,6 +347,10 @@ function App() {
           leucineMgPerG: d.p.leucineMgPerG,
           leucineConfidence: d.p.leucineConfidence,
         })
+      if (initial) {
+        setSelection((n) => n + 1)
+        window.scrollTo(0, 0)
+      }
       setAdding(undefined)
       change({
         ...d,
@@ -361,7 +367,10 @@ function App() {
         ),
       })
     } catch (e) {
-      if (!controller.signal.aborted) setDraft({ ...d, warning: (e as Error).message })
+      if (controller.signal.aborted) return
+      const failed = { ...d, warning: (e as Error).message }
+      if (initial) setCapture(failed)
+      else setDraft(failed)
     } finally {
       if (!controller.signal.aborted) setLoading(false)
     }
@@ -379,10 +388,11 @@ function App() {
       ...start({ ...blank(), priceCurrency: data.settings.currency, barcode }, true),
       fromScan: adding === 'search' ? 'search' : 'scan',
     }
-    change(d)
-    setSelection((n) => n + 1)
-    window.scrollTo(0, 0)
-    void lookup(d)
+    // Keep the previous offer intact while a new code is pending. Manual input
+    // and a successful lookup both finish the same acquisition.
+    setCapture(d)
+    setAdding('manual')
+    void lookup(d, true)
   }
   async function submit(action: Action) {
     if (draft.example || stale || writing.current) return
@@ -423,6 +433,8 @@ function App() {
     }
     if (adding === 'manual') {
       if ((fullLabel ? hasChanges(draft) : quickDirty.current) && !confirm('Discard this label?')) return
+      cancelRequest()
+      setCapture(undefined)
       if (fullLabel) setDraft(beforeAdd.current)
       quickDirty.current = false
       setFullLabel(false)
@@ -491,13 +503,15 @@ function App() {
           idle={!active}
           mode={adding}
           fullLabel={fullLabel}
+          capture={capture}
+          cancelLookup={cancelRequest}
           replaceLabel={replaceLabel}
           trip={trips.map((row) => row.p)}
           quickDirty={(value) => {
             quickDirty.current = value
           }}
           newLabel={(next) => {
-            if (!leave()) return
+            if (!capture && !leave()) return
             quickDirty.current = false
             setFullLabel(next.editing)
             change(next)

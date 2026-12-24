@@ -250,7 +250,7 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
               </Fragment>
             )
           })}
-          {!shown.length && (mine || !!text) && <p>No local matches.</p>}
+          {products.length > 0 && !shown.length && (mine || !!text) && <p>No local matches.</p>}
         </>
       )}
       {text && searchMode && (

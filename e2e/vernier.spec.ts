@@ -1,5 +1,5 @@
 import { comparison, enterPack } from './labels'
-import { discard } from './navigation'
+import { discard, expectEmptyFooter } from './navigation'
 import { test, expect, type Page } from '@playwright/test'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -127,6 +127,8 @@ test('scanning from an offer protects unsaved entries and can open a different l
     await action(page, 'Use barcode').click()
     if (!replace) await expect(amount(page)).toHaveValue('1.99')
   }
+  await expect(page.getByLabel('Protein on the label')).toBeVisible()
+  await action(page, 'Full label').click()
   await expect(page.getByLabel('Barcode', { exact: true })).toHaveValue('96385074')
   await expect(amount(page)).toHaveValue('')
 })
@@ -195,7 +197,7 @@ test('opens the working example without seeding My Products, then reopens the la
   page,
 }) => {
   await page.goto('/')
-  const hint = 'Example · Tap Add to start'
+  const hint = 'Example'
   await expect(page.locator('.price-caption')).toHaveText(hint)
   await expect(amount(page)).toHaveAccessibleDescription(hint)
   await expect(action(page, 'Edit label')).toHaveCount(0)
@@ -205,8 +207,8 @@ test('opens the working example without seeding My Products, then reopens the la
   await expect(page.locator('.verdict')).toHaveText('€0.38 cheaper')
   await expect(page.locator('.ranked')).toHaveText(/Protein bar/i)
   await ruler(page).press('ArrowRight')
-  await action(page, 'My Products').click()
-  await expect(page.getByText('No products yet')).toBeVisible()
+  await expectEmptyFooter(page)
+  await action(page, 'Add first product').click()
   await action(page, 'Close').click()
   await expect(amount(page)).toHaveValue('3.01')
   await enterPack(page)
@@ -268,7 +270,7 @@ test('offline icon stays on the dial and a missing conversion cannot save an inv
   await expect(page.getByTitle('Ready offline')).toBeVisible()
   await context.setOffline(true)
   await expect(page.locator('.dial').getByRole('button', { name: 'Offline' })).toBeVisible()
-  await expect(action(page, 'Add product')).toBeInViewport({ ratio: 1 })
+  await expect(action(page, 'Add first product')).toBeInViewport({ ratio: 1 })
   await enterPack(page)
   await page.getByLabel('Offer price', { exact: true }).fill('1.10')
   await action(page, 'Settings').click()

@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
+import { expectEmptyFooter, openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
 import type { Data } from '../src/model'
 
@@ -60,10 +60,12 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   page.on('request', (request) => {
     if (request.url().includes('/api/')) requests.push(request.url())
   })
-  await click(page, 'Add product')
+  await click(page, 'Add first product')
   await input(page, 'Barcode').fill('034000470693')
   await click(page, 'Use barcode')
-  await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
+  await expect(input(page, 'Protein on the label')).toBeVisible()
+  await click(page, 'Full label')
+  await expect(input(page, 'Barcode')).toHaveValue('034000470693')
   await page
     .getByRole('combobox', { name: 'Category', exact: true })
     .selectOption({ label: 'Whey concentrate' })
@@ -112,6 +114,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   page.once('dialog', (dialog) => dialog.accept())
   await click(page, 'Reset personal data')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expectEmptyFooter(page)
   expect((await exportBackup(page)).products).toEqual([])
   await click(page, 'Settings')
   await preview(page, backup)
@@ -133,9 +136,7 @@ test('personal collections and preferences stay in their own browser profiles', 
   try {
     const separate = await other.newPage()
     await separate.goto(page.url())
-    await click(separate, 'My Products')
-    await expect(separate.getByText('No products yet')).toBeVisible()
-    await click(separate, 'Close')
+    await expectEmptyFooter(separate)
     const empty = await exportBackup(separate)
     expect(empty.products).toEqual([])
     expect(empty.preferred).toEqual({})

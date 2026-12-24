@@ -329,10 +329,6 @@
   padding-inline: 8px;
   font-size: 14px;
 }
-.offer-actions .library:first-child:nth-last-child(2) {
-  flex-grow: 0;
-  padding-inline: 16px;
-}
 .offer-actions .library svg {
   width: 19px;
   height: 19px;

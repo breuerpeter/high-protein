@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test'
+import { addProduct } from './navigation'
 import { readFileSync } from 'node:fs'
 
 const labels: typeof import('./fixtures/catalog.json') = JSON.parse(
@@ -12,7 +13,7 @@ const field = (p: Page, name: string) => p.getByLabel(name, { exact: true })
 export async function enterPack(page: Page, name = 'Arla Skyr Natur') {
   const product = labels.products.find((p) => p.name.includes(name))
   if (!product) throw new Error('Unknown label ' + name)
-  await click(page, 'Add product')
+  await addProduct(page).click()
   await click(page, 'Enter manually')
   await click(page, 'Full label')
   await field(page, 'Name').fill(product.name)

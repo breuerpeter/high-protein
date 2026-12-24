@@ -447,10 +447,6 @@
   color: var(--soft);
   letter-spacing: -0.024em;
 }
-.solo-insight b {
-  color: var(--ink);
-  font-weight: 620;
-}
 .pack-pair {
   position: relative;
   width: 89px;

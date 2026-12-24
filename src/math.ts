@@ -8,7 +8,7 @@ export function parsePrice(text: string, currency: Currency = 'EUR'): number | n
   return validPrice(cents) ? cents : null
 }
 
-const validPrice = (value: number) => value > 0 && Number.isSafeInteger(value)
+export const validPrice = (value: number) => value > 0 && Number.isSafeInteger(value)
 const positive = (value: number) => value > 0 && Number.isFinite(value)
 const validProtein = (p: Product) => p.protein > 0 && p.protein <= (p.servings ? 50000 : 100)
 const validPack = (p: Product) => validProtein(p) && positive(p.servings ?? p.grams)

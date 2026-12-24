@@ -1,7 +1,7 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
-import { openSearch, startNextTrip } from './navigation'
+import { addProduct, expectEmptyFooter, openSearch, startNextTrip } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -18,7 +18,6 @@ async function checkCollection(page: Page, count: number) {
     }),
   ).toHaveCount(0)
   await expect(mine.getByRole('searchbox')).toHaveCount(count > 1 ? 1 : 0)
-  if (!count) await expect(mine.getByText('No products yet')).toBeVisible()
   await button(page, 'Close').click()
 }
 
@@ -26,10 +25,9 @@ test('My Products manages the collection and Add is the single entrance for new 
   page,
 }) => {
   await page.goto('/')
-  await checkCollection(page, 0)
+  await expectEmptyFooter(page)
   await expect(button(page, 'Save product')).toHaveCount(0)
-  const add = button(page, 'Add product')
-  await expect(add).toHaveText('Add')
+  const add = addProduct(page)
   await add.click()
   const sheet = page.getByRole('dialog', { name: 'Add product' })
   await expect(sheet.getByLabel('Barcode', { exact: true })).toBeVisible()
@@ -50,6 +48,7 @@ test('My Products manages the collection and Add is the single entrance for new 
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await checkCollection(page, 1)
+  await expect(add).toHaveText('Add')
   await add.click()
   await button(page, 'Enter manually').click()
   await expect(page.getByLabel('Protein on the label', { exact: true })).toBeVisible()
@@ -82,7 +81,7 @@ test('add by online search and reuse the saved barcode locally without duplicati
   await price(page).fill('1.10')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await button(page, 'Scan barcode').click()
   await page.getByLabel('Barcode', { exact: true }).fill(code)
   await button(page, 'Use barcode').click()
@@ -95,7 +94,7 @@ test('Add stays separate from comparison even when an offer is active', async ({
   await page.goto('/')
   await enterPack(page)
   await price(page).fill('0.78')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await expect(page.getByRole('dialog', { name: 'Add product' })).toBeVisible()
   await expect(button(page, 'Add comparison')).toHaveCount(0)
   await button(page, 'Close').click()
@@ -141,7 +140,7 @@ test('browsing and reselecting a product preserve its saved price, date and tria
 
 test('Scan, search and manual entry share one Add sheet', async ({ page }) => {
   await page.goto('/')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   const sheet = page.getByRole('dialog', { name: 'Add product', exact: true })
   const original = await sheet.elementHandle()
   const sameSheet = async () => {
@@ -197,7 +196,7 @@ test('a scanned favorite from an earlier visit is selected through Rankings', as
   }
   await page.route('**/api/off/product', (route) => route.fulfill({ json: { product } }))
   await page.goto('/')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await page.getByLabel('Barcode', { exact: true }).fill(product.code)
   await button(page, 'Use barcode').click()
   await expect(page.locator('.dial h1')).toHaveText(product.product_name_de)
@@ -216,7 +215,7 @@ test('a scanned favorite from an earlier visit is selected through Rankings', as
 
 test('declining to discard a manual label keeps the typed details in Add', async ({ page }) => {
   await page.goto('/')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await button(page, 'Enter manually').click()
   await button(page, 'Full label').click()
   const name = page.getByLabel('Name', { exact: true })
@@ -246,7 +245,7 @@ test('a saved barcode opens the original product and never duplicates it or star
   await price(page).fill('1.29')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await button(page, 'Scan barcode').click()
   await page.getByLabel('Barcode', { exact: true }).fill('96385074')
   await button(page, 'Use barcode').click()

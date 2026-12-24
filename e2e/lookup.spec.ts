@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
-import { discard, expectUncovered, openSearch } from './navigation'
+import { addProduct, discard, expectEmptyFooter, expectUncovered, openSearch } from './navigation'
 
 const code = '034000470693'
 const normalized = '0034000470693'
@@ -15,10 +15,10 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
 
 async function typeBarcode(page: Page) {
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
+  await button(page, 'Scan barcode').click()
   await field(page, 'Barcode').fill(code)
   await button(page, 'Use barcode').click()
-  await expect(page.getByRole('dialog', { name: 'Add product' })).toHaveCount(0)
 }
 
 test('submitting a search needs no confirmation, imports only the chosen label and never imports a price', async ({
@@ -43,9 +43,11 @@ test('submitting a search needs no confirmation, imports only the chosen label a
   const input = page.getByRole('searchbox')
   await input.pressSequentially('Test Skyr')
   expect(calls).toEqual([])
+  await expect(page.getByText('No local matches.')).toHaveCount(0)
   await input.press('Enter')
   const result = page.getByRole('button', { name: /Test Skyr.*Unknown brand/ })
   await expect(result).toHaveCount(1)
+  await expect(page.getByText('No local matches.')).toHaveCount(0)
   await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveAttribute(
     'href',
     'https://world.openfoodfacts.org/',
@@ -61,11 +63,9 @@ test('submitting a search needs no confirmation, imports only the chosen label a
   await field(page, 'Offer price').fill('1.10')
   await expect(page.locator('.metrics')).toContainText('€0.56')
   await discard(page)
-  await button(page, 'My Products').click()
-  await expect(page.getByText('No products yet')).toBeVisible()
+  await expectEmptyFooter(page)
   expect(calls).toHaveLength(2)
   expect(dialogs).toEqual([])
-  await button(page, 'Close').click()
   await button(page, 'Settings').click()
   await expect(page.getByRole('dialog', { name: 'Settings' })).toBeVisible()
   await expect(page.getByRole('checkbox', { name: /Online lookup/i })).toHaveCount(0)
@@ -181,8 +181,8 @@ test('a submitted name keeps the local match and shows online results without a 
   expect(calls).toEqual([{ query: 'Arla Skyr Natur', page: 1 }])
 })
 
-test('an edit during lookup wins over a late response and keeps the original code', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 })
+// Keep the response pending until the shopper edits or cancels the lookup.
+async function holdLookup(page: Page) {
   let release!: () => void
   const gate = new Promise<void>((resolve) => {
     release = resolve
@@ -193,23 +193,80 @@ test('an edit during lookup wins over a late response and keeps the original cod
     await gate
     await route.fulfill({ json: { product: label } })
   })
-  await page.goto('/')
   const pending = page.waitForRequest('**/api/off/product')
   await typeBarcode(page)
-  await pending
-  await expect(page.getByRole('heading', { name: 'Looking up barcode…' })).toBeVisible()
+  const request = await pending
+  const cancelled = page.waitForEvent('requestfailed', { predicate: (req) => req === request })
+  return async () => {
+    release()
+    await cancelled
+    expect(calls).toBe(1)
+  }
+}
+
+test('starting with the price cancels lookup without moving the fields', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  const release = await holdLookup(page)
+  const amount = field(page, 'Shelf price (EUR)')
+  await expectUncovered(amount)
+  const fields = () =>
+    page
+      .locator('.quick-label input')
+      .evaluateAll((inputs) => inputs.map((input) => input.getBoundingClientRect().toJSON()))
+  const before = await fields()
+  await amount.fill('1.')
+  await release()
+  expect(await fields()).toEqual(before)
+  await amount.fill('1.19')
+  expect(await fields()).toEqual(before)
+  await expect(page.getByRole('dialog')).toContainText(code)
+})
+
+test('an edit during lookup wins over a late response and keeps the original code', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  const release = await holdLookup(page)
+  await expect(page.getByRole('dialog')).toContainText(code)
   await expectUncovered(button(page, 'Cancel lookup'))
-  await expectUncovered(field(page, 'Barcode'))
-  const cancelled = page.waitForEvent('requestfailed', {
-    predicate: (req) => req.url().endsWith('/api/off/product'),
-  })
-  await field(page, 'Name').fill('My own label')
-  release()
-  await cancelled
-  await expect(field(page, 'Name')).toHaveValue('My own label')
+  await expectUncovered(field(page, 'Protein (g)'))
+  await field(page, 'Protein (g)').fill('20')
+  await release()
+  await expect(field(page, 'Protein (g)')).toHaveValue('20')
+  await expect(button(page, 'Cancel lookup')).toHaveCount(0)
+  await button(page, 'Full label').click()
   await expect(field(page, 'Barcode')).toHaveValue(code)
+  await expect(field(page, 'Protein (g)')).toHaveValue('20')
   await expect(field(page, 'Usable grams')).toHaveValue('')
-  expect(calls).toBe(1)
+})
+
+for (const action of ['Full label', 'Search products']) {
+  test(
+    action + ' cancels a pending barcode request without importing the late response',
+    async ({ page }) => {
+      await page.goto('/')
+      const release = await holdLookup(page)
+      await button(page, action).click()
+      await release()
+      if (action === 'Search products') {
+        await expect(page.getByRole('searchbox')).toBeVisible()
+        await button(page, 'Enter manually').click()
+        await button(page, 'Full label').click()
+      }
+      await expect(field(page, 'Barcode')).toHaveValue(action === 'Full label' ? code : '')
+      await expect(field(page, 'Name')).toHaveValue('')
+    },
+  )
+}
+
+test('a partial import opens the detailed editor with the known fields filled in', async ({ page }) => {
+  await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: hit } }))
+  await page.goto('/')
+  await typeBarcode(page)
+  await expect(field(page, 'Name')).toHaveValue('Test Skyr')
+  await expect(field(page, 'Barcode')).toHaveValue(code)
+  await expect(field(page, 'Usable grams')).toHaveValue('450')
+  await expect(field(page, 'Protein (g)')).toHaveValue('')
 })
 
 for (const failure of ['network', '429', '404']) {
@@ -231,6 +288,11 @@ for (const failure of ['network', '429', '404']) {
     await expect(
       page.getByText(failure === '429' ? /Try again in/ : /Enter the label manually/i),
     ).toBeVisible()
+    await expect(page.getByRole('dialog')).toContainText(code)
+    await expect(field(page, 'Name')).toHaveCount(0)
+    await expectUncovered(field(page, 'Protein on the label'))
+    await expectUncovered(button(page, 'Full label'))
+    await button(page, 'Full label').click()
     await expectUncovered(field(page, 'Barcode'))
     await expectUncovered(lookup)
     if (failure === '429') await lookup.click()
@@ -251,6 +313,63 @@ for (const failure of ['network', '429', '404']) {
     expect(calls).toBe(1)
   })
 }
+
+test('a failed search barcode becomes a quick trip label and rescans locally without a duplicate', async ({
+  page,
+}) => {
+  const calls: string[] = []
+  await page.route('**/api/off/product', (route) => {
+    calls.push(route.request().postDataJSON().code)
+    return route.fulfill({ status: 404, json: {} })
+  })
+  await page.goto('/')
+  await openSearch(page)
+  await page.getByRole('searchbox').fill(code)
+  await button(page, 'Use barcode').click()
+  await expect(page.getByText(/No match\./)).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText(code)
+  await field(page, 'Protein (g)').fill('20')
+  await field(page, 'Shelf price (EUR)').fill('1.50')
+  await button(page, 'Use label').click()
+  await expect(page.locator('.dial h1')).toHaveText('Pack 1')
+  await expect(field(page, 'Offer price')).toHaveValue('1.50')
+  await enterPack(page)
+  await page.reload()
+  await typeBarcode(page)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.dial h1')).toHaveText('Pack 1')
+  await expect(field(page, 'Offer price')).toHaveValue('1.50')
+  await button(page, 'Edit label').click()
+  await expect(field(page, 'Barcode')).toHaveValue(code)
+  await expect(field(page, 'Protein (g)')).toHaveValue('20')
+  await button(page, 'Close').click()
+  await button(page, 'My Products').click()
+  await expect(page.locator('.product-row')).toHaveCount(2)
+  expect(calls).toEqual([code])
+})
+
+test('cancelling an unknown barcode keeps the original trip comparison and clears the code', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await enterPack(page, 'ja! Skyr Natur')
+  await field(page, 'Offer price').fill('1.29')
+  await enterPack(page)
+  await field(page, 'Offer price').fill('1.10')
+  const release = await holdLookup(page)
+  await button(page, 'Cancel lookup').click()
+  await release()
+  await expect(page.getByRole('dialog')).toContainText(code)
+  await button(page, 'Close').click()
+  await expect(page.locator('.dial h1')).toHaveText('Arla Skyr Natur')
+  await expect(field(page, 'Offer price')).toHaveValue('1.10')
+  await expect(page.locator('.against')).toContainText('ja! Skyr Natur')
+  await addProduct(page).click()
+  await button(page, 'Enter manually').click()
+  await expect(page.getByRole('dialog')).not.toContainText(code)
+  await button(page, 'Full label').click()
+  await expect(field(page, 'Barcode')).toHaveValue('')
+})
 
 test('lookup fills missing fields while retaining prior package corrections', async ({ page }) => {
   await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
@@ -281,7 +400,7 @@ test('a successful lookup keeps an invalid optional nutrient editable with prior
 }) => {
   await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
   await page.goto('/')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await button(page, 'Enter manually').click()
   await button(page, 'Full label').click()
   await field(page, 'Name').fill('Different label')
@@ -310,7 +429,7 @@ test('a successful lookup returning the original pack weight keeps the copy open
   await page.getByLabel('Offer price', { exact: true }).fill('1.10')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await button(page, 'Scan barcode').click()
   await button(page, 'Copy for another size').click()
   await field(page, 'Offer price').fill('2.20')

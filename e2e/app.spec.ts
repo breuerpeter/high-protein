@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { discard, openSearch, startNextTrip } from './navigation'
+import { discard, expectEmptyFooter, openSearch, startNextTrip } from './navigation'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
 async function choose(page: Page, name: string, amount: string) {
@@ -23,7 +23,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 test('the opening demo stays out of Add and My Products', async ({ page }) => {
-  await expect(page.locator('.price-caption')).toHaveText('Example · Tap Add to start')
+  await expect(page.locator('.price-caption')).toHaveText('Example')
   await expect(page.locator('.ranked')).toHaveCount(1)
   await openSearch(page)
   const sheet = page.getByRole('dialog')
@@ -36,8 +36,7 @@ test('the opening demo stays out of Add and My Products', async ({ page }) => {
   await expect(page.getByLabel('Rank by')).toHaveCount(0)
   await expect(page.getByText('1 of 1')).toHaveCount(0)
   await discard(page)
-  await page.getByRole('button', { name: 'My Products', exact: true }).click()
-  await expect(page.getByText('No products yet')).toBeVisible()
+  await expectEmptyFooter(page)
 })
 test('search filters local products without moving the field or inserting example prices', async ({
   page,
@@ -57,6 +56,7 @@ test('search filters local products without moving the field or inserting exampl
   const before = await sheet.locator('.search').boundingBox()
   await field.fill('Greek yogurt')
   await expect(rows).toHaveCount(0)
+  await expect(sheet.getByText('No local matches.')).toBeVisible()
   await expect(button(page, 'Search Open Food Facts')).toBeVisible()
   expect(await sheet.locator('.search').boundingBox()).toEqual(before)
   expect(await sheet.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)

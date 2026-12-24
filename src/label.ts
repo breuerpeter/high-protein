@@ -14,3 +14,11 @@ export function packSize(p: Product) {
     ? decimalText(+p.grams.toFixed(3)) + ' g' + (p.basis === 'as sold' ? '' : ' ' + p.basis)
     : decimalText(+((p.servings ?? 1) * p.protein).toFixed(3)) + ' g protein'
 }
+
+/** Allocate once when accepting a manual label. Reordering or repricing never changes its name. */
+export function nextPackName(products: Product[]) {
+  const names = new Set(products.map((row) => row.name.trim().toLowerCase()))
+  let n = 1
+  while (names.has('pack ' + n)) n++
+  return 'Pack ' + n
+}

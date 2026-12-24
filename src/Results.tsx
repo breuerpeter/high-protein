@@ -2,7 +2,18 @@ import { Item } from '@/components/ui/item'
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Equal, Flag, Info, X } from 'lucide-react'
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react'
 import { type Data, type Product, type Sort, nutrients } from './model'
-import { delta, energyGap, metrics, moneyGap, percent, rank, relativeScore, threshold, verdict } from './math'
+import {
+  delta,
+  energyGap,
+  metrics,
+  moneyGap,
+  percent,
+  rank,
+  relativeScore,
+  threshold,
+  verdict,
+  validPrice,
+} from './math'
 import { labelUnit, packSize } from './label'
 import { decimalText, moneyFromCents, money, priceStep } from './money'
 import { kjOrigin } from './lookup'
@@ -327,7 +338,7 @@ function Comparison({
       : max > 0
         ? moneyFromCents(max, fx.currency)
         : 'Below minimum'
-  const waiting = !p.priceCents && Number.isSafeInteger(max) && max > 0
+  const waiting = !p.priceCents && validPrice(max)
   const title = waiting ? 'Pay up to ' + limit : headline
   return (
     <section className="slab" aria-label={'Comparing with ' + name}>
@@ -378,6 +389,12 @@ function Comparison({
   )
 }
 
+function canGuide(candidate: Product, reference: Product, fx: ReturnType<typeof useExchange>) {
+  return (
+    !candidate.priceCents && !!reference.priceCents && validPrice(threshold(candidate, reference, fx).max)
+  )
+}
+
 type RankRow = { product: Product; rank: number | null }
 
 function RankingRows({
@@ -415,7 +432,13 @@ function RankingRows({
     ]
       .filter(Boolean)
       .join(' · ')
-    const label = !row.priceCents ? 'Enter price for ' : selected ? 'Comparing with ' : 'Compare against '
+    const label = !row.priceCents
+      ? canGuide(row, p, fx)
+        ? 'See what to pay for '
+        : 'Enter price for '
+      : selected
+        ? 'Comparing with '
+        : 'Compare against '
     return (
       <Item key={row.id} asChild variant={selected ? 'muted' : 'default'}>
         <button
@@ -495,6 +518,8 @@ function Rankings({
   const subset = group.length && group.length !== others.length ? scope(category, group, true) : null
   const scopes = subset ? [subset, all] : [all]
   const current = inCategory && subset ? subset : all
+  const choices = current.categoryOnly ? group : others
+  const reverse = choices.length === 1 && canGuide(choices[0], p, fx)
   return (
     <section className="scoreboard" aria-label="Rankings">
       <div className="rank-head">
@@ -517,7 +542,11 @@ function Rankings({
         ) : (
           <div className="only-scope">{all.summary}</div>
         ))}
-      {!peer && <p className="rank-hint">Choose a product to compare</p>}
+      {!peer && (
+        <p className="rank-hint">
+          {reverse ? 'Tap the unpriced pack to see what to pay.' : 'Choose a product to compare'}
+        </p>
+      )}
       <div
         key={sort + current.categoryOnly}
         className="rank-list"
@@ -588,15 +617,15 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
               <em />
             </div>
           </div>
-          <strong>{decimalText(+m.packProtein.toFixed(2))} g protein in this pack</strong>
+          <strong>
+            {p.priceCents
+              ? 'Add a second product'
+              : decimalText(+m.packProtein.toFixed(2)) + ' g protein in this pack'}
+          </strong>
           <p>
-            {p.priceCents ? (
-              <>
-                Tap <b>Add</b> for the second pack. No need to save.
-              </>
-            ) : (
-              'Enter the shelf price, then add another pack.'
-            )}
+            {p.priceCents
+              ? 'You can leave its price blank.'
+              : 'Enter this price or add a pack with a known price.'}
           </p>
         </div>
       )}

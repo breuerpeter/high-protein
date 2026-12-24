@@ -6,7 +6,7 @@ const field = (page: Page, name: string) => page.getByLabel(name, { exact: true 
 test.beforeEach(async ({ page }) => {
   await page.route('https://api.frankfurter.dev/**', (route) => route.fulfill({ status: 503 }))
   await page.goto('/')
-  await button(page, 'Add product').click()
+  await button(page, 'Add first product').click()
   await button(page, 'Enter manually').click()
 })
 

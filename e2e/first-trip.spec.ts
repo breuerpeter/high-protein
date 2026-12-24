@@ -1,12 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
-import { positions } from './navigation'
+import { addProduct, positions } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
 const theBar = '034000470693'
 const yogurt = '012345678905'
 async function scan(page: Page, code: string) {
-  await button(page, 'Add product').click()
+  await addProduct(page).click()
   await page.getByLabel('Barcode', { exact: true }).fill(code)
   await button(page, 'Use barcode').click()
   await expect(page.locator('.dial h1')).toHaveText(code === yogurt ? 'Plain yogurt' : 'Cocoa bar')
@@ -47,6 +47,8 @@ test('compares two scans without saving, keeps the price blank and the layout st
   await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
   // The bar provides 20 g vs. 50 g in the €3 tub. Break-even is €3 × 20 / 50.
   await expect(page.locator('.answer')).toHaveText('Pay up to €1.20')
+  await expect(page.locator('.price-caption')).toHaveText('Shelf price · optional')
+  await expect(price(page)).toHaveAccessibleDescription('Shelf price · optional')
   await expect(page.locator('.answer small,.win')).toHaveCount(0)
   await expect(price(page)).toHaveValue('')
   await page.locator('.answer').click()
@@ -152,7 +154,7 @@ test('cancelling a full label leaves a temporary comparison intact', async ({ pa
 })
 
 test('keeps printed servings after editing, saving and reopening a counted pack', async ({ page }) => {
-  await button(page, 'Add product').click()
+  await button(page, 'Add first product').click()
   await button(page, 'Enter manually').click()
   await page.getByLabel('Protein on the label').selectOption({ label: 'Per serving' })
   await page.getByLabel('Protein (g)', { exact: true }).fill('10')

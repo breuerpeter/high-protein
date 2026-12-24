@@ -1,6 +1,6 @@
 import { comparison, enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
-import { expectUncovered, positions } from './navigation'
+import { expectEmptyFooter, expectUncovered, positions } from './navigation'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -287,10 +287,8 @@ test('deleting the active item never turns it into a new unsaved product', async
   page.once('dialog', (d) => d.accept())
   await action(page, 'Delete product').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await action(page, 'My Products').click()
-  await expect(page.getByText('No products yet')).toBeVisible()
-  await action(page, 'Close').click()
-  await expect(page.locator('.price-caption')).toHaveText('Example · Tap Add to start')
+  await expectEmptyFooter(page)
+  await expect(page.locator('.price-caption')).toHaveText('Example')
   await expect(action(page, 'Save product')).toHaveCount(0)
 })
 
@@ -329,10 +327,9 @@ test('delete from Edit targets the saved product and keeps an edited label on di
   page.once('dialog', (d) => d.accept())
   await remove.click()
   await expect(editor).toHaveCount(0)
-  await expect(page.locator('.price-caption')).toHaveText('Example · Tap Add to start')
+  await expect(page.locator('.price-caption')).toHaveText('Example')
   await page.reload()
-  await action(page, 'My Products').click()
-  await expect(page.getByText('No products yet')).toBeVisible()
+  await expectEmptyFooter(page)
 })
 
 test('declining a switch in Add keeps the unsaved offer and selected peer', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
+import { addProduct, expectEmptyFooter, openSearch } from './navigation'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -31,19 +31,22 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true })
 const product = 'Local Skyr'
 
-async function typeCode(page: Page) {
-  await button(page, 'Add product').click()
+async function typeCode(page: Page, expected: 'quick label' | 'local' = 'local') {
+  await addProduct(page).click()
+  await button(page, 'Scan barcode').click()
   await field(page, 'Barcode').fill('012345678905')
   await button(page, 'Use barcode').click()
-  await expect(page.getByRole('dialog', { name: 'Add product' })).toHaveCount(0)
+  if (expected === 'local') await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
 async function saveLabel(page: Page) {
   if (await page.evaluate(() => navigator.onLine)) {
     await page.route('**/api/off/product', (route) => route.fulfill({ status: 404, json: {} }))
   }
-  await typeCode(page)
-  await expect(page.getByText('Not saved yet — enter label')).toBeVisible()
+  await typeCode(page, 'quick label')
+  await expect(field(page, 'Protein on the label')).toBeVisible()
+  await expect(page.getByRole('dialog')).toContainText('012345678905')
+  await button(page, 'Full label').click()
   await expect(field(page, 'Barcode')).toHaveValue('012345678905')
   await field(page, 'Name').fill(product)
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption({ label: 'Skyr' })
@@ -102,8 +105,7 @@ test('an active worker alone cannot promise offline readiness when storage is bl
   const backup = JSON.parse(Buffer.concat(content).toString('utf8'))
   expect(backup.products).toMatchObject([{ name: product, priceCents: 129, barcode: '012345678905' }])
   await page.reload()
-  await button(page, 'My Products').click()
-  await expect(page.getByText('No products yet')).toBeVisible()
+  await expectEmptyFooter(page)
 })
 
 test('the installed shell opens in a new tab offline and never handles API requests', async ({
