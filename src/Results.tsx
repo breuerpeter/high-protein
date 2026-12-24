@@ -625,7 +625,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
           <p>
             {p.priceCents
               ? 'You can leave its price blank.'
-              : 'Enter this price or add a pack with a known price.'}
+              : 'Enter shelf price or add a pack with a known price.'}
           </p>
         </div>
       )}

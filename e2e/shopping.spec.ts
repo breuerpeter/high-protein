@@ -1,6 +1,6 @@
 import { comparison, enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
-import { expectEmptyFooter, expectUncovered, positions } from './navigation'
+import { expectEmptyFooter, expectSoloFooter, expectUncovered, positions } from './navigation'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -187,10 +187,11 @@ test('the arrow and cost ranks track ties while pack break-even stays fixed acro
 })
 
 test('editing this item through My Products retains its trial', async ({ page }) => {
-  await saveSample(page)
+  await savePair(page)
   await price(page).fill('0.78')
   await action(page, 'My Products').click()
-  await page.locator('.product-row .item').first().click()
+  await expect(page.getByText('Discard offer')).toHaveCount(0)
+  await page.locator('.product-row .item').filter({ hasText: 'Arla Skyr Natur' }).click()
   await expect(price(page)).toHaveValue('0.78')
   await action(page, 'Edit label').click()
   await page.getByLabel('DIAAS', { exact: true }).fill('123')
@@ -280,8 +281,7 @@ test('copying a size drops the identity and keeps per-100 g corrections', async 
 test('deleting the active item never turns it into a new unsaved product', async ({ page }) => {
   await saveSample(page)
   await price(page).fill('0.78')
-  await action(page, 'My Products').click()
-  await page.locator('.product-row .item').click()
+  await expectSoloFooter(page)
   await expect(price(page)).toHaveValue('0.78')
   await action(page, 'Edit label').click()
   page.once('dialog', (d) => d.accept())
@@ -297,9 +297,6 @@ test('delete from Edit targets the saved product and keeps an edited label on di
 }) => {
   await saveSample(page)
   await price(page).fill('0.78')
-  await action(page, 'My Products').click()
-  await expect(page.getByText('Discard offer')).toHaveCount(0)
-  await action(page, 'Close').click()
   await action(page, 'Edit label').click()
   const editor = page.getByRole('dialog', { name: 'Edit label' })
   await expect(editor.getByRole('button', { name: 'Cancel' })).toHaveCount(0)

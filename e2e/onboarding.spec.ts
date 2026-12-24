@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { addProduct, expectEmptyFooter } from './navigation'
+import { addProduct, expectEmptyFooter, expectSoloFooter } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -67,12 +67,12 @@ test('camera fallback, first-pack guidance and a single automatic comparison sur
   await manual(page)
   await page.getByLabel('Protein (g)', { exact: true }).fill('50')
   await button(page, 'Use label').click()
-  await expect(button(page, 'My Products')).toBeVisible()
-  await expect(button(page, 'Add product')).toBeVisible()
+  await expectSoloFooter(page)
   const heading = page.locator('.solo-insight strong')
   const hint = page.locator('.solo-insight p')
   await expect(heading).toContainText('50 g protein')
-  await expect(hint).toHaveText('Enter this price or add a pack with a known price.')
+  await expect(page.locator('.price-caption')).toHaveText('This trip')
+  await expect(hint).toHaveText('Enter shelf price or add a pack with a known price.')
   await page.evaluate(() => document.fonts.ready)
   const before = await hint.boundingBox()
   await price(page).fill('3')
@@ -82,12 +82,15 @@ test('camera fallback, first-pack guidance and a single automatic comparison sur
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await page.reload()
+  await expectSoloFooter(page)
   await addProduct(page).click()
   await expect(button(page, 'Enter manually')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByPlaceholder('Leave blank to see what to pay')).toBeVisible()
   await page.getByLabel('Protein (g)', { exact: true }).fill('20')
   await button(page, 'Use label').click()
   await expect(page.locator('.verdict')).toHaveText('Pay up to €1.20')
+  await expect(button(page, 'My Products')).toBeVisible()
+  await expect(button(page, 'Make preferred')).toBeDisabled()
   await expect(page.locator('.price-caption')).toHaveText('Shelf price · optional')
   await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
   await expect(price(page)).toHaveValue('')

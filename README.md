@@ -6,7 +6,7 @@ Try the fictional example by dragging the ruler or tapping the amount to type. T
 
 On your first trip, add two packs and enter either shelf price. If you priced the first pack, leave the second price blank to see what you could pay. If you priced the second, tap the unpriced pack in **Rankings**. Enter both prices to compare.
 
-**My Products** appears with your first pack. **This trip** keeps temporary packs on the device until a later launch after 24 hours of inactivity. Save a pack to keep it and include it in backups.
+With one pack, use **Edit** or **Add**. **My Products** and the favorite star appear with your second pack. **This trip** keeps temporary packs on the device until a later launch after 24 hours of inactivity. Save a pack to keep it and include it in backups.
 
 Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark beside the price saves the new amount and date. To correct the label or delete the product, open **Edit** on the dial. For a different pack of the same product, choose **Add → Scan → Copy for another size** and enter its weight and price.
 

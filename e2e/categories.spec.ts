@@ -18,6 +18,7 @@ async function editFavorite(page: Page) {
 
 test('New creates a category inline and saves it only with the product', async ({ page }) => {
   await page.goto('/')
+  await enterPack(page)
   await openLabel(page, 'ja! Skyr Natur')
   await expect(page.locator('.editor')).not.toContainText('Food group')
   await expect(field(page, 'Category')).not.toContainText('New category')
@@ -39,7 +40,7 @@ test('New creates a category inline and saves it only with the product', async (
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await button(page, 'My Products').click()
-  await expect(filter(page)).toHaveCount(0)
+  await filter(page).selectOption({ label: 'Greek yogurt' })
   await expect(page.locator('.product-row')).toContainText('Greek yogurt')
   await editFavorite(page)
   await expect(field(page, 'Category').locator('option:checked')).toHaveText('Greek yogurt')
@@ -98,6 +99,7 @@ test('custom categories can be reused and filtered without changing favorites or
   page,
 }) => {
   await page.goto('/')
+  await enterPack(page, 'Speisequark')
   await openLabel(page, 'ja! Skyr Natur')
   await create(page)
   await expect(field(page, 'DIAAS')).toHaveValue('')

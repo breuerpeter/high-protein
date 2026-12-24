@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
-import { addProduct, expectEmptyFooter, openSearch } from './navigation'
+import { addProduct, expectEmptyFooter, expectSoloFooter, openSearch } from './navigation'
 import { createHash } from 'node:crypto'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -39,7 +39,7 @@ async function typeCode(page: Page, expected: 'quick label' | 'local' = 'local')
   if (expected === 'local') await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
-async function saveLabel(page: Page) {
+async function saveLabel(page: Page, action: 'Save product' | 'Make preferred' = 'Save product') {
   if (await page.evaluate(() => navigator.onLine)) {
     await page.route('**/api/off/product', (route) => route.fulfill({ status: 404, json: {} }))
   }
@@ -54,7 +54,7 @@ async function saveLabel(page: Page) {
   await field(page, 'Protein (g)').fill('10.6')
   await field(page, 'Energy (kcal)').fill('65')
   await field(page, 'Offer price').fill('1.29')
-  await button(page, 'Make preferred').click()
+  await button(page, action).click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
 }
 
@@ -82,9 +82,16 @@ test('a label saved after an offline cold start matches locally on the next laun
   await expect(second.locator('.metrics')).toContainText('€0.47')
   await expect(second.locator('.slab,.scoreboard')).toHaveCount(0)
   await button(second, 'Reset price').click()
+  await expect(field(second, 'Offer price')).toHaveValue('1.29')
+  await expectSoloFooter(second)
+  await enterPack(second)
   await button(second, 'My Products').click()
-  await expect(second.locator('.product-row')).toHaveCount(1)
-  await expect(second.locator('.product-row')).toContainText('€1.29')
+  await expect(second.locator('.product-row')).toHaveCount(2)
+  await expect(second.locator('.product-row').filter({ hasText: product })).toContainText('€1.29')
+  await button(second, 'Make preferred ' + product).click()
+  await expect(button(second, 'Unset preferred ' + product)).toBeVisible()
+  await second.reload()
+  await button(second, 'My Products').click()
   await expect(button(second, 'Unset preferred ' + product)).toBeVisible()
 })
 
@@ -278,7 +285,8 @@ test('a failed update leaves the app usable and a valid one waits silently durin
   await withReleases(baseURL!, async (url, deploy) => {
     await page.goto(url)
     await expectReady(page)
-    await saveLabel(page)
+    await enterPack(page)
+    await saveLabel(page, 'Make preferred')
     // A worker can remain registered while an asset is evicted. A 200 response
     // with an incorrect body must not restore the readiness indicator.
     deploy('damaged')
@@ -335,8 +343,8 @@ test('a failed update leaves the app usable and a valid one waits silently durin
     await button(page, 'Reset price').click()
     await expect(button(page, 'Update app')).toHaveCount(0)
     await button(page, 'My Products').click()
-    await expect(page.locator('.product-row')).toHaveCount(1)
-    await expect(page.locator('.product-row')).toContainText('€1.29')
+    await expect(page.locator('.product-row')).toHaveCount(2)
+    await expect(page.locator('.product-row').filter({ hasText: product })).toContainText('€1.29')
     await expect(button(page, 'Unset preferred ' + product)).toBeVisible()
     await button(page, 'Close').click()
     await openSearch(page)

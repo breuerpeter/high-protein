@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
-import { positions, addProduct } from './navigation'
+import { positions, addProduct, expectSoloFooter, discard } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -31,11 +31,32 @@ test('the example has one full-width action until the first usable label, includ
   await button(page, 'Close').click()
   await expect(start).toBeVisible()
   await enter(page, '20')
-  await expect(button(page, 'My Products')).toBeVisible()
+  await expectSoloFooter(page)
   await button(page, 'Edit label').click()
+  await expect(button(page, 'Make preferred')).toHaveCount(0)
   await button(page, 'Discard offer').click()
   await expect(start).toBeVisible()
   await expect(button(page, 'My Products')).toHaveCount(0)
+})
+
+test('one saved pack keeps its preference as another pack leaves and rejoins the trip', async ({ page }) => {
+  await enter(page, '20', '1.50')
+  await button(page, 'Save product').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await expectSoloFooter(page)
+  await enter(page, '50')
+  await button(page, 'My Products').click()
+  await button(page, 'Make preferred Pack 1').click()
+  await expect(button(page, 'Unset preferred Pack 1')).toBeVisible()
+  await button(page, 'Close').click()
+  await discard(page)
+  await expectSoloFooter(page)
+  await page.reload()
+  await expectSoloFooter(page)
+  await enter(page, '30')
+  await expect(button(page, 'Make preferred')).toBeVisible()
+  await button(page, 'My Products').click()
+  await expect(button(page, 'Unset preferred Pack 1')).toBeVisible()
 })
 
 test('identical bars keep distinct names across save, edits and reopening', async ({ page }) => {
@@ -64,6 +85,7 @@ test('identical bars keep distinct names across save, edits and reopening', asyn
 
 test('both price orders keep first-use prompts, controls and rank rows in place', async ({ page }) => {
   await enter(page, '20')
+  await expect(page.locator('.price-caption')).toHaveText('This trip')
   const widths = [
     [320, 640],
     [390, 844],
@@ -78,7 +100,7 @@ test('both price orders keep first-use prompts, controls and rank rows in place'
       await expect(page.locator('.solo-insight p')).toHaveText(
         value && value !== '1.'
           ? 'You can leave its price blank.'
-          : 'Enter this price or add a pack with a known price.',
+          : 'Enter shelf price or add a pack with a known price.',
       )
       expect(await positions(page, 'outer')).toEqual(baseline)
       expect(await page.locator('.pack-pair').boundingBox()).toEqual(box)

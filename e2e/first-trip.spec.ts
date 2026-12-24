@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addProduct, positions } from './navigation'
+import { addProduct, expectSoloFooter, openSearch, positions } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -134,8 +134,11 @@ test('temporary packs survive a reload and barcode reuse but only explicitly sav
   await expect(page.locator('.product-row')).toHaveCount(2)
   await page.reload()
   await expect(page.locator('.dial h1')).toHaveText('Plain yogurt')
-  await button(page, 'My Products').click()
+  await expectSoloFooter(page)
+  await expect(page.locator('.ranked')).toHaveCount(0)
+  await openSearch(page)
   await expect(page.locator('.product-row')).toHaveCount(1)
+  await expect(page.locator('.product-row')).toContainText('Plain yogurt')
   await expect(page.getByRole('dialog')).not.toContainText('This trip')
 })
 

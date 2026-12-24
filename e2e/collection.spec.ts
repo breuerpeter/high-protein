@@ -1,6 +1,6 @@
 import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { expectEmptyFooter, openSearch } from './navigation'
+import { expectEmptyFooter, expectSoloFooter, openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
 import type { Data } from '../src/model'
 
@@ -17,7 +17,7 @@ async function open(page: Page, name: string) {
   await item.click()
 }
 
-async function savePack(page: Page, name = 'ja! Skyr Natur', amount = '1.29', preferred = true) {
+async function savePack(page: Page, name = 'ja! Skyr Natur', amount = '1.29', preferred = false) {
   await enterPack(page, name)
   await expect(price(page)).toHaveValue('')
   await price(page).fill(amount)
@@ -75,8 +75,14 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   await price(page).fill('18,75')
   await expect(page.locator('.metrics')).toContainText('€0.59')
   await input(page, 'Name').fill('Vanille – Großpackung')
-  await click(page, 'Make preferred')
+  await expect(page.getByRole('button', { name: 'Make preferred' })).toHaveCount(0)
+  await click(page, 'Save product')
   await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await enterPack(page)
+  await click(page, 'My Products')
+  await click(page, 'Make preferred Vanille – Großpackung')
+  await expect(page.getByRole('button', { name: 'Unset preferred Vanille – Großpackung' })).toBeVisible()
+  await click(page, 'Close')
 
   await page.reload()
   await openSearch(page)
@@ -123,6 +129,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
   await click(page, 'Restore backup')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.reload()
+  await expectSoloFooter(page)
   const restored = await exportBackup(page)
   expect(restored.products).toEqual(backup.products)
   expect(restored.preferred).toEqual(backup.preferred)
@@ -131,7 +138,8 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
 })
 
 test('personal collections and preferences stay in their own browser profiles', async ({ browser, page }) => {
-  await savePack(page)
+  await enterPack(page)
+  await savePack(page, 'ja! Skyr Natur', '1.29', true)
   const other = await browser.newContext()
   try {
     const separate = await other.newPage()
@@ -145,7 +153,7 @@ test('personal collections and preferences stay in their own browser profiles', 
   }
   await page.reload()
   await click(page, 'My Products')
-  await expect(rows(page)).toHaveCount(1)
+  await expect(rows(page)).toHaveCount(2)
   await expect(page.getByRole('button', { name: 'Unset preferred ja! Skyr Natur' })).toBeVisible()
 })
 
@@ -187,7 +195,11 @@ test('a single saved product can reset and update without ever comparing with it
 
 test('editing a label, moving a favorite and deleting it never promote another item', async ({ page }) => {
   await savePack(page)
-  await savePack(page, 'Arla Skyr Natur', '1.99', false)
+  await savePack(page, 'Arla Skyr Natur', '1.99')
+  await click(page, 'My Products')
+  await click(page, 'Make preferred ja! Skyr Natur')
+  await expect(page.getByRole('button', { name: 'Unset preferred ja! Skyr Natur' })).toBeVisible()
+  await click(page, 'Close')
   const before = await exportBackup(page)
   await click(page, 'My Products')
   await rows(page).filter({ hasText: 'ja! Skyr Natur' }).locator('.item').click()
@@ -222,9 +234,8 @@ test('editing a label, moving a favorite and deleting it never promote another i
   page.once('dialog', (d) => d.accept())
   await click(page, 'Delete product')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await click(page, 'My Products')
-  await expect(rows(page)).toHaveCount(1)
-  await click(page, 'Close')
+  await expect(page.locator('.dial h1')).toHaveText('Arla Skyr Natur')
+  await expectSoloFooter(page)
   const remaining = await exportBackup(page)
   expect(remaining.preferred).toEqual({})
   expect(remaining.products).toEqual([before.products[1]])
@@ -300,10 +311,11 @@ test('manual entry checks bounds, creates a category and distinguishes a multipa
 
 test('filters stay local to My Products and a selected peer survives price edits', async ({ page }) => {
   await savePack(page)
-  await savePack(page, 'Arla Skyr Natur', '1.99', false)
-  await savePack(page, 'Speisequark', '1.19', false)
-  await savePack(page, 'Hähnchen-Brustfilet', '6.79', false)
+  await savePack(page, 'Arla Skyr Natur', '1.99')
+  await savePack(page, 'Speisequark', '1.19')
+  await savePack(page, 'Hähnchen-Brustfilet', '6.79')
   await click(page, 'My Products')
+  await click(page, 'Make preferred ja! Skyr Natur')
   await expect(input(page, 'Filter products').locator('optgroup')).toHaveCount(0)
   await input(page, 'Filter products').selectOption({ label: 'Low-fat quark' })
   await expect(rows(page)).toHaveCount(1)
@@ -367,7 +379,7 @@ test('two tabs require a review before saving an offer against a newer collectio
   await price(page).fill('1.10')
   const other = await context.newPage()
   await other.goto('/')
-  await savePack(other)
+  await savePack(other, 'ja! Skyr Natur', '1.29', true)
   await click(page, 'Save product')
   await expect(page.getByText(/Saved products changed in another tab/)).toBeVisible()
   await expect(price(page)).toHaveValue('1.10')

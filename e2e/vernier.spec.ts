@@ -1,5 +1,5 @@
 import { comparison, enterPack } from './labels'
-import { discard, expectEmptyFooter } from './navigation'
+import { discard, expectEmptyFooter, expectSoloFooter } from './navigation'
 import { test, expect, type Page } from '@playwright/test'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -16,6 +16,8 @@ test('Settings sits top right and My Products and Add anchor the thumb row', asy
   await expect(page).toHaveTitle('proteinz')
   await expect(page.locator('header button, .brand, img[src="/mark.svg"]')).toHaveCount(0)
   await expect(page.locator('link[rel=icon][type="image/svg+xml"]')).toHaveAttribute('href', '/mark.svg')
+  await offer(page, 'ja! Skyr Natur')
+  await expectSoloFooter(page)
   await offer(page)
   await amount(page).fill('1.10')
   await expect(page.locator('body')).not.toContainText('proteinz')
@@ -66,7 +68,7 @@ test('drag, tap and keyboard step through the full cost tie without saving', asy
   await page.goto('/')
   await offer(page, 'ja! Skyr Natur')
   await amount(page).fill('1.29')
-  await action(page, 'Make preferred').click()
+  await action(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await offer(page)
   await expect(amount(page)).toHaveValue('')
@@ -102,9 +104,10 @@ test('drag, tap and keyboard step through the full cost tie without saving', asy
   await expect(page.locator('.rank-list')).not.toContainText('Rank by')
   await expect(page.locator('.scoreboard').getByRole('combobox')).toHaveCount(1)
   await discard(page)
-  await action(page, 'My Products').click()
-  await expect(page.locator('.product-row')).toHaveCount(1)
-  await expect(page.locator('.product-row')).toContainText('€1.29')
+  await expectSoloFooter(page)
+  await expect(page.locator('.dial h1')).toHaveText('ja! Skyr Natur')
+  await expect(amount(page)).toHaveValue('1.29')
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
 })
 
 test('scanning from an offer protects unsaved entries and can open a different label', async ({
@@ -136,7 +139,7 @@ test('the break-even price stays read-only before entry, after save and during a
   await page.goto('/')
   await offer(page, 'ja! Skyr Natur')
   await amount(page).fill('1.29')
-  await action(page, 'Make preferred').click()
+  await action(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await offer(page)
   // Feedback for the previous save cannot imply this new pack was also saved.
@@ -170,7 +173,11 @@ test('matches the original Vernier dial on phone and the equal desktop panels', 
   await offer(page)
   await page.evaluate(() => document.fonts.ready)
   const caption = page.locator('.price-caption')
-  await expect(caption).toHaveText('Enter shelf price')
+  await expect(caption).toHaveText('This trip')
+  await expect(page.locator('.solo-insight p')).toHaveText(
+    'Enter shelf price or add a pack with a known price.',
+  )
+  await expectSoloFooter(page)
   const height = await caption.evaluate((el) => el.getBoundingClientRect().height)
   await amount(page).fill('1.10')
   await amount(page).blur()
@@ -186,10 +193,12 @@ test('matches the original Vernier dial on phone and the equal desktop panels', 
   await expect(page.locator('.dial')).toHaveCSS('width', '515px')
   await expect(page.locator('.price-ruler')).toHaveCSS('height', '101px')
   await expect(amount(page)).toHaveCSS('font-size', '105px')
+  await expectSoloFooter(page)
+  await offer(page, 'ja! Skyr Natur')
   await action(page, 'My Products').click()
   await expect(page.getByRole('dialog', { name: 'My Products' })).toBeVisible()
   await expect(page.locator('.dial')).toBeVisible()
-  await action(page, 'Close').click()
+  await page.locator('.product-row .item').filter({ hasText: 'Arla Skyr Natur' }).click()
   await expect(amount(page)).toHaveValue('1.10')
 })
 
@@ -215,9 +224,8 @@ test('opens the working example without seeding My Products, then reopens the la
   await amount(page).fill('1.11')
   await action(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await action(page, 'My Products').click()
-  await expect(page.locator('.product-row')).toHaveCount(1)
-  await action(page, 'Close').click()
+  await expectSoloFooter(page)
+  await expect(page.locator('.ranked')).toHaveCount(0)
   await enterPack(page, 'ja! Skyr Natur')
   await amount(page).fill('1.29')
   await action(page, 'Make preferred').click()
@@ -255,8 +263,8 @@ test('starting with a usual product leaves the unedited demo behind', async ({ p
   await page.goto('/')
   await enterPack(page, 'ja! Skyr Natur')
   await amount(page).fill('1.29')
-  await action(page, 'Make preferred').click()
-  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await action(page, 'Save product').click()
+  await expectSoloFooter(page)
   await expect(amount(page)).toHaveValue('1.29')
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await expect(page.locator('.product-title')).toContainText('ja! Skyr Natur')
@@ -286,6 +294,7 @@ test('a saved price and a trial offer share one uppercase caption and keep the d
   page,
 }) => {
   await page.goto('/')
+  await offer(page)
   await offer(page, 'ja! Skyr Natur')
   await amount(page).fill('1.29')
   await action(page, 'Make preferred').click()
@@ -298,7 +307,9 @@ test('a saved price and a trial offer share one uppercase caption and keep the d
   await expect(caption).toHaveText('From €1.29')
   await expect(caption.locator('label')).toHaveCSS('text-transform', 'uppercase')
   await action(page, 'My Products').click()
-  await expect(page.locator('.product-row')).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
+  await expect(page.locator('.product-row').filter({ hasText: 'ja! Skyr Natur' })).toContainText(
+    /\d{1,2} [A-Z][a-z]+ \d{4}/,
+  )
   await action(page, 'Close').click()
   await amount(page).fill('1.49')
   await expect(caption).toHaveText('From €1.29')

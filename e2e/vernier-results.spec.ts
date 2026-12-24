@@ -1,5 +1,5 @@
 import { comparison, enterPack } from './labels'
-import { positions, startNextTrip } from './navigation'
+import { expectSoloFooter, positions, startNextTrip } from './navigation'
 import { expect, test, type Page } from '@playwright/test'
 
 test('Rankings stay inline with two full rows while comparing and a hint only before selection', async ({
@@ -292,9 +292,13 @@ test('an earlier trip’s saved favorite does not start a comparison, and stoppi
   page,
 }) => {
   await saveSample(page)
-  await click(page, 'Make preferred')
-  await expect(page.getByRole('button', { name: 'Unset preferred', exact: true })).toBeVisible()
+  await enterPack(page, 'Speisequark')
+  await click(page, 'My Products')
+  await click(page, 'Make preferred Arla Skyr Natur')
+  await expect(page.getByRole('button', { name: 'Unset preferred Arla Skyr Natur' })).toBeVisible()
+  await click(page, 'Close')
   await startNextTrip(page)
+  await expectSoloFooter(page)
   await expect(page.locator('.slab,.goal,.win,.scoreboard')).toHaveCount(0)
   await enterPack(page, 'ja! Skyr Natur')
   await price(page).fill('0.78')

@@ -160,7 +160,7 @@ function priceView(
   old: Product | undefined,
   fx: Exchange,
   finishingPrice: boolean,
-  hasGuide: boolean,
+  blankCaption: string,
 ) {
   const { p } = d
   const priceValid = !!p.priceCents
@@ -185,9 +185,7 @@ function priceView(
         ? 'From ' + packLabel(old, fx, true)
         : priceValid
           ? 'This trip'
-          : hasGuide
-            ? 'Shelf price · optional'
-            : 'Enter shelf price'
+          : blankCaption
   const entered = converted && !showingSaved ? 'Entered ' + moneyFromCents(p.priceCents, p.priceCurrency) : ''
   const caption = [context, entered].filter(Boolean).join(' · ')
   const placeholder = '—'
@@ -274,10 +272,9 @@ export default function Offer({
     : { ...data, products: products.map((row) => (d.peerTrial?.id === row.id ? d.peerTrial : row)) }
   const settings = data.settings
   const old = data.products.find((o) => o.id === p.id)
-  const other = findMatch(
-    { ...data, products: products.filter((row) => row.id !== p.id) },
-    { barcode: p.barcode, starterId: p.starterId },
-  )
+  const alternatives = products.filter((row) => row.id !== p.id)
+  const hasAlternative = alternatives.length > 0
+  const other = findMatch({ ...data, products: alternatives }, { barcode: p.barcode, starterId: p.starterId })
   const counted = p.servings !== undefined
   const maxNutrient = counted ? 50000 : 100
   const impossibleWeight = !!(p.grams && p.servings && p.servings * p.protein > p.grams + 1e-9)
@@ -304,6 +301,11 @@ export default function Offer({
     )
   const reference = referenceFor(snapshot, p, d.peer)
   const max = reference ? threshold(p, reference, fx).max : NaN
+  const blankCaption = !hasAlternative
+    ? 'This trip'
+    : validPrice(max)
+      ? 'Shelf price · optional'
+      : 'Enter shelf price'
   const [finishingPrice, setFinishingPrice] = useState(false)
   const {
     priceValid,
@@ -318,7 +320,7 @@ export default function Offer({
     caption,
     scaleValue,
     partial,
-  } = priceView(d, old, fx, finishingPrice, validPrice(max))
+  } = priceView(d, old, fx, finishingPrice, blankCaption)
   const valid = !!(
     (counted ? p.servings : p.grams) &&
     !impossibleWeight &&
@@ -582,7 +584,7 @@ export default function Offer({
       }}
     />
   )
-  const star = (
+  const star = hasAlternative && (
     <button
       className="favorite"
       aria-pressed={!!preferred}
@@ -632,7 +634,7 @@ export default function Offer({
   )
   const actions = (
     <nav className="offer-actions" aria-label="Offer actions">
-      {!!products.length && (
+      {hasAlternative && (
         <button className="library" onClick={navigate}>
           <ToolIcon name="products" /> My Products
         </button>

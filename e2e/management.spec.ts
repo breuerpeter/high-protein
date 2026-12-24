@@ -1,4 +1,5 @@
 import { enterPack } from './labels'
+import { expectSoloFooter } from './navigation'
 import { expect, test, type Page } from '@playwright/test'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
@@ -43,19 +44,20 @@ test('converted rows show the original price and saved date without expanding', 
   await page.clock.setFixedTime(new Date('2025-03-10T12:00:00Z'))
   await page.goto('/')
   await save(page, 'ja! Skyr Natur', '1.29')
+  await enterPack(page)
   await button(page, 'Settings').click()
   await page.getByRole('combobox', { name: 'Currency' }).selectOption('USD')
   await button(page, 'Close').click()
   await page.clock.setFixedTime(new Date('2025-04-04T12:00:00Z'))
   await button(page, 'My Products').click()
-  const row = page.locator('.product-row')
+  const row = page.locator('.product-row').filter({ hasText: 'ja! Skyr Natur' })
   await expect(row).toContainText('$1.61 (€1.29)')
   await expect(row).toContainText('10 Mar 2025')
   await expect(row.getByRole('button')).toHaveCount(2)
   expect(await row.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
-test('deleting a filtered pack keeps the remaining product visible without search or filters', async ({
+test('deleting a filtered pack returns to the lone product without a library or favorite button', async ({
   page,
 }) => {
   await page.goto('/')
@@ -66,6 +68,11 @@ test('deleting a filtered pack keeps the remaining product visible without searc
   const rows = mine.locator('.product-row')
   const search = mine.getByRole('searchbox')
   const filter = mine.getByLabel('Filter products')
+  const remaining = rows.filter({ hasText: 'Speisequark' })
+  // 500 g × 11.8% yields 59 g of protein. €1.19 × 25 / 59 rounds to €0.50.
+  await expect(remaining.locator('.amount b')).toHaveText('€0.50')
+  await mine.getByLabel('Sort by').selectOption('calories')
+  await expect(remaining.locator('.amount b')).toContainText('144 kcal')
   await filter.selectOption('0')
   await search.fill('Arla')
   await expect(rows).toHaveCount(1)
@@ -75,17 +82,9 @@ test('deleting a filtered pack keeps the remaining product visible without searc
   page.once('dialog', (d) => d.accept())
   await button(page, 'Delete product').click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await button(page, 'My Products').click()
-  await expect(search).toHaveCount(0)
-  await expect(filter).toHaveCount(0)
-  await expect(rows).toHaveCount(1)
-  await expect(rows).toContainText('Speisequark')
-  // 500 g × 11.8% yields 59 g of protein. €1.19 × 25 / 59 rounds to €0.50.
-  await expect(rows.locator('.amount b')).toHaveText('€0.50')
-  await mine.getByLabel('Show').selectOption('calories')
-  await expect(rows.locator('.amount b')).toContainText('144 kcal')
-  await rows.locator('.item').click()
-  await expect(mine).toHaveCount(0)
+  await expectSoloFooter(page)
+  await expect(page.locator('.dial h1')).toHaveText('ja! Speisequark Magerstufe')
+  await expect(page.locator('.metrics')).toContainText('€0.50')
   await button(page, 'Edit label').click()
   await expect(page.getByLabel('Name', { exact: true })).toHaveValue('ja! Speisequark Magerstufe')
 })

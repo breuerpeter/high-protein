@@ -10,8 +10,8 @@ async function choose(page: Page, name: string, amount: string) {
 }
 async function seed(page: Page) {
   for (const [name, value, action] of [
-    ['ja! Skyr Natur', '1.29', 'Make preferred'],
     ['Arla Der Cremige', '1.99', 'Save product'],
+    ['ja! Skyr Natur', '1.29', 'Make preferred'],
     ['Speisequark', '1.19', 'Save product'],
   ]) {
     await choose(page, name, value)
@@ -130,6 +130,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
 test('selecting a favorite in Rankings keeps an unsaved offer while reviewing My Products', async ({
   page,
 }) => {
+  await enterPack(page, 'Speisequark')
   await choose(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'Make preferred').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')

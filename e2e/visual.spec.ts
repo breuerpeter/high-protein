@@ -42,11 +42,12 @@ for (const colorScheme of ['light', 'dark'] as const) {
     await review('launch')
     const price = page.getByLabel('Offer price', { exact: true })
     for (const [name, value, action] of [
-      ['ja! Skyr Natur', '1.29', 'Make preferred'],
       ['Arla Der Cremige', '1.99', 'Save product'],
+      ['ja! Skyr Natur', '1.29', 'Make preferred'],
       ['Speisequark', '1.19', 'Save product'],
     ]) {
       await enterPack(page, name)
+      if (name === 'Arla Der Cremige') await review('solo')
       await price.fill(value)
       await button(page, action).click()
       await expect(page.locator('.price-caption')).toHaveText('Saved')

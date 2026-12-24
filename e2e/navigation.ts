@@ -9,6 +9,13 @@ export async function expectEmptyFooter(page: Page) {
   await expect(actions).toHaveText('Add first product')
 }
 
+export async function expectSoloFooter(page: Page) {
+  const actions = page.getByRole('navigation').getByRole('button')
+  await expect(actions).toHaveText(['Edit', 'Add'])
+  await expect(actions.first()).toHaveAccessibleName('Edit label')
+  await expect(actions.last()).toHaveAccessibleName('Add product')
+}
+
 // A reload within 24 hours continues the same shopping trip.
 export async function startNextTrip(page: Page) {
   await page.clock.setFixedTime(new Date(Date.now() + 25 * 60 * 60 * 1000))
