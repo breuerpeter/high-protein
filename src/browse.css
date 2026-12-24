@@ -30,8 +30,11 @@
   letter-spacing: -0.025em;
   gap: 4px;
 }
-.product-picker > .product-row + small {
-  margin: 15px 0 2px;
+.product-picker > .search + small {
+  margin-top: 12px;
+}
+.product-picker > h3 {
+  margin-block: 16px 4px;
 }
 .product-row .item {
   flex: 1;
@@ -39,6 +42,10 @@
   gap: 12px;
   padding: 10px 12px;
   border-radius: inherit;
+}
+/* Keep trip prices aligned with saved prices while the whole row remains tappable. */
+.product-picker:has([data-slot='item-actions']) .product-row .item:only-child {
+  padding-inline-end: calc(12px + 44px);
 }
 @media (hover: hover) {
   .product-row:hover {

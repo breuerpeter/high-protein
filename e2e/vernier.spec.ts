@@ -173,7 +173,7 @@ test('matches the original Vernier dial on phone and the equal desktop panels', 
   await offer(page)
   await page.evaluate(() => document.fonts.ready)
   const caption = page.locator('.price-caption')
-  await expect(caption).toHaveText('This trip')
+  await expect(caption).toHaveText('Enter shelf price')
   await expect(page.locator('.solo-insight p')).toHaveText(
     'Enter shelf price or add a pack with a known price.',
   )

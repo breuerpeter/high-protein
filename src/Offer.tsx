@@ -155,13 +155,7 @@ function OfferGrid({
     </div>
   )
 }
-function priceView(
-  d: Draft,
-  old: Product | undefined,
-  fx: Exchange,
-  finishingPrice: boolean,
-  blankCaption: string,
-) {
+function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPrice: boolean) {
   const { p } = d
   const priceValid = !!p.priceCents
   const changedPrice = !!old && (old.priceCents !== p.priceCents || old.priceCurrency !== p.priceCurrency)
@@ -185,7 +179,7 @@ function priceView(
         ? 'From ' + packLabel(old, fx, true)
         : priceValid
           ? 'This trip'
-          : blankCaption
+          : 'Enter shelf price'
   const entered = converted && !showingSaved ? 'Entered ' + moneyFromCents(p.priceCents, p.priceCurrency) : ''
   const caption = [context, entered].filter(Boolean).join(' · ')
   const placeholder = '—'
@@ -301,11 +295,6 @@ export default function Offer({
     )
   const reference = referenceFor(snapshot, p, d.peer)
   const max = reference ? threshold(p, reference, fx).max : NaN
-  const blankCaption = !hasAlternative
-    ? 'This trip'
-    : validPrice(max)
-      ? 'Shelf price · optional'
-      : 'Enter shelf price'
   const [finishingPrice, setFinishingPrice] = useState(false)
   const {
     priceValid,
@@ -320,7 +309,7 @@ export default function Offer({
     caption,
     scaleValue,
     partial,
-  } = priceView(d, old, fx, finishingPrice, blankCaption)
+  } = priceView(d, old, fx, finishingPrice)
   const valid = !!(
     (counted ? p.servings : p.grams) &&
     !impossibleWeight &&
@@ -827,7 +816,7 @@ export default function Offer({
           footer={labelActions}
         >
           {mode && (
-            <div className="add-panel" data-mode={mode}>
+            <div className="add-panel">
               <div className="segments" role="group" aria-label="Add method">
                 {addMethods.map(([id, text, label]) => (
                   <button
@@ -961,8 +950,8 @@ export default function Offer({
                 )}
                 <div className="label-facts" role="group" aria-labelledby="label-unit">
                   <small id="label-unit">{labelUnit(p)}</small>
-                  {counted && number('servings', 'Servings in pack', 1e6)}
                   <div className="label-core">
+                    {counted && number('servings', 'Servings in pack', 1e6)}
                     <div className="fields">
                       {number('protein', 'Protein (g)', maxNutrient)}
                       {number('kcal', 'Energy (kcal)', maxNutrient * 10, true)}

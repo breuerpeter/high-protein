@@ -194,6 +194,7 @@ test('unavailable prices preserve both scopes, the valid threshold and a still d
       await expect(page.locator('.metrics strong')).toHaveText(cost)
       if (cost === '—') {
         await expect(page.locator('.scope strong')).toHaveText(['—', '—'])
+        expect((await page.locator('.slab').boundingBox())!.height).toBeLessThan(130)
       }
       expect(await positions(page, 'outer'), width + ' ' + amount).toEqual(baseline)
       expect(await labels(), width + ' ' + amount).toEqual(labelPositions)
@@ -276,7 +277,9 @@ test('nutrition groups label values under a single unit heading', async ({ page 
     /Fiber, Fat, Saturated fat, Carbohydrate, Sugars/i,
   )
   await expect(facts.getByText('Product details')).toHaveCount(0)
-  await expect(facts.getByRole('link', { name: /Product source/ })).toBeVisible()
+  const source = facts.getByRole('link', { name: /Product source/ })
+  await expect(source).toBeVisible()
+  expect((await source.boundingBox())!.height).toBeGreaterThanOrEqual(44)
 })
 
 const click = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).click()

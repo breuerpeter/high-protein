@@ -89,15 +89,30 @@
   font-weight: 670;
 }
 
-/* The unpriced guide occupies the same space as verdict and break-even row together. */
+.results .table :is(th, td):not(:first-child) {
+  padding-inline-start: 10px;
+}
+.results .table table + small,
+.results .detail dl + small {
+  margin-top: 10px;
+}
+.results .detail > a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
 .slab {
   --limit-height: 44px;
-  --answer-height: clamp(70px, 8svh, 80px);
   --mark: var(--near, var(--primary));
   border-radius: 20px;
   padding: 2px 16px 0;
   margin: 4px 0 6px;
   background: color-mix(in srgb, var(--mark) 6.5%, var(--paper));
+}
+/* Center the shorter guide without moving the dial or rankings when a price is entered. */
+.slab:has(.guide) {
+  margin-block: calc(4px + var(--limit-height) / 2) calc(6px + var(--limit-height) / 2);
 }
 @media (prefers-color-scheme: dark) {
   [data-tone='teal'] .slab {
@@ -149,11 +164,8 @@
   text-align: left;
   width: 100%;
   gap: 3px;
-  height: var(--answer-height);
+  height: clamp(70px, 8svh, 80px);
   padding: 0 17px 6px 0;
-}
-.answer.guide {
-  height: calc(var(--answer-height) + var(--limit-height));
 }
 .answer > svg {
   position: absolute;
@@ -185,7 +197,7 @@
 }
 .answer small {
   width: 100%;
-  font-size: clamp(12.5px, 3.55vw, 15px);
+  font-size: clamp(12px, 3.55vw, 15px);
   margin: 0;
   color: var(--soft);
   font-weight: 480;

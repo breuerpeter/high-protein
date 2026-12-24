@@ -347,7 +347,7 @@
   height: 20px;
 }
 /* Removing filter results must not move the search field under the shopper's fingers. */
-dialog:has(.add-panel[data-mode='search']) {
+dialog:has(.product-picker > .search) {
   height: min(89svh, 840px);
 }
 .segments {

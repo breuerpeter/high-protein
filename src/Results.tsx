@@ -63,6 +63,15 @@ function Limit({ p, refItem: r, target }: { p: Product; refItem: Product; target
     </div>
   )
 }
+function foodAmount(pack: Product, grams: number) {
+  return pack.grams ? (
+    <>
+      {decimal(grams, 0)} g <small>{pack.basis}</small>
+    </>
+  ) : (
+    '—'
+  )
+}
 function CompareTable({
   p,
   r,
@@ -135,8 +144,8 @@ function CompareTable({
           </tr>
           <tr>
             <th>Food</th>
-            <td>{p.grams ? decimal(a.foodGrams, 0) + ' g ' + p.basis : '—'}</td>
-            <td>{r.grams ? decimal(b.foodGrams, 0) + ' g ' + r.basis : '—'}</td>
+            <td>{foodAmount(p, a.foodGrams)}</td>
+            <td>{foodAmount(r, b.foodGrams)}</td>
           </tr>
           <tr>
             <th>Difference</th>

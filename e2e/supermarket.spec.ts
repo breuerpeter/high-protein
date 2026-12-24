@@ -67,7 +67,7 @@ test('identical bars keep distinct names across save, edits and reopening', asyn
   await expect(page.locator('.dial h1')).toHaveText('Pack 2')
   await expect(page.locator('.against')).toContainText('Pack 1')
   await expect(page.locator('.product-title')).toContainText('20 g protein per pack')
-  await expect(page.locator('.price-caption')).toHaveText('Shelf price · optional')
+  await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
   await price(page).fill('1.29')
   await expect(page.locator('.verdict')).toHaveText('€0.26 cheaper')
   await page.reload()
@@ -85,7 +85,7 @@ test('identical bars keep distinct names across save, edits and reopening', asyn
 
 test('both price orders keep first-use prompts, controls and rank rows in place', async ({ page }) => {
   await enter(page, '20')
-  await expect(page.locator('.price-caption')).toHaveText('This trip')
+  await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
   const widths = [
     [320, 640],
     [390, 844],
@@ -120,7 +120,7 @@ test('both price orders keep first-use prompts, controls and rank rows in place'
   }
   await page.getByRole('button', { name: /See what to pay for Pack 1/ }).click()
   await expect(page.locator('.answer')).toHaveText('Pay up to €1.20')
-  await expect(page.locator('.price-caption')).toHaveText('Shelf price · optional')
+  await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
   await expect(price(page)).toHaveValue('')
   await button(page, 'Stop comparing').click()
   await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')

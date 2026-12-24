@@ -115,3 +115,45 @@ test('the clear search focus ring stops before the submit button', async ({ page
   expect(ring.width).toBeGreaterThan(0)
   expect(ring.right).toBeLessThanOrEqual(submit!.x)
 })
+
+test('Settings keeps the heading close to its explanation and backup buttons equally wide', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await button(page, 'Settings').click()
+  await page.evaluate(() => document.fonts.ready)
+  const heading = page.getByRole('heading', { name: 'Balanced ranking' })
+  const help = page.getByText(/^Higher weights/)
+  const quality = page.getByRole('slider', { name: 'Quality' })
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 740 })
+    const title = (await heading.boundingBox())!
+    const gap = (await help.boundingBox())!.y - title.y - title.height
+    expect(gap).toBeGreaterThanOrEqual(4)
+    expect(gap).toBeLessThanOrEqual(10)
+    const slider = (await quality.boundingBox())!
+    expect(slider.height).toBeGreaterThanOrEqual(44)
+    const backup = (await button(page, 'Export backup').boundingBox())!
+    const choose = (await page.getByText('Choose backup', { exact: true }).boundingBox())!
+    expect(Math.abs(backup.width - choose.width)).toBeLessThan(1)
+    expect(backup.y === choose.y).toBe(width === 390)
+    await quality.fill('50')
+    await expect(button(page, 'Reset weights')).toBeVisible()
+    expect(await quality.boundingBox()).toEqual(slider)
+    await button(page, 'Reset weights').click()
+  }
+})
+
+test('the comparison table separates values and leaves space above its note', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.locator('.answer').click()
+  const table = page.getByRole('table')
+  await expect(table).toBeVisible()
+  const cell = table.getByRole('cell').first()
+  expect(
+    await cell.evaluate((el) => parseFloat(getComputedStyle(el).paddingInlineStart)),
+  ).toBeGreaterThanOrEqual(8)
+  const bottom = (await table.boundingBox())!
+  const note = (await page.getByText(/^Higher Balanced/).boundingBox())!
+  expect(note.y - bottom.y - bottom.height).toBeGreaterThanOrEqual(8)
+})

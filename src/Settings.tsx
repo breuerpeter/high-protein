@@ -140,15 +140,10 @@ export default function Settings({
         {rates}
       </section>
       <section className="settings">
-        <div className="line" style={{ minHeight: 44 }}>
+        <div className="line">
           <h3>Balanced ranking</h3>
           {factors.some((key) => weights[key] !== defaults[key]) && (
-            <button
-              className="link"
-              style={{ minWidth: 44 }}
-              aria-label="Reset weights"
-              onClick={() => changeWeights(defaults)}
-            >
+            <button className="link" aria-label="Reset weights" onClick={() => changeWeights(defaults)}>
               Reset
             </button>
           )}

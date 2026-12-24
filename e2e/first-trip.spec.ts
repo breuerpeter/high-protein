@@ -47,8 +47,8 @@ test('compares two scans without saving, keeps the price blank and the layout st
   await expect(page.locator('.ranked')).toHaveAttribute('aria-pressed', 'true')
   // The bar provides 20 g vs. 50 g in the €3 tub. Break-even is €3 × 20 / 50.
   await expect(page.locator('.answer')).toHaveText('Pay up to €1.20')
-  await expect(page.locator('.price-caption')).toHaveText('Shelf price · optional')
-  await expect(price(page)).toHaveAccessibleDescription('Shelf price · optional')
+  await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
+  await expect(price(page)).toHaveAccessibleDescription('Enter shelf price')
   await expect(page.locator('.answer small,.win')).toHaveCount(0)
   await expect(price(page)).toHaveValue('')
   await page.locator('.answer').click()
@@ -67,7 +67,9 @@ test('compares two scans without saving, keeps the price blank and the layout st
     await page.setViewportSize({ width, height })
     await price(page).fill('')
     const baseline = await positions(page, 'outer')
+    const compact = (await page.locator('.slab').boundingBox())!
     const unpriced = (await page.locator('.answer').boundingBox())!
+    expect(unpriced.height).toBeGreaterThanOrEqual(44)
     const verdict = (await page.locator('.verdict').boundingBox())!
     expect(Math.abs(verdict.y + verdict.height / 2 - unpriced.y - unpriced.height / 2)).toBeLessThan(4)
     for (const [value, result] of [
@@ -83,7 +85,8 @@ test('compares two scans without saving, keeps the price blank and the layout st
       expect(await positions(page, 'outer'), width + ' at ' + value).toEqual(baseline)
       if (value === '1.20') {
         const last = (await page.locator('.win').boundingBox())!
-        expect(last.y + last.height).toBeCloseTo(unpriced.y + unpriced.height, 1)
+        const full = (await page.locator('.slab').boundingBox())!
+        expect(full.height - compact.height).toBe(last.height)
       }
     }
   }
