@@ -1,3 +1,4 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { expectUncovered } from './navigation'
 
@@ -6,8 +7,8 @@ const field = (page: Page, name: string) => page.getByLabel(name, { exact: true 
 
 async function savedLabel(page: Page) {
   await page.goto('/')
-  await button(page, 'Add product').click()
-  await button(page, 'Use this example').click()
+  await enterPack(page)
+  await page.getByLabel('Offer price', { exact: true }).fill('1.10')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await field(page, 'Offer price').fill('0.78')
@@ -43,6 +44,7 @@ test('category creation is an integrated action with a neutral start and reversi
   page,
 }) => {
   await page.goto('/')
+  await enterPack(page)
   await button(page, 'Edit label').click()
   const create = button(page, 'New')
   await expect(create).toHaveCSS('border-top-width', '0px')

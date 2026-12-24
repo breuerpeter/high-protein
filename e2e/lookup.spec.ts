@@ -1,3 +1,4 @@
+import { enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
 import { discard, expectUncovered, openSearch } from './navigation'
 
@@ -110,22 +111,22 @@ test('one product credit survives edits and a reload, with explanations on the n
   await expect(help).toHaveAttribute('aria-expanded', 'false')
   await help.press('Enter')
   await expect(help).toHaveAttribute('aria-expanded', 'true')
-  await expect(page.getByText(/category estimate/i)).toBeVisible()
+  await expect(page.getByText(/estimates use the selected category/i)).toBeVisible()
   await button(page, 'About DIAAS confidence').click()
   await expect(page.getByText(/toward 100/)).toBeVisible()
   await button(page, 'About Adjusted DIAAS').click()
   await expect(page.getByText(/neutral/i)).toBeVisible()
   await button(page, 'About Leucine').click()
-  await expect(page.getByText(/category estimate/i)).toBeVisible()
+  await expect(page.getByText(/estimates use the selected category/i)).toBeVisible()
 })
 
-test('starter-specific leucine keeps its own help and source, without online lookup credits', async ({
-  page,
-}) => {
+test('manually corrected leucine keeps its own help and source without lookup credits', async ({ page }) => {
   await page.goto('/')
-  await openSearch(page)
-  await page.getByRole('searchbox').fill('Bodylab')
-  await page.getByRole('button', { name: /Bodylab Whey Protein Bio/ }).click()
+  await enterPack(page, 'Bodylab')
+  await button(page, 'Edit label').click()
+  await field(page, 'Source URL (HTTPS)').fill('https://www.bodylab24.de/products/whey-protein-bio-1000g')
+  await field(page, 'Leucine (mg/g protein)').fill('115')
+  await button(page, 'Use label').click()
   await expect(page.getByRole('link', { name: 'Open Food Facts' })).toHaveCount(0)
   await button(page, 'Nutrition & sources').click()
   await expect(page.getByRole('link', { name: /Product source/ })).toHaveAttribute(
@@ -134,7 +135,7 @@ test('starter-specific leucine keeps its own help and source, without online loo
   )
   await expect(page.getByText('115 mg/g protein')).toBeVisible()
   await button(page, 'About Leucine').click()
-  await expect(page.getByText(/product label/i)).toBeVisible()
+  await expect(page.getByText(/you edited/i)).toBeVisible()
 })
 
 test('a submitted name keeps the local match and shows online results without a separate search step', async ({
@@ -146,6 +147,10 @@ test('a submitted name keeps the local match and shows online results without a 
     return route.fulfill({ json: { products: [hit] } })
   })
   await page.goto('/')
+  await enterPack(page)
+  await field(page, 'Offer price').fill('1.10')
+  await button(page, 'Save product').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
   await openSearch(page)
   const input = page.getByRole('searchbox')
   await input.fill('Arla Skyr Natur')
@@ -162,18 +167,10 @@ test('a submitted name keeps the local match and shows online results without a 
   await expect(page.getByText('Test Skyr')).toHaveCount(0)
   await button(page, 'Close').click()
   await button(page, 'My Products').click()
-  await expect(page.getByText('No products yet')).toBeVisible()
+  await expect(local).toBeVisible()
   await expect(input).toHaveCount(0)
   await button(page, 'Close').click()
-  await openSearch(page)
-  await input.fill('Arla Skyr Natur')
-  await local.locator('.item').click()
-  await field(page, 'Offer price').fill('1.10')
-  await button(page, 'Save product').click()
-  await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await openSearch(page)
-  await input.fill('ja! Skyr Natur')
-  await page.locator('.product-row .item').first().click()
+  await enterPack(page, 'ja! Skyr Natur')
   await field(page, 'Offer price').fill('1.29')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -260,6 +257,7 @@ test('lookup fills missing fields while retaining prior package corrections', as
   await page.goto('/')
   await openSearch(page)
   await button(page, 'Enter manually').click()
+  await button(page, 'Full label').click()
   await field(page, 'Barcode').fill(code)
   await field(page, 'Name').fill('Different label')
   await field(page, 'Usable grams').fill('500')
@@ -285,6 +283,7 @@ test('a successful lookup keeps an invalid optional nutrient editable with prior
   await page.goto('/')
   await button(page, 'Add product').click()
   await button(page, 'Enter manually').click()
+  await button(page, 'Full label').click()
   await field(page, 'Name').fill('Different label')
   await field(page, 'Offer price').fill('1.10')
   await field(page, 'Salt (g)').fill('101')
@@ -307,8 +306,8 @@ test('a successful lookup returning the original pack weight keeps the copy open
 }) => {
   await page.route('**/api/off/product', (route) => route.fulfill({ json: { product: label } }))
   await page.goto('/')
-  await button(page, 'Add product').click()
-  await button(page, 'Use this example').click()
+  await enterPack(page)
+  await page.getByLabel('Offer price', { exact: true }).fill('1.10')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await button(page, 'Add product').click()
@@ -339,5 +338,61 @@ test.describe('touch barcode lookup', () => {
     await expect(price).not.toBeFocused()
     await price.tap()
     await expect(price).toBeFocused()
+  })
+})
+
+test.describe('regional product results', () => {
+  // WebKit can route fetches through the service worker before Playwright can fulfill the provider mock.
+  test.use({ locale: 'fr-CA', serviceWorkers: 'block' })
+
+  test('localizes product names, ranks a local match first and opens the exact imported code', async ({
+    page,
+  }) => {
+    const languages: string[] = []
+    const imported = {
+      code: '96385074',
+      product_name: { fr: 'Yaourt de Paris', en: 'Paris yogurt' },
+      countries: ['en:france'],
+    }
+    const local = {
+      code: normalized,
+      product_name: { fr: 'Yaourt du Québec', en: 'Québec yogurt' },
+      countries: ['en:canada'],
+    }
+    await page.route('**/api/off/*', (route) => {
+      const req = route.request()
+      languages.push(req.headers()['accept-language'])
+      if (req.url().endsWith('search')) {
+        return route.fulfill({ json: { products: [imported, local] } })
+      }
+      return route.fulfill({
+        json: {
+          product: {
+            code: req.postDataJSON().code,
+            product_name_fr: 'Yaourt de Paris',
+            product_name_en: 'Paris yogurt',
+            quantity: '500 g',
+            nutrition_data_per: '100g',
+            nutriments: { proteins_100g: 10 },
+          },
+        },
+      })
+    })
+    await page.goto('/')
+    await openSearch(page)
+    await page.getByRole('searchbox').fill('yaourt')
+    await page.getByRole('searchbox').press('Enter')
+    const results = page.locator('.remote .item')
+    await expect(results.locator('b')).toHaveText(['Yaourt du Québec', 'Yaourt de Paris'])
+    await results.last().click()
+    await expect(page.locator('.dial h1')).toHaveText('Yaourt de Paris')
+    await expect(field(page, 'Offer price')).toHaveValue('')
+    await field(page, 'Offer price').fill('3,00')
+    await expect(page.locator('.metrics strong')).toHaveText('CAD 1,50')
+    await expect(page.locator('.metrics')).not.toContainText(/NaN|0 kcal/)
+    await button(page, 'Edit label').click()
+    await expect(field(page, 'Barcode')).toHaveValue(imported.code)
+    await expect(field(page, 'Energy (kcal)')).toHaveValue('')
+    expect(languages).toEqual(['fr,en', 'fr,en'])
   })
 })

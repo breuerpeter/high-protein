@@ -10,9 +10,9 @@ export function parsePrice(text: string, currency: Currency = 'EUR'): number | n
 
 const validPrice = (value: number) => value > 0 && Number.isSafeInteger(value)
 const positive = (value: number) => value > 0 && Number.isFinite(value)
-const validProtein = (p: Product) => p.protein > 0 && p.protein <= 100
-const validPack = (p: Product) => validProtein(p) && positive(p.grams)
-const validEnergy = (p: Product) => validProtein(p) && p.kcal > 0 && p.kcal <= 1000
+const validProtein = (p: Product) => p.protein > 0 && p.protein <= (p.servings ? 50000 : 100)
+const validPack = (p: Product) => validProtein(p) && positive(p.servings ?? p.grams)
+const validEnergy = (p: Product) => validProtein(p) && p.kcal > 0 && p.kcal <= (p.servings ? 500000 : 1000)
 
 // The label's decimal representation is authoritative. Keep ratios exact until
 // after comparing, subtracting or finding the last winning currency increment.
@@ -55,12 +55,20 @@ function priced(p: Product, fx: Exchange, top: number[], bottom: number[]) {
     : null
 }
 export const packPrice = (p: Product, fx: Exchange) => value(priced(p, fx, [], [100]))
+// Express total protein in hundredths of a gram as factors. Never round a serving or a converted weight.
+const pack = (p: Product) => (p.servings ? [100, p.servings, p.protein] : [p.grams, p.protein])
 const cost = (p: Product, target: number, fx: Exchange) =>
-  positive(target) && validPack(p) ? priced(p, fx, [target], [p.grams, p.protein]) : null
+  positive(target) && validPack(p) ? priced(p, fx, [target], pack(p)) : null
 const energy = (p: Product, target: number) =>
   positive(target) && validEnergy(p) ? ratio([p.kcal, target], [p.protein]) : null
 const mass = (p: Product, target: number) =>
-  positive(target) && validProtein(p) ? ratio([100, target], [p.protein]) : null
+  positive(target) && validProtein(p)
+    ? p.servings
+      ? positive(p.grams)
+        ? ratio([p.grams, target], [p.servings, p.protein])
+        : null
+      : ratio([100, target], [p.protein])
+    : null
 
 export function delta(candidate: Product, reference: Product, target: number, fx = euros) {
   return {
@@ -85,13 +93,13 @@ export function threshold(candidate: Product, reference: Product, fx = euros, ta
   const parity =
     validPack(candidate) &&
     validPack(reference) &&
-    priced(reference, fx, [candidate.grams, candidate.protein], [reference.grams, reference.protein, step])
+    priced(reference, fx, pack(candidate), [...pack(reference), step])
   if (!parity || !positive(targetGrams)) {
     return { max: NaN, match: null, reduction: NaN }
   }
   const { n, d } = parity
   // Save one display increment per target portion. Floor only the final pack amount.
-  const portions = ratio([candidate.grams, candidate.protein], [100, targetGrams])
+  const portions = ratio(pack(candidate), [100, targetGrams])
   const limit = { n: cross(parity, portions), d: d * portions.d }
   const winning = limit.n > 0n ? limit.n / limit.d : 0n
   const max = Number(winning) * step
@@ -121,7 +129,7 @@ export function metrics(p: Product, target: number, weights: Weights, fx = euros
     diaasConfidence <= 100
       ? (diaas / 100) ** (diaasConfidence / 100)
       : 1
-  const packProtein = validPack(p) ? value(ratio([p.grams, p.protein], [100])) : NaN
+  const packProtein = validPack(p) ? value(ratio(pack(p), [100])) : NaN
   const x = packProtein / packPrice(p, fx)
   const y = validEnergy(p) ? (100 * p.protein) / p.kcal : NaN
   const leucineGrams =
@@ -159,18 +167,19 @@ export function rank(
     exact: sort === 'cost' ? cost(product, targetGrams, fx) : sort === 'calories' ? energy(product, 1) : null,
     score: sort === 'balanced' ? metrics(product, 1, weights, fx).utility : NaN,
   }))
-  if (rows.some((row) => !row.exact && !Number.isFinite(row.score))) return []
+  // A missing label stays selectable in the UI but earns no rank.
+  const comparable = rows.filter((row) => row.exact || Number.isFinite(row.score))
 
   // Keep the true leader first. Count cheaper rows without chaining near-ties.
   const minimum = sort === 'cost' ? priceStep(fx.currency) : 0
-  rows.sort((a, b) => {
+  comparable.sort((a, b) => {
     const order = a.exact && b.exact ? Number(cross(a.exact, b.exact)) : b.score - a.score
     return order || a.product.id.localeCompare(b.product.id, 'en')
   })
   let better = 0
-  return rows.map((row, i) => {
+  return comparable.map((row, i) => {
     while (better < i) {
-      const prior = rows[better]
+      const prior = comparable[better]
       const tied =
         prior.exact && row.exact
           ? difference(prior.exact, row.exact, minimum) === 0

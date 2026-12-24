@@ -1,8 +1,10 @@
-# Starter catalog source check
+# Category estimates and historical labels
 
-Checked all 33 links on 2026-12-22. The app preserves the original fixture. Check the package and enter today’s price before saving. The retailer listings do not establish the model’s DIAAS assumptions or confidence settings.
+The app ships [category estimates](src/catalog.json) and a fictional two-pack [example](src/draft.ts). Category assumptions are editable estimates. A retailer listing does not establish DIAAS, leucine or confidence. Labels without a reliable category can use **Other**, which carries no estimates.
 
-**Review p08 before any catalog revision.** Two snapshots of the same Combi link disagree on the name, energy and salt. The p05 listing could not be verified. For the two tuna products, check the drained weight on the can. Products p19 and p20 have variable weights.
+The following review documents the [historical fixtures](e2e/fixtures/catalog.json) used in regression tests. These products and prices are absent from the shopping interface. Keep their identifiers stable for saved records and older backups. There is no live retailer catalog to maintain.
+
+The 2026-12-22 check found conflicting snapshots for p08 and could not verify p05. Some tuna weights were ambiguous. Products p19 and p20 have variable weights.
 
 ## Reading the results
 

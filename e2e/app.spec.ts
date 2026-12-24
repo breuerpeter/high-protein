@@ -1,19 +1,10 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { discard, openSearch } from './navigation'
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
 async function choose(page: Page, name: string, amount: string) {
-  await openSearch(page)
-  await chooseInPicker(page, name, amount)
-}
-
-async function chooseInPicker(page: Page, name: string, amount: string) {
-  await page.getByRole('searchbox').fill(name)
-  await page
-    .locator('.product-row')
-    .getByRole('button', { name: new RegExp(name, 'i') })
-    .first()
-    .click()
+  await enterPack(page, name)
   await expect(price(page)).toBeFocused()
   await price(page).fill(amount)
 }
@@ -31,16 +22,15 @@ async function seed(page: Page) {
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
-test('new profile and all examples', async ({ page }) => {
+test('the opening demo stays out of Add and My Products', async ({ page }) => {
+  await expect(page.locator('.price-caption')).toHaveText('Example')
+  await expect(page.locator('.ranked')).toHaveCount(1)
   await openSearch(page)
-  await button(page, 'Browse 33 examples').click()
-  await expect(page.locator('.product-row')).toHaveCount(33)
-  await page.getByLabel('Filter products').selectOption('0')
-  await expect(page.locator('.product-row')).toHaveCount(3)
-  await button(page, 'Browse 33 examples').click()
-  await expect(page.locator('.product-row')).toHaveCount(33)
-  await button(page, 'Browse 33 examples').click()
-  await chooseInPicker(page, 'Arla Skyr Natur', '1,10')
+  const sheet = page.getByRole('dialog')
+  await expect(sheet.locator('.product-row')).toHaveCount(0)
+  await expect(sheet.getByText(/Greek yogurt|Protein bar|Examples only/)).toHaveCount(0)
+  await button(page, 'Close').click()
+  await choose(page, 'Arla Skyr Natur', '1,10')
   await expect(page.getByText('€0.56', { exact: true }).first()).toBeVisible()
   await expect(page.locator('.scoreboard')).toHaveCount(0)
   await expect(page.getByLabel('Rank by')).toHaveCount(0)
@@ -49,7 +39,7 @@ test('new profile and all examples', async ({ page }) => {
   await page.getByRole('button', { name: 'My Products', exact: true }).click()
   await expect(page.getByText('No products yet')).toBeVisible()
 })
-test('examples are a local Search filter, keeping the query and separating pack from portion prices', async ({
+test('search filters local products without moving the field or inserting example prices', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 680 })
@@ -59,36 +49,16 @@ test('examples are a local Search filter, keeping the query and separating pack 
   await openSearch(page)
   const sheet = page.getByRole('dialog', { name: 'Add product' })
   const field = sheet.getByRole('searchbox')
-  const examples = button(page, 'Browse 33 examples')
   const rows = sheet.locator('.product-row')
   await expect(sheet.getByRole('group', { name: 'Add method' }).getByRole('button')).toHaveCount(3)
-  await expect(examples).toHaveAttribute('aria-pressed', 'false')
   await field.fill('Arla')
-  await expect(sheet).toContainText('Pack prices')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first()).toContainText('€1.10')
   const before = await sheet.locator('.search').boundingBox()
-  await expect(rows.first()).toContainText('€1.10')
-  await examples.click()
-  await expect(examples).toHaveAttribute('aria-pressed', 'true')
-  await expect(field).toHaveValue('Arla')
-  expect(await sheet.locator('.search').boundingBox()).toEqual(before)
-  await expect(button(page, 'Search Open Food Facts')).toHaveCount(0)
-  await expect(rows).toHaveCount(2)
-  await expect(sheet).toContainText('Per 25 g protein')
-  // The example costs €1.99 for 49.5 g protein, €1.01 per 25 g.
-  await expect(rows.first()).toContainText('€1.01')
-  await sheet.getByLabel('Sort by').selectOption('calories')
-  await expect(rows.first().locator('.amount b')).toContainText('143 kcal')
-  await sheet.getByLabel('Filter products').selectOption('1')
+  await field.fill('Greek yogurt')
   await expect(rows).toHaveCount(0)
-  await examples.click()
-  await expect(rows).toHaveCount(2)
-  await expect(field).toHaveValue('Arla')
-  await expect(rows.first()).toContainText('€1.10')
-  await field.fill('Cremige')
-  await expect(sheet).toContainText('Saved pack prices')
-  await field.fill('ja!')
-  await expect(sheet).toContainText('Example pack prices')
   await expect(button(page, 'Search Open Food Facts')).toBeVisible()
+  expect(await sheet.locator('.search').boundingBox()).toEqual(before)
   expect(await sheet.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
 })
 
@@ -101,7 +71,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
   await page.evaluate(() => {
     const write = IDBObjectStore.prototype.put
     IDBObjectStore.prototype.put = function (...args) {
-      document.body.dataset.wrote = 'yes'
+      if (args[1] === 'collection') document.body.dataset.wrote = 'yes'
       return write.apply(this, args)
     }
   })
@@ -128,7 +98,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
     await price(page).fill(incomplete)
     await expect(page.locator('.metrics')).not.toContainText('€0.50')
     await expect(page.locator('.slab')).toContainText('€1.18')
-    await expect(button(page, 'Save product')).toBeDisabled()
+    await expect(button(page, 'Save product')).toHaveCount(0)
   }
   expect(requests).toEqual([])
   expect(await page.evaluate(() => [window.history.length, document.body.dataset.wrote])).toEqual([
@@ -169,10 +139,8 @@ test('selecting a favorite in Rankings keeps an unsaved offer while reviewing My
   await expect(price(page)).toHaveValue('1.10')
   await expect(page.locator('.answer')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
   await button(page, 'My Products').click()
-  await expect(page.locator('.product-row')).toHaveCount(1)
-  page.once('dialog', (d) => d.dismiss())
-  await page.locator('.product-row .item').click()
-  await button(page, 'Close').click()
+  await expect(page.locator('.product-row')).toHaveCount(2)
+  await page.locator('.product-row .item').filter({ hasText: 'Arla Skyr Natur' }).click()
   await expect(price(page)).toHaveValue('1.10')
   await expect(page.locator('.slab')).toContainText('ja! Skyr Natur')
 })
@@ -180,6 +148,7 @@ test('simple keyboard input at 320px with a long label and 200% zoom equivalent'
   await page.setViewportSize({ width: 320, height: 560 })
   await openSearch(page)
   await button(page, 'Enter manually').click()
+  await button(page, 'Full label').click()
   await page.getByLabel('Name', { exact: true }).fill('ÜberlangePackungsbezeichnung'.repeat(12))
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('9')
   await page.getByLabel('Usable grams').fill('150')
@@ -218,6 +187,7 @@ test('known pack and values stay in place as the keyboard opens', async ({ page 
 test('a saved barcode entered while reviewing another label never duplicates a pack', async ({ page }) => {
   await openSearch(page)
   await button(page, 'Enter manually').click()
+  await button(page, 'Full label').click()
   const field = (name: string) => page.getByLabel(name, { exact: true })
   await field('Name').fill('Example')
   await page.getByRole('combobox', { name: 'Category', exact: true }).selectOption('0')

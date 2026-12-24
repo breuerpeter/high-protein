@@ -1,5 +1,5 @@
-import { blank, starters, unknown, type Product, type Category, type Data } from './model'
-import { places } from './money'
+import { blank, other, unknown, type Product, type Category, type Data } from './model'
+import { priceFromCents, priceStep, type Currency } from './money'
 import { canonical } from './gtin'
 
 export function readNumber(raw: string, max: number, zero = false) {
@@ -15,9 +15,6 @@ export function findMatch(data: Data, item: Partial<Product>) {
     ) ??
     data.products.find((p) => item.starterId && p.starterId === item.starterId)
   )
-}
-export function visibleProducts(data: Data) {
-  return [...data.products, ...starters.filter((p) => !findMatch(data, p))]
 }
 export function changeCategory(p: Product, c: Category): Product {
   return {
@@ -89,14 +86,13 @@ export function cancelCategory(d: Draft): Draft {
   return { ...d, p, fields, invalid, custom: undefined }
 }
 
-export const asPrice = (p: Product) => (p.priceCents / 100).toFixed(places(p.priceCurrency))
+export const asPrice = (p: Product) => priceFromCents(p.priceCents, p.priceCurrency)
 export function start(item?: Product, editing = false): Draft {
   const p = item ?? blank()
-  const starter = p.id === p.starterId
   return {
-    p: starter ? { ...p, id: crypto.randomUUID(), priceCents: 0 } : p,
-    base: !starter && p.priceCents ? p : undefined,
-    price: starter || !p.priceCents ? '' : asPrice(p),
+    p,
+    base: item && p.priceCents ? p : undefined,
+    price: p.priceCents ? asPrice(p) : '',
     fields: {},
     invalid: [],
     editing: editing || !item,
@@ -116,16 +112,24 @@ export function withTrial(product: Product, draft: Draft): Draft {
 }
 
 // The first-launch comparison is a draft. Its peers never enter the stored collection.
-export function exampleOffer(): Draft {
-  const draft = start(starters.find((p) => p.id === 'p02')!)
-  return { ...draft, example: true, peer: 'p01', p: { ...draft.p, priceCents: 110 }, price: '1.10' }
+function sample(currency: Currency, bar: boolean): Product {
+  const scale = priceStep(currency)
+  return {
+    ...blank(),
+    category: other.id,
+    basis: 'as sold',
+    priceCurrency: currency,
+    ...(bar
+      ? { id: 'bar', name: 'Protein bar', grams: 50, protein: 40, kcal: 400, priceCents: 150 * scale }
+      : { id: 'yogurt', name: 'Greek yogurt', grams: 500, protein: 10, kcal: 60, priceCents: 300 * scale }),
+  }
+}
+export function exampleOffer(currency: Currency = 'EUR'): Draft {
+  const draft = start(sample(currency, false))
+  return { ...draft, base: undefined, example: true, peer: 'bar' }
 }
 export function exampleComparison(data: Data): Data {
-  return {
-    ...data,
-    products: starters.filter((p) => ['p01', 'p03', 'p04'].includes(p.id)),
-    preferred: { 0: 'p01' },
-  }
+  return { ...data, products: [sample(data.settings.currency, true)], preferred: {} }
 }
 
 export type Action = 'prefer' | 'label' | 'price' | 'new'

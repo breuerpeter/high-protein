@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { delta, metrics, rank, relativeScore, threshold, verdict } from './math'
-import { defaults, starters } from './model'
+import { starters } from './test-products'
+import { defaults } from './model'
 import { money } from './money'
 
 const usd = { currency: 'USD' as const, rates: { USD: 1.25, GBP: 0.8 } }
@@ -51,7 +52,7 @@ describe('currency comparisons', () => {
     expect(metrics(a, 25, defaults, offline).cost).toBeNaN()
     expect(metrics(b, 25, defaults, offline).cost).toBeCloseTo(50 / 53, 10)
     expect(threshold(b, a, offline).max).toBeNaN()
-    expect(rank([a], b, 'cost', defaults, offline)).toEqual([])
+    expect(rank([a], b, 'cost', defaults, offline)).toEqual([{ product: b, rank: 1 }])
     expect(rank([a], b, 'calories', defaults, offline)).toHaveLength(2)
     expect(rank([a], b, 'balanced', { ...defaults, price: 0 }, offline)).toHaveLength(2)
   })

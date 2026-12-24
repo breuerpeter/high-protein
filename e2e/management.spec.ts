@@ -1,12 +1,10 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
 async function save(page: Page, name: string, price: string) {
-  await openSearch(page)
-  await page.getByRole('searchbox').fill(name)
-  await page.locator('.product-row .item').filter({ hasText: name }).click()
+  await enterPack(page, name)
   await page.getByLabel('Offer price', { exact: true }).fill(price)
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')

@@ -1,5 +1,5 @@
+import { comparison, enterPack } from './labels'
 import { test, expect, type Locator, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const select = (page: Page, name: string) => page.getByRole('combobox', { name, exact: true })
@@ -26,9 +26,7 @@ async function checkSurface(row: Locator, start: Locator, end: Locator) {
 test('product highlights inset the label and star on every row without moving content', async ({ page }) => {
   await page.goto('/')
   for (const name of ['Arla Skyr Natur', 'ja! Skyr Natur']) {
-    await openSearch(page)
-    await page.getByRole('searchbox').fill(name)
-    await page.locator('.product-row .item').first().click()
+    await enterPack(page, name)
     await page.getByLabel('Offer price', { exact: true }).fill('1.10')
     await button(page, 'Save product').click()
     await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -49,7 +47,7 @@ test('product highlights inset the label and star on every row without moving co
 })
 
 test('inline ranking names, prices and icons stay aligned on selected and hovered rows', async ({ page }) => {
-  await page.goto('/')
+  await comparison(page)
   const rows = page.locator('.rank-list .ranked')
   await expect(rows).toHaveCount(3)
   await expect(page.locator('.rank-list').getByRole('button', { pressed: true })).toHaveCount(1)
@@ -92,6 +90,7 @@ test('boxed selects reserve space for an inset arrow, including narrow weight fi
   await button(page, 'Settings').click()
   await check('Currency')
   await button(page, 'Close').click()
+  await enterPack(page)
   await button(page, 'Edit label').click()
   await check('Category')
   await check('Weight basis')
@@ -144,6 +143,7 @@ test('desktop option lists have insets, keyboard selection and Escape dismissal'
   await expect(currency).toHaveValue('EUR')
   await button(page, 'Close').click()
   await page.setViewportSize({ width: 950, height: 890 })
+  await enterPack(page)
   await button(page, 'Edit label').click()
   for (const name of ['Category', 'Weight basis']) {
     const field = select(page, name)

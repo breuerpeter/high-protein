@@ -1,5 +1,5 @@
 import { useRef, useLayoutEffect, useState, type PointerEvent } from 'react'
-import { money, priceStep, priceText, type Currency } from './money'
+import { moneyFromCents, priceStep, priceFromCents, type Currency } from './money'
 import { intervals, maximumPrice, movePrice, tickOffset, tickSpacing } from './ruler'
 import './price-ruler.css'
 
@@ -97,7 +97,7 @@ export default function PriceRuler({ cents, currency, limit, readOnly, example, 
       aria-valuemin={valid ? step / 100 : undefined}
       aria-valuemax={valid ? max / 100 : undefined}
       aria-valuenow={valid ? cents / 100 : undefined}
-      aria-valuetext={valid ? (example ? 'Example ' : '') + money(cents / 100, currency) : undefined}
+      aria-valuetext={valid ? (example ? 'Example ' : '') + moneyFromCents(cents, currency) : undefined}
       tabIndex={active ? 0 : undefined}
       onKeyDown={(e) => {
         if (!active || e.altKey || e.ctrlKey || e.metaKey) return
@@ -135,7 +135,7 @@ export default function PriceRuler({ cents, currency, limit, readOnly, example, 
           const major = value % (10 * step) === 0
           const mid = value % (5 * step) === 0
           const goal = valid && value === limit
-          const label = valid && major && Math.abs(offset) > 2 ? priceText(value / 100, currency) : ''
+          const label = valid && major && Math.abs(offset) > 2 ? priceFromCents(value, currency) : ''
           return (
             <i
               key={offset}

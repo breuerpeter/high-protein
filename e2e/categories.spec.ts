@@ -1,15 +1,13 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
 
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const create = (page: Page) => button(page, 'New').click()
 const filter = (page: Page) => field(page, 'Filter products')
 
-async function openExample(page: Page, name: string) {
-  await openSearch(page)
-  await page.getByRole('searchbox').fill(name)
-  await page.locator('.product-row').filter({ hasText: name }).locator('.item').click()
+async function openLabel(page: Page, name: string) {
+  await enterPack(page, name)
   await button(page, 'Edit label').click()
 }
 
@@ -20,7 +18,7 @@ async function editFavorite(page: Page) {
 
 test('New creates a category inline and saves it only with the product', async ({ page }) => {
   await page.goto('/')
-  await openExample(page, 'ja! Skyr Natur')
+  await openLabel(page, 'ja! Skyr Natur')
   await expect(page.locator('.editor')).not.toContainText('Food group')
   await expect(field(page, 'Category')).not.toContainText('New category')
   await field(page, 'Offer price').fill('1.29')
@@ -50,7 +48,7 @@ test('New creates a category inline and saves it only with the product', async (
 
 test('cancelling a new category discards it and keeps the trial price', async ({ page }) => {
   await page.goto('/')
-  await openExample(page, 'ja! Skyr Natur')
+  await openLabel(page, 'ja! Skyr Natur')
   await field(page, 'Offer price').fill('1.29')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -71,7 +69,7 @@ test('cancelling a new category discards it and keeps the trial price', async ({
 test('New and Cancel share the category row and preserve unsaved label edits', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/')
-  await openExample(page, 'Arla Skyr Natur')
+  await openLabel(page, 'Arla Skyr Natur')
   await field(page, 'DIAAS').fill('112')
   await page.getByRole('combobox', { name: 'Weight basis' }).selectOption('drained')
   const category = field(page, 'Category')
@@ -100,7 +98,7 @@ test('custom categories can be reused and filtered without changing favorites or
   page,
 }) => {
   await page.goto('/')
-  await openExample(page, 'ja! Skyr Natur')
+  await openLabel(page, 'ja! Skyr Natur')
   await create(page)
   await expect(field(page, 'DIAAS')).toHaveValue('')
   await field(page, 'DIAAS').fill('112')
@@ -108,7 +106,7 @@ test('custom categories can be reused and filtered without changing favorites or
   await field(page, 'Offer price').fill('1.29')
   await button(page, 'Make preferred').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
-  await openExample(page, 'Arla Skyr Natur')
+  await openLabel(page, 'Arla Skyr Natur')
   await field(page, 'Category').selectOption({ label: 'Thick yogurt' })
   await field(page, 'Offer price').fill('1.10')
   await button(page, 'Save product').click()
@@ -137,6 +135,7 @@ test('cancelling category creation leaves an untouched manual form clean', async
   await page.goto('/')
   await button(page, 'Add product').click()
   await button(page, 'Enter manually').click()
+  await button(page, 'Full label').click()
   await create(page)
   await field(page, 'Category name').fill('Never saved')
   await button(page, 'Cancel').click()

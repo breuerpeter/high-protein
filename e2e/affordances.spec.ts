@@ -1,3 +1,4 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { expectUncovered, openSearch } from './navigation'
 
@@ -9,6 +10,7 @@ test.beforeEach(async ({ page }) => {
 
 test('tabbing in both directions keeps the focused field between the sticky controls', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 })
+  await enterPack(page)
   await button(page, 'Edit label').click()
   const labels = [
     'Energy (kcal)',
@@ -44,6 +46,7 @@ test('tabbing in both directions keeps the focused field between the sticky cont
 })
 
 test('an invalid protein value stays highlighted after focus leaves it', async ({ page }) => {
+  await enterPack(page)
   await button(page, 'Edit label').click()
   const protein = page.getByLabel('Protein (g)', { exact: true })
   const border = () => protein.evaluate((el) => getComputedStyle(el).borderTopColor)

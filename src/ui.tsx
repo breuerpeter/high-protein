@@ -4,7 +4,7 @@ import { ChevronDown, Star, Target, X } from 'lucide-react'
 import type { Data, Product, Settings, Sort } from './model'
 import { remove } from './draft'
 import { metrics, packPrice } from './math'
-import { money, type Exchange } from './money'
+import { decimalText, moneyFromCents, money, type Exchange } from './money'
 
 type SheetProps = {
   title: string
@@ -102,17 +102,19 @@ export const day = (date: string | null) =>
     : 'Date unknown'
 export const catName = (data: Data, id: number) =>
   data.categories.find((c) => c.id === id)?.name ?? 'Choose category'
-export const decimal = (n: number, digits = 1) => (Number.isFinite(n) ? n.toFixed(digits) : '—')
+export const decimal = (n: number, digits = 1) => decimalText(n, digits)
 export const metric = (p: Product, s: Settings, fx: Exchange) => {
   const m = metrics(p, s.targetGrams, s.weights, fx)
   return s.sort === 'cost'
     ? money(m.cost, fx.currency)
     : s.sort === 'calories'
-      ? decimal(m.calories, 0) + ' kcal'
+      ? Number.isFinite(m.calories)
+        ? decimal(m.calories, 0) + ' kcal'
+        : '—'
       : decimal(m.utility, 2)
 }
 export function packLabel(p: Product, fx: Exchange, includeOriginal = false) {
-  const original = money(p.priceCents / 100, p.priceCurrency)
+  const original = moneyFromCents(p.priceCents, p.priceCurrency)
   const amount = packPrice(p, fx)
   if (!p.priceCents) return '—'
   if (p.priceCurrency === fx.currency || !Number.isFinite(amount)) return original

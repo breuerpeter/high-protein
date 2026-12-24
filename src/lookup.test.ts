@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { canonical, providerCode, validGTIN } from './gtin'
 import { lookupOff, searchOff } from './lookup'
 import { onRequest } from '../functions/api/off/[operation]'
@@ -56,6 +56,9 @@ afterEach(() => {
 })
 
 describe('lookups', () => {
+  beforeEach(() => {
+    vi.stubGlobal('navigator', { languages: ['de-DE'] })
+  })
   it('sends only the site origin as referrer to the local lookup proxy', async () => {
     const request = mock({ products: [], product: { ...row, nutriments: facts } })
     await searchOff('Skyr', 1, signal)
@@ -83,7 +86,7 @@ describe('lookups', () => {
       }),
     )
   })
-  it('prioritizes German labels and removes search-index locale prefixes from brand tags', async () => {
+  it('uses the requested language and removes search-index locale prefixes from brand tags', async () => {
     mock({
       products: [
         { code: '3017620422003', product_name: 'Original' },
@@ -96,6 +99,56 @@ describe('lookups', () => {
       brand: 'Arla, Test',
       quantity: '0,45 kg',
     })
+  })
+  it('ranks matching names, then the shopping region and language, keeping imports discoverable', async () => {
+    vi.stubGlobal('navigator', { languages: ['fr-CA', 'fr'] })
+    const request = mock({
+      products: [
+        { code: '96385074', product_name: 'Pudding', countries: ['en:canada'], lang: 'fr' },
+        { code, product_name_fr: 'Yaourt nature', countries: ['en:france'] },
+        { code: '10012345000017', product_name: 'Yaourt grec', countries: ['en:canada'] },
+        {
+          code: '3017620422003',
+          product_name: { fr: 'Yaourt à la vanille', de: 'Joghurt' },
+          countries: ['en:canada'],
+        },
+      ],
+    })
+    const hits = await searchOff('yaourt', 1, signal)
+    expect(hits.map((hit) => hit.name)).toEqual([
+      'Yaourt à la vanille',
+      'Yaourt grec',
+      'Yaourt nature',
+      'Pudding',
+    ])
+    expect(request).toHaveBeenCalledWith(
+      '/api/off/search',
+      expect.objectContaining({ headers: expect.objectContaining({ 'Accept-Language': 'fr,en' }) }),
+    )
+  })
+  it('uses the preferred name on the exact barcode and still accepts a foreign pack', async () => {
+    vi.stubGlobal('navigator', { languages: ['fr-CH', 'it-CH'] })
+    const product = { ...row, product_name_fr: 'Yaourt', product_name_it: 'Yogurt' }
+    const request = mock({ product })
+    expect((await lookupOff(code, signal)).product).toMatchObject({ name: 'Yaourt', barcode: code })
+    expect(request).toHaveBeenCalledWith(
+      '/api/off/product',
+      expect.objectContaining({ headers: expect.objectContaining({ 'Accept-Language': 'fr,it,en' }) }),
+    )
+    expect((await importLabel({ product_name_it: 'Yogurt' })).product.name).toBe('Yogurt')
+    expect((await importLabel({})).product.name).toBe('Skyr original')
+    await expect(importLabel({ ...product, code: '3017620422003' })).rejects.toThrow(/barcode/)
+  })
+  it('puts a local exact match ahead of a local product with a partial match', async () => {
+    vi.stubGlobal('navigator', { languages: ['fr-FR'] })
+    mock({
+      products: [
+        { code, product_name_fr: 'Crème glacée yaourt', countries: ['en:france'] },
+        { code: '3017620422003', product_name: 'Yaourt', countries: ['en:france'] },
+      ],
+    })
+    const hits = await searchOff('yaourt', 1, signal)
+    expect(hits.map((hit) => hit.name)).toEqual(['Yaourt', 'Crème glacée yaourt'])
   })
   it('retains the original code, nutrients, and source, without external prices or quality overrides', async () => {
     const { product } = await importLabel({ price: 500, priceCents: 500, diaas: 120 })
@@ -133,22 +186,37 @@ describe('lookups', () => {
     expect(bad.kcal).toBeUndefined()
     expect(bad.protein).toBeUndefined()
   })
-  it.each([{ quantity: '250 ml' }, { product_quantity_unit: 'l' }, { nutrition_data_per: '100 ml' }])(
-    'drops per-volume data %o',
-    async (extra) => {
-      const { product, warning } = await importLabel(extra)
-      expect(warning).toMatch(/volume|ml/i)
-      expect(product.grams).toBeUndefined()
-      expect(product.kcal).toBeUndefined()
-      expect(product.protein).toBeUndefined()
-      expect(product.salt).toBeUndefined()
-    },
-  )
+  it.each([
+    { quantity: '250 ml' },
+    { product_quantity_unit: 'l' },
+    { nutrition_data_per: '100 ml' },
+    { quantity: '12 fl oz' },
+  ])('drops per-volume data %o', async (extra) => {
+    const { product, warning } = await importLabel(extra)
+    expect(warning).toMatch(/volume|ml/i)
+    expect(product.grams).toBeUndefined()
+    expect(product.kcal).toBeUndefined()
+    expect(product.protein).toBeUndefined()
+    expect(product.salt).toBeUndefined()
+  })
+  it.each([
+    ['4 oz', 113.3980925],
+    ['0.25 LB', 113.3980925],
+    ['2 lbs', 907.18474],
+  ])('converts an unambiguous pack mass in %s to grams', async (quantity, grams) => {
+    const { product } = await importLabel({ quantity, product_quantity: undefined })
+    expect(product.grams).toBeCloseTo(grams, 8)
+  })
+  it('converts an explicitly structured weight in ounces with no text label', async () => {
+    const { product } = await importLabel({ quantity: '', product_quantity: 4, product_quantity_unit: 'oz' })
+    expect(product.grams).toBeCloseTo(113.3980925, 8)
+  })
   it.each([
     { quantity: '3 × 150g' },
     { product_quantity: 150 },
     { categories_tags: ['en:canned-tunas'] },
     { quantity: '450g gross' },
+    { quantity: '8 oz' },
   ])('requires usable mass for %o', async (extra) => {
     const { product, warning } = await importLabel(extra)
     expect(product.grams).toBeUndefined()
@@ -195,11 +263,12 @@ function proxy(
   body: object,
   contact = 'unit@example.org',
   origin = 'https://app.example.org',
+  languages = 'de-DE,de;q=0.9,en;q=0.8',
 ) {
   const request = new Request('https://app.example.org/api/off/' + operation, {
     method: 'POST',
     body: JSON.stringify(body),
-    headers: { 'Content-Type': 'application/json', origin },
+    headers: { 'Content-Type': 'application/json', origin, 'Accept-Language': languages },
   })
   return onRequest({ request, params: { operation }, env: { OFF_CONTACT: contact } })
 }
@@ -232,6 +301,22 @@ describe('Pages Functions', () => {
       }),
     )
   })
+  it('only adds allowed localized name fields on a fixed product endpoint', async () => {
+    const request = mock({ product: { ...row, product_name_fr: 'Yaourt', price: 99 } })
+    const response = await proxy('product', { code }, undefined, undefined, 'fr,xx&fields=price,it,de,zh')
+    expect((await response.json()).product).toEqual({
+      code: row.code,
+      product_name: 'Skyr original',
+      product_name_fr: 'Yaourt',
+      quantity: '0,45 kg',
+      product_quantity: 450,
+      product_quantity_unit: 'g',
+    })
+    expect(request).toHaveBeenCalledWith(
+      expect.stringMatching(/product_name_fr,product_name_it,product_name_en/),
+      expect.any(Object),
+    )
+  })
   it('allows HTTPS project contact URLs and rejects embedded credentials', async () => {
     const request = mock({ product: row })
     const contact = 'https://github.com/example/project'
@@ -248,28 +333,39 @@ describe('Pages Functions', () => {
       }),
     )
   })
-  it('uses Search-a-licious and exposes only identity fields', async () => {
+  it('uses Search-a-licious and limits results to identity and ranking fields', async () => {
     const request = mock({
       hits: [
         {
           code: row.code,
-          product_name: { de: 'Skyr' },
+          product_name_fr: 'Skyr',
+          countries: ['en:france'],
+          lang: 'fr',
           brands: ['Test'],
           quantity: '450g',
           nutriments: facts,
         },
       ],
     })
-    const response = await proxy('search', { query: 'Skyr', page: 2 })
+    const response = await proxy('search', { query: 'Skyr', page: 2 }, undefined, undefined, 'fr,en')
     expect(request).toHaveBeenCalledWith(
       'https://search.openfoodfacts.org/search',
       expect.objectContaining({
         method: 'POST',
-        body: expect.stringContaining('"langs":["de","en"]'),
+        body: expect.stringContaining('"langs":["fr","en"]'),
       }),
     )
     expect(await response.json()).toEqual({
-      products: [{ code: row.code, product_name: { de: 'Skyr' }, brands: ['Test'], quantity: '450g' }],
+      products: [
+        {
+          code: row.code,
+          product_name_fr: 'Skyr',
+          countries: ['en:france'],
+          lang: 'fr',
+          brands: ['Test'],
+          quantity: '450g',
+        },
+      ],
     })
   })
   it('propagates Retry-After and pauses new requests in this worker', async () => {

@@ -1,3 +1,4 @@
+import { enterPack } from './labels'
 import { test, expect, type Page } from '@playwright/test'
 import { openSearch } from './navigation'
 import { createHash } from 'node:crypto'
@@ -240,9 +241,7 @@ test('opening another copy leaves the first tab and its active comparison on the
     await page.goto(url)
     await expectReady(page)
     await saveLabel(page)
-    await openSearch(page)
-    await page.getByRole('searchbox').fill('Arla Skyr Natur')
-    await page.locator('.product-row .item').first().click()
+    await enterPack(page, 'Arla Skyr Natur')
     await field(page, 'Offer price').fill('1.10')
     await page.getByRole('button', { name: /Compare against Local Skyr/ }).click()
     await page.getByRole('button', { name: /Head to head/ }).click()
@@ -358,6 +357,7 @@ test('close the entire browser, reopen offline, save, and reopen again', async (
   const engine = process.env.COLD_WEBKIT ? playwright.webkit : playwright.chromium
   const launch = () =>
     engine.launchPersistentContext(info.outputPath('profile'), {
+      locale: 'en-IE',
       viewport: { width: 390, height: 844 },
       hasTouch: true,
       isMobile: true,

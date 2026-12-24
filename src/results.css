@@ -190,6 +190,9 @@
   letter-spacing: -0.026em;
 }
 .win {
+  display: flex;
+  align-items: center;
+  height: 44px;
   width: 100%;
   font-size: clamp(13px, 3.8vw, 16px);
   font-weight: 540;
@@ -205,15 +208,12 @@
 .win b {
   margin-left: auto;
   font-size: 1.13em;
-  color: var(--primary);
+  color: var(--ink);
   font-weight: 655;
   text-align: right;
 }
-.win:disabled {
-  opacity: 1;
-}
-.win:disabled b {
-  color: var(--ink);
+.win:empty {
+  border-color: transparent;
 }
 @media (max-width: 365px) {
   .against {
@@ -418,5 +418,107 @@
     min-height: 0;
     overflow: visible;
     contain: none;
+  }
+}
+.solo-insight {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  flex: 1;
+  padding: 30px 0 46px;
+  gap: 8px;
+}
+.solo-insight strong {
+  font-size: 21px;
+  letter-spacing: -0.043em;
+  font-weight: 650;
+}
+.solo-insight p {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+  color: var(--soft);
+  letter-spacing: -0.024em;
+}
+.solo-insight b {
+  color: var(--ink);
+  font-weight: 620;
+}
+.pack-pair {
+  position: relative;
+  width: 89px;
+  height: 76px;
+  margin-bottom: 12px;
+}
+.pack-back,
+.pack-front {
+  width: 53px;
+  height: 65px;
+  position: absolute;
+  border-radius: 12px;
+  box-shadow: 0 6px 12px #2244ad0c;
+}
+.pack-back {
+  background: #d1dcff;
+  transform: rotate(12deg);
+  left: 30px;
+  top: 3px;
+  border: 1px solid #bac9ff;
+}
+.pack-front {
+  background: linear-gradient(150deg, #496cff, #1738df);
+  transform: rotate(-11deg);
+  left: 5px;
+  top: 6px;
+  border: 1px solid #1138d1;
+  box-shadow: 0 6px 14px #143fdf30;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 10px 9px;
+  gap: 5px;
+}
+.pack-front i {
+  background: #e3eaff;
+  width: 80%;
+  height: 4px;
+  border-radius: 3px;
+}
+.pack-front::before {
+  content: '';
+  background: #d9ff53;
+  width: 45%;
+  height: 4px;
+  border-radius: 4px;
+}
+.pack-front em {
+  margin-top: 5px;
+  height: 16px;
+  background: repeating-linear-gradient(
+    90deg,
+    white 0 1px,
+    transparent 1px 3px,
+    white 3px 6px,
+    transparent 6px 8px,
+    white 8px 10px,
+    transparent 10px 12px
+  );
+}
+
+@media (max-height: 690px) and (max-width: 899px) {
+  .solo-insight {
+    padding: 14px 0;
+    gap: 5px;
+  }
+  .pack-pair {
+    display: none;
+  }
+  .solo-insight p {
+    font-size: 14px;
+  }
+  .solo-insight strong {
+    font-size: 19px;
   }
 }

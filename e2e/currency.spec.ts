@@ -1,3 +1,4 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
@@ -23,11 +24,6 @@ async function checkRateNotice(page: Page, text: string) {
   await button(page, 'Close').click()
   await expect(page.locator('main .rate-note')).toHaveCount(0)
 }
-async function open(page: Page, name: string) {
-  await openSearch(page)
-  await page.getByRole('searchbox').fill(name)
-  await page.locator('.product-row').filter({ hasText: name }).locator('.item').click()
-}
 async function backup(page: Page) {
   await button(page, 'Settings').click()
   const download = page.waitForEvent('download')
@@ -38,7 +34,7 @@ async function backup(page: Page) {
 }
 async function saveEuro(page: Page) {
   await page.goto('/')
-  await open(page, 'ja! Skyr Natur')
+  await enterPack(page, 'ja! Skyr Natur')
   await price(page).fill('1.29')
   await button(page, 'Make preferred').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -59,14 +55,15 @@ test('switches price entry and comparisons while retaining originals after reloa
   expect(requests).toBe(0)
   await switchTo(page, 'USD')
   await checkRateNotice(page, 'ECB rates · 29 Feb 2024')
-  await open(page, 'ja! Skyr Natur')
+  await openSearch(page)
+  await page.locator('.product-row .item').filter({ hasText: 'ja! Skyr Natur' }).click()
   await expect(price(page)).toHaveValue('1.61')
   await expect(page.locator('.slab,.ruler-ticks .goal')).toHaveCount(0)
   await price(page).fill('1.61')
   await button(page, 'Reset price').click()
   await expect(price(page)).toHaveValue('1.61')
   await expect(page.locator('.slab')).toHaveCount(0)
-  await open(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1,25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
@@ -77,7 +74,7 @@ test('switches price entry and comparisons while retaining originals after reloa
   await expect(page.getByRole('dialog')).toContainText('$1.61 (€1.29)')
   await expect(page.getByRole('dialog')).not.toContainText('≈')
   await button(page, 'Close').click()
-  await expect(page.getByText('1 of 2').first()).toBeVisible()
+  await expect(page.locator('.ranked')).toHaveAccessibleDescription(/Rank 2/)
   expect(requests).toBe(1)
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -113,10 +110,10 @@ test('a provider outage keeps unconvertible products available and local entry u
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toContainText('€1.29')
   await button(page, 'Close').click()
-  await open(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1.25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
-  await expect(page.locator('.scope')).toContainText('—')
+  await expect(page.locator('.ranked')).toContainText('—')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await expect(page.locator('.verdict')).toHaveText('Cost unavailable')
   const positions = () =>
@@ -127,7 +124,7 @@ test('a provider outage keeps unconvertible products available and local entry u
       )
   const before = await positions()
   await page.getByLabel('Rank by').selectOption('calories')
-  await expect(page.getByText('1 of 2').first()).toBeVisible()
+  await expect(page.locator('.ranked')).toHaveAccessibleDescription(/Rank 2/)
   await page.unroute(feed)
   await page.route(feed, (route) => route.fulfill({ json: rates }))
   await button(page, 'Settings').click()
@@ -145,15 +142,15 @@ test('whole yen pricing and changing settings during an unsaved offer preserve t
   await page.route(feed, (route) => route.fulfill({ json: rates }))
   await saveEuro(page)
   await switchTo(page, 'JPY')
-  await open(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('150.5')
-  await expect(button(page, 'Save product')).toBeDisabled()
+  await expect(button(page, 'Save product')).toHaveCount(0)
   await price(page).fill('150')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await expect(page.locator('.win')).toContainText('¥178')
   await switchTo(page, 'EUR')
   await expect(price(page)).toHaveValue('1.00')
-  await expect(page.locator('.price-caption')).toHaveText('Entered ¥150')
+  await expect(page.locator('.price-caption')).toHaveText('This trip · Entered ¥150')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   expect((await backup(page)).products[1]).toMatchObject({ priceCurrency: 'JPY', priceCents: 15000 })
@@ -164,7 +161,7 @@ test('finishing a partial euro price after switching to yen keeps all digits in 
 }) => {
   await page.route(feed, (route) => route.fulfill({ json: rates }))
   await saveEuro(page)
-  await open(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1.')
   await switchTo(page, 'JPY')
   await checkRateNotice(page, 'ECB rates · 29 Feb 2024')
@@ -187,7 +184,7 @@ test('My Products sorts the available prices before products without a quote', a
     ['Arla Skyr Natur', '8'],
     ['Arla Der Cremige', '1.20'],
   ]) {
-    await open(page, name)
+    await enterPack(page, name)
     await price(page).fill(value)
     await button(page, 'Save product').click()
     await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -204,7 +201,7 @@ test('a wider cost in rupiah keeps the price controls and verdict still in split
     route.fulfill({ json: [{ base: 'EUR', quote: 'IDR', rate: 18672, date: '2024-02-29' }] }),
   )
   await saveEuro(page)
-  await open(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1.10')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -237,7 +234,7 @@ test('clearing and changing a converted offer keeps long saved captions and cost
     route.fulfill({ json: [{ base: 'EUR', quote: 'IDR', rate: 17500, date: '2024-02-29' }] }),
   )
   await saveEuro(page)
-  await open(page, 'Bodylab Whey Protein Bio')
+  await enterPack(page, 'Bodylab Whey Protein Bio')
   await price(page).fill('64.90')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')

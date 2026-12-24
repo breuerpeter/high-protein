@@ -4,6 +4,7 @@ export default defineConfig({
   workers: 2,
   timeout: 30000,
   use: {
+    locale: 'en-IE',
     baseURL: 'http://127.0.0.1:4173',
     viewport: { width: 390, height: 844 },
     trace: 'retain-on-failure',

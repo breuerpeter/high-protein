@@ -1,7 +1,16 @@
 import { createStore, get, update } from 'idb-keyval'
 import { canonical, validGTIN } from './gtin'
 import { isCurrency, priceStep } from './money'
-import { fresh, nutrients, starters, type Data, type Product, type Quality } from './model'
+import {
+  blank,
+  builtInCategories,
+  fresh,
+  nutrients,
+  other,
+  type Data,
+  type Product,
+  type Quality,
+} from './model'
 
 const store = createStore('protein-compare', 'data')
 const format = 'protein-compare-collection'
@@ -66,28 +75,37 @@ function checkLabel(label: Quality & { name: string; basis: string }) {
   }
 }
 
-function checkProduct(p: Product) {
-  shape(p, starters[0])
+const productShape = blank()
+export function checkProduct(p: Product, temporary = false) {
+  shape(p, p && Object.hasOwn(p, 'servings') ? { ...productShape, servings: 1 } : productShape)
+  const counted = Object.hasOwn(p, 'servings')
+  if (counted) check(range(p.servings, 1e6) && p.servings! > 0, 'Check the servings per pack.')
   checkLabel(p)
   check(text(p.id) && uuid.test(p.id), 'Invalid product ID.')
   check(isCurrency(p.priceCurrency), 'Unknown price currency.')
   check(
-    Number.isSafeInteger(p.priceCents) && p.priceCents > 0 && p.priceCents % priceStep(p.priceCurrency) === 0,
+    Number.isSafeInteger(p.priceCents) &&
+      (p.priceCents > 0 || (temporary && p.priceCents === 0)) &&
+      p.priceCents % priceStep(p.priceCurrency) === 0,
     'Invalid price for this currency.',
   )
-  check(range(p.grams, Number.MAX_SAFE_INTEGER) && p.grams > 0, 'Enter a positive pack weight.')
+  check(range(p.grams, Number.MAX_SAFE_INTEGER) && (counted || p.grams > 0), 'Enter a positive pack weight.')
+  const maxNutrient = counted ? 50000 : 100
   check(
-    range(p.protein, 100) && p.protein > 0 && range(p.kcal, 1000) && p.kcal > 0,
-    'Check the protein and calories per 100 g.',
+    range(p.protein, maxNutrient) &&
+      p.protein > 0 &&
+      range(p.kcal, maxNutrient * 10) &&
+      (!p.servings || !p.grams || p.protein * p.servings <= p.grams + 1e-9),
+    'Check the protein, weight and calories.',
   )
   for (const key of nutrients) {
     const amount = p[key]
-    if (amount === null || range(amount, 100)) continue
+    if (amount === null || range(amount, maxNutrient)) continue
     check(
       text(amount) &&
         /^<\d+(?:\.\d+)?$/.test(amount) &&
         Number(amount.slice(1)) > 0 &&
-        Number(amount.slice(1)) <= 100,
+        Number(amount.slice(1)) <= maxNutrient,
       'Check the optional nutrients.',
     )
   }
@@ -110,7 +128,15 @@ export function validate(data: unknown): asserts data is Data {
   shape(data, template)
   const { settings, categories, products, preferred } = data
   check(text(data.catalogVersion) && data.catalogVersion.trim(), 'Missing catalog version.')
-  shape(settings, template.settings)
+  check(record(settings))
+  const { currencyPending: _, ...core } = template.settings
+  if (Object.hasOwn(settings, 'currencyPending')) {
+    shape(settings, { ...core, currencyPending: false })
+    check(
+      typeof settings.currencyPending === 'boolean' &&
+        (!settings.currencyPending || (Array.isArray(products) && !products.length)),
+    )
+  } else shape(settings, core)
   check(isCurrency(settings.currency), 'Unknown display currency.')
   const { weights, targetGrams, sort } = settings
   shape(weights, template.settings.weights)
@@ -134,7 +160,7 @@ export function validate(data: unknown): asserts data is Data {
     categoryIds.add(category.id)
   }
   check(
-    template.categories.every((c) => categoryIds.has(c.id)),
+    builtInCategories.every((c) => categoryIds.has(c.id)),
     'Missing starter categories.',
   )
 
@@ -148,7 +174,9 @@ export function validate(data: unknown): asserts data is Data {
     productCategories.set(p.id, p.category)
     if (p.starterId !== null) {
       check(
-        starters.some((s) => s.id === p.starterId) && !starterIds.has(p.starterId),
+        typeof p.starterId === 'string' &&
+          /^p(0[1-9]|[12]\d|3[0-3])$/.test(p.starterId) &&
+          !starterIds.has(p.starterId),
         'Unknown or duplicate starter product.',
       )
       starterIds.add(p.starterId)
@@ -198,6 +226,7 @@ function decode(data: unknown, version: unknown): Data {
     }
   }
   validate(data)
+  if (!data.categories.some((c) => c.id === other.id)) data.categories.push(other)
   return data
 }
 

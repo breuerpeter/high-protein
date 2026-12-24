@@ -4,7 +4,10 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { Check, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
-import { starters, nutrients, type Data, type Product, type Quality } from './model'
+import { labelUnit, packSize } from './label'
+import { CurrencySelect } from './Settings'
+import QuickLabel from './QuickLabel'
+import { nutrients, type Data, type Product, type Quality } from './model'
 import {
   asPrice,
   exampleComparison,
@@ -17,7 +20,16 @@ import {
   withTrial,
 } from './draft'
 import { costChangePercent, packPrice, parsePrice, threshold } from './math'
-import { money, places, symbol, priceText, type Exchange } from './money'
+import {
+  decimalText,
+  type Currency,
+  priceFromCents,
+  moneyFromCents,
+  places,
+  symbol,
+  priceText,
+  type Exchange,
+} from './money'
 import { sourceUrl } from './storage'
 import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
@@ -58,6 +70,11 @@ export type AddMode = (typeof addMethods)[number][0]
 type Props = {
   problem: ReactNode
   idle: boolean
+  trip: Product[]
+  quickDirty: (dirty: boolean) => void
+  newLabel: (next: Draft) => void
+  replaceLabel: (match: Product) => void
+  fullLabel: boolean
   mode?: AddMode
   switchAdd: (mode?: AddMode) => void
   choose: (p: Product) => void
@@ -77,7 +94,7 @@ type Props = {
   online: boolean
 }
 const qualityMax = { diaas: 300, diaasConfidence: 100, leucineMgPerG: 1000, leucineConfidence: 100 }
-type NumberKey = keyof Quality | (typeof nutrients)[number] | 'protein' | 'grams' | 'kcal'
+type NumberKey = keyof Quality | (typeof nutrients)[number] | 'protein' | 'grams' | 'kcal' | 'servings'
 const nutrientPairs = [
   ['fat', 'saturatedFat'],
   ['carbohydrate', 'sugars'],
@@ -135,7 +152,6 @@ function OfferGrid({
 }
 function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPrice = false) {
   const { p } = d
-  const starter = starters.find((o) => o.id === p.starterId)
   const priceValid = !!p.priceCents
   const changedPrice = !!old && (old.priceCents !== p.priceCents || old.priceCurrency !== p.priceCurrency)
   // The field projects the original amount until the shopper actually types a new price.
@@ -150,19 +166,18 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
       : ''
     : d.price
   const showingSaved = old && !changedPrice && !!inputPrice
-  const exampleHint = starter && !d.price && !d.example ? 'Example ' + packLabel(starter, fx) : ''
   const context = d.example
     ? 'Example'
     : showingSaved
       ? 'Saved'
       : old
         ? 'From ' + packLabel(old, fx, true)
-        : exampleHint
-  const entered = converted && !showingSaved ? 'Entered ' + money(p.priceCents / 100, p.priceCurrency) : ''
+        : priceValid
+          ? 'This trip'
+          : 'Enter shelf price'
+  const entered = converted && !showingSaved ? 'Entered ' + moneyFromCents(p.priceCents, p.priceCurrency) : ''
   const caption = [context, entered].filter(Boolean).join(' · ')
-  const example = !d.price && !old && starter ? packPrice(starter, fx) : NaN
-  const placeholder = digits ? '0.00' : '0'
-  const scaleValue = Number.isFinite(example) ? priceText(example, unit) : inputPrice
+  const placeholder = '—'
   return {
     priceValid,
     changedPrice,
@@ -172,10 +187,8 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
     digits,
     inputPrice,
     caption,
-    exampleHint,
-    example,
     placeholder,
-    scaleValue,
+    scaleValue: inputPrice,
     amount: inputPrice || placeholder,
     sign: symbol(unit),
   }
@@ -183,6 +196,11 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
 
 export default function Offer({
   draft: d,
+  trip,
+  quickDirty,
+  newLabel,
+  fullLabel,
+  replaceLabel,
   problem,
   idle,
   mode,
@@ -226,12 +244,23 @@ export default function Offer({
     viewport?.addEventListener('resize', reveal)
     return () => viewport?.removeEventListener('resize', reveal)
   }, [])
-  const exampleOffer = d.example && !data.products.length
-  const snapshot = exampleOffer ? exampleComparison(data) : data
+  const snapshot = d.example
+    ? exampleComparison(data)
+    : { ...data, products: [...data.products, ...trip.filter((row) => row.priceCents && row.id !== p.id)] }
   const settings = data.settings
-  const old = snapshot.products.find((o) => o.id === p.id)
-  const other = findMatch(data, { barcode: p.barcode, starterId: p.starterId })
-  const otherSize = !!old && !!p.grams && p.grams !== old.grams
+  const old = data.products.find((o) => o.id === p.id)
+  const other = findMatch(
+    { ...data, products: [...data.products, ...trip].filter((row) => row.id !== p.id) },
+    { barcode: p.barcode, starterId: p.starterId },
+  )
+  const counted = p.servings !== undefined
+  const maxNutrient = counted ? 50000 : 100
+  const impossibleWeight = !!(p.grams && p.servings && p.servings * p.protein > p.grams + 1e-9)
+  const pendingCurrency = !!settings.currencyPending && !d.example
+  const changeCurrency = (currency: Currency) =>
+    void write({ ...data, settings: { ...settings, currency, currencyPending: false } })
+  const otherOnTrip = other && trip.some((row) => row.id === other.id)
+  const otherSize = !!old?.grams && !!p.grams && p.grams !== old.grams
   const [choice, decide] = useState<'correct' | ''>('')
   const [validation, setValidation] = useState<'name' | 'url'>()
   const badCode = !!p.barcode && !validGTIN(p.barcode)
@@ -262,21 +291,20 @@ export default function Offer({
     sign,
     caption,
     scaleValue,
-    example,
-    exampleHint,
     partial,
   } = priceView(d, old, fx, finishingPrice)
   const valid = !!(
-    p.grams &&
+    (counted ? p.servings : p.grams) &&
+    !impossibleWeight &&
     p.protein &&
-    p.kcal &&
     selected?.name.trim() &&
     p.basis.trim() &&
     !d.invalid.length &&
     !badCode
   )
   const sameSize = d.copiedGrams !== undefined && d.copiedGrams === p.grams
-  const canUseLabel = valid && !sameSize && (!other || other.id === p.id)
+  const canUseLabel =
+    valid && (d.copiedGrams === undefined || !!p.grams) && !sameSize && (!other || other.id === p.id)
   const category = selected?.name || (custom ? 'New category' : 'Choose category')
   useEffect(() => {
     if (!idle && !editing && valid) focusPriceOnDesktop()
@@ -298,23 +326,31 @@ export default function Offer({
     })
   }
   function selectPrice(cents: number) {
-    // A deliberate ruler or threshold choice belongs to the displayed currency.
-    const raw = digits
-      ? String(Math.floor(cents / 100)) + '.' + String(cents % 100).padStart(2, '0')
-      : String(cents / 100)
-    price(raw)
+    price(priceFromCents(cents, unit))
   }
   function number(key: NumberKey, label: string, max: number, optional = false) {
     const previousWeight = key === 'grams' ? d.copiedGrams : undefined
-    const raw = d.fields[key] ?? (optional ? String(p[key] ?? '') : String(p[key] || ''))
+    const missing = key === 'grams' || key === 'kcal' || key === 'servings'
+    const value = p[key]
+    const raw =
+      d.fields[key] ??
+      (typeof value === 'number' && (value || (optional && !missing))
+        ? decimalText(value)
+        : typeof value === 'string'
+          ? '<' + decimalText(Number(value.slice(1)))
+          : '')
     const update = (s: string) => {
       const bound = nutrients.some((k) => k === key) && s.startsWith('<')
-      const parsed = readNumber(bound ? s.slice(1) : s, max, optional && key !== 'diaas' && !bound)
+      const parsed = readNumber(
+        bound ? s.slice(1) : s,
+        max,
+        !missing && optional && key !== 'diaas' && !bound,
+      )
       const errors = d.invalid.filter((k) => k !== key)
       if (parsed === null && (!optional || s.trim())) errors.push(key)
       if (key === 'grams') decide('')
       edit(
-        { [key]: parsed === null ? (optional ? null : 0) : bound ? '<' + parsed : parsed },
+        { [key]: parsed === null ? (optional && !missing ? null : 0) : bound ? '<' + parsed : parsed },
         { ...d.fields, [key]: s },
         errors,
       )
@@ -382,7 +418,10 @@ export default function Offer({
       origins: { label: 'Copied variant' },
     }
     const copiedGrams = old?.grams ?? d.copiedGrams
-    if (copiedGrams) next.grams = 0
+    if (copiedGrams) {
+      next.grams = 0
+      if (counted) next.servings = 0
+    }
     set({ ...start(next, true), copiedGrams, custom: d.custom, changed: true })
   }
   function check(action: Action) {
@@ -397,8 +436,11 @@ export default function Offer({
     }
     if (
       (action === 'new' || action === 'label' || (!old && action === 'prefer')) &&
+      p.kcal > 0 &&
       p.kcal < 3.8 * p.protein &&
-      !confirm('Energy looks low for this protein content. Have you checked that both values are per 100 g?')
+      !confirm(
+        'Energy looks low for this protein content. Have you checked that both values use the same portion?',
+      )
     )
       return
     submit(action)
@@ -412,6 +454,7 @@ export default function Offer({
         </button>
       ) : (
         !old &&
+        !counted &&
         !p.importedAt &&
         validGTIN(p.barcode) &&
         !other &&
@@ -425,22 +468,23 @@ export default function Offer({
       {other && other.id !== p.id && (
         <div className="notice">
           <p role="alert">
-            {other.barcode ? 'Barcode' : 'Starter'} saved for {other.name} · {other.grams} g. Use the saved
-            label or create a separate variant.
+            {other.barcode ? 'Barcode' : 'Starter'} {otherOnTrip ? 'on this trip' : 'saved'} for {other.name}{' '}
+            · {packSize(other)}.
           </p>
           <button
             onClick={() => {
-              if (!confirm('Replace this label with the saved product? The offer price will be kept.')) return
-              const next = start(other)
-              set({
-                ...next,
-                changed: true,
-                price: d.price,
-                p: { ...other, priceCents: p.priceCents, priceCurrency: p.priceCurrency },
-              })
+              if (
+                !confirm(
+                  otherOnTrip
+                    ? 'Open the pack from this trip and discard these edits?'
+                    : 'Replace this label with the saved product? The offer price will be kept.',
+                )
+              )
+                return
+              replaceLabel(other)
             }}
           >
-            Open saved product
+            {otherOnTrip ? 'Open trip product' : 'Open saved product'}
           </button>
           {!old && <button onClick={variant}>New variant without the old barcode</button>}
         </div>
@@ -448,7 +492,7 @@ export default function Offer({
     </div>
   )
   const invalidLabel = busy || !canUseLabel || (otherSize && !choice)
-  const disabled = invalidLabel || !priceValid || !inputPrice || !!d.example
+  const disabled = pendingCurrency || invalidLabel || !priceValid || !inputPrice || !!d.example
   const reference = referenceFor(snapshot, p, d.peer)
   const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : NaN
   const limit =
@@ -469,10 +513,15 @@ export default function Offer({
   }
   function closeLabel() {
     setValidation(undefined)
+    if (!old && canUseLabel && !sourceUrl(d.p.url)) {
+      setValidation('url')
+      document.getElementById('label-url')?.focus()
+      return
+    }
     if (old) {
       set(withTrial(old, d))
     } else if (canUseLabel) {
-      set({ ...d, editing: false })
+      set({ ...d, p: d.p.name.trim() ? d.p : { ...d.p, name: 'Pack ' + packSize(d.p) }, editing: false })
     } else if (!hasChanges(d) || confirm('Discard this incomplete label?')) finish()
     window.scrollTo(0, 0)
   }
@@ -482,6 +531,7 @@ export default function Offer({
       id="offer-price"
       aria-label="Offer price"
       aria-description={editing ? undefined : caption || undefined}
+      disabled={pendingCurrency}
       value={inputPrice}
       placeholder={placeholder}
       inputMode={digits ? 'decimal' : 'numeric'}
@@ -606,8 +656,18 @@ export default function Offer({
                 </button>
                 <small>
                   {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
-                  {p.grams} g {p.basis === 'as sold' ? 'pack' : p.basis} · {p.protein} g protein,{' '}
-                  {p.origins.kcal === kjOrigin ? Number(p.kcal.toFixed(2)) : p.kcal} kcal / 100 g
+                  {p.grams ? packSize(p) + (p.basis === 'as sold' ? ' pack' : '') + ' · ' : ''}
+                  {decimalText(p.protein)} g protein
+                  {p.kcal > 0
+                    ? ', ' +
+                      decimalText(p.origins.kcal === kjOrigin ? Number(p.kcal.toFixed(2)) : p.kcal) +
+                      ' kcal'
+                    : ''}
+                  {counted
+                    ? p.servings === 1
+                      ? ' per pack'
+                      : ' × ' + decimalText(p.servings!) + ' servings'
+                    : ' / 100 g'}
                 </small>
                 {d.warning && <small role="status">{d.warning}</small>}
                 {(p.starterId === 'p19' || p.starterId === 'p20') && (
@@ -628,14 +688,14 @@ export default function Offer({
                 }
               >
                 <span aria-hidden="true" className={sign.length > 1 ? 'code' : ''}>
-                  {sign}
+                  {pendingCurrency ? '' : sign}
                 </span>
                 <div className="price-group">
                   <div className="digits">
                     <span aria-hidden="true">{amount}</span>
                     {editing ? <b>{amount}</b> : priceInput}
                   </div>
-                  {!editing && !d.example && (!old || changedPrice) && (
+                  {!editing && !d.example && (old ? changedPrice : priceValid) && (
                     <div
                       className="price-actions"
                       onPointerDown={(event) => {
@@ -667,7 +727,9 @@ export default function Offer({
                 </div>
               </div>
               <div className="price-caption" data-compact={caption.length > 20 || undefined}>
-                {d.price && !priceValid ? (
+                {pendingCurrency ? (
+                  <CurrencySelect onChange={changeCurrency} />
+                ) : d.price && !priceValid ? (
                   <small role="alert">
                     {partial
                       ? 'Finish in ' + unit + ' or clear to switch'
@@ -685,7 +747,7 @@ export default function Offer({
               currency={unit}
               limit={limit}
               readOnly={unit !== fx.currency}
-              example={Number.isFinite(example)}
+              example={!!d.example}
               onCancel={() => set(d)}
               onChange={selectPrice}
             />
@@ -701,7 +763,7 @@ export default function Offer({
                 categories: d.custom ? [...snapshot.categories, d.custom.category] : snapshot.categories,
               }}
               peer={d.peer}
-              tryPrice={unit !== fx.currency ? undefined : selectPrice}
+              trip={trip}
               setTarget={(targetGrams) => write({ ...data, settings: { ...settings, targetGrams } })}
               setPeer={(peer) => set({ ...d, peer })}
               sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
@@ -743,21 +805,20 @@ export default function Offer({
                   <Scanner onClose={() => switchAdd()} onCode={code} />
                 </div>
               )}
-              {mode === 'scan' && (d.example || old) && (
+              {mode === 'manual' && !fullLabel && (
+                <QuickLabel
+                  settings={settings}
+                  dirty={quickDirty}
+                  use={newLabel}
+                  full={newLabel}
+                  onCurrency={changeCurrency}
+                />
+              )}
+              {mode === 'scan' && old && !!old.grams && (
                 <div className="capture-options">
-                  {d.example && (
-                    <button
-                      className="link"
-                      onClick={() => set({ ...d, example: undefined, peer: undefined })}
-                    >
-                      Use this example
-                    </button>
-                  )}
-                  {old && (
-                    <button className="link" onClick={variant}>
-                      <Copy size={16} /> Copy for another size
-                    </button>
-                  )}
+                  <button className="link" onClick={variant}>
+                    <Copy size={16} /> Copy for another size
+                  </button>
                 </div>
               )}
               {mode === 'search' && (
@@ -765,6 +826,7 @@ export default function Offer({
                   data={data}
                   write={write}
                   mine={false}
+                  trip={trip}
                   online={online}
                   choose={choose}
                   code={code}
@@ -796,7 +858,12 @@ export default function Offer({
                   {text('name', 'Name', 'Enter a name before saving.')}
                   <CategoryField draft={d} categories={snapshot.categories} set={set} />
                   <div className="fields pack-fields">
-                    {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
+                    {number(
+                      'grams',
+                      'Usable grams',
+                      Number.MAX_SAFE_INTEGER,
+                      counted && d.copiedGrams === undefined,
+                    )}
                     <label>
                       <span>Weight basis</span>
                       <NativeSelect value={p.basis} onChange={(e) => edit({ basis: e.target.value })}>
@@ -819,6 +886,9 @@ export default function Offer({
                     </label>
                   </div>
                 </div>
+                {impossibleWeight && (
+                  <FieldError id="mass-error">Protein cannot exceed the pack weight.</FieldError>
+                )}
                 {sameSize && <FieldError id="size-error">Enter a different pack weight.</FieldError>}
                 {otherSize && (!other || other.id === p.id) && (
                   <div className="notice">
@@ -829,7 +899,8 @@ export default function Offer({
                     <small>For another size, use Add → Copy for another size.</small>
                   </div>
                 )}
-                {!old && (
+                {pendingCurrency && <CurrencySelect onChange={changeCurrency} />}
+                {!old && !pendingCurrency && (
                   <div className="edit-price">
                     <div className="price-label">
                       <label htmlFor="offer-price">Offer price ({sign})</label>
@@ -838,23 +909,24 @@ export default function Offer({
                           {digits ? 'Positive · up to 2 decimals' : 'Positive whole amount'}
                         </span>
                       ) : (
-                        <span>{exampleHint}</span>
+                        <span>{priceValid ? '' : 'Optional'}</span>
                       )}
                     </div>
                     {priceInput}
                   </div>
                 )}
                 <div className="label-facts" role="group" aria-labelledby="label-unit">
-                  <small id="label-unit">Per 100 g</small>
+                  <small id="label-unit">{labelUnit(p)}</small>
+                  {counted && number('servings', 'Servings in pack', 1e6)}
                   <div className="label-core">
                     <div className="fields">
-                      {number('protein', 'Protein (g)', 100)}
-                      {number('kcal', 'Energy (kcal)', 1000)}
+                      {number('protein', 'Protein (g)', maxNutrient)}
+                      {number('kcal', 'Energy (kcal)', maxNutrient * 10, true)}
                     </div>
                     {nutrientPairs.map(([left, right]) => (
                       <div className="fields" key={left}>
-                        {number(left, labels[left] + ' (g)', 100, true)}
-                        {number(right, labels[right] + ' (g)', 100, true)}
+                        {number(left, labels[left] + ' (g)', maxNutrient, true)}
+                        {number(right, labels[right] + ' (g)', maxNutrient, true)}
                       </div>
                     ))}
                   </div>

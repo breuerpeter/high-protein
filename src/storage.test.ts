@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { clear, createStore, get, set } from 'idb-keyval'
 import { describe, expect, it, beforeEach, vi } from 'vitest'
-import { fresh, starters, unknown, type Data } from './model'
+import { starters } from './test-products'
+import { fresh, unknown, type Data } from './model'
 import { commit, ConflictError, exportFile, load, parseBackup, validate } from './storage'
 
 const savedAt = '2026-02-28T19:24:37.015Z'
@@ -98,7 +99,7 @@ describe('IndexedDB collection', () => {
   it('starts empty and round trips an independent snapshot without repricing it', async () => {
     const initial = await load()
     expect(initial.revision).toBe(0)
-    expect(initial.data.categories).toHaveLength(13)
+    expect(initial.data.categories).toHaveLength(14)
     expect(initial.data.products).toEqual([])
     const data = sample()
     expect(await commit(data, initial.revision)).toBe(1)
@@ -261,7 +262,7 @@ describe('backup validation', () => {
     { protein: 101 },
     { protein: '10' },
     { kcal: 1001 },
-    { kcal: 0 },
+    { kcal: -1 },
     { fiber: -1 },
     { salt: '<101' },
     { salt: '<0' },

@@ -3,7 +3,8 @@ import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Equal, Flag, Info, X 
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react'
 import { type Data, type Product, type Sort, nutrients } from './model'
 import { delta, energyGap, metrics, moneyGap, percent, rank, relativeScore, threshold, verdict } from './math'
-import { money, priceStep } from './money'
+import { labelUnit, packSize } from './label'
+import { decimalText, moneyFromCents, money, priceStep } from './money'
 import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
 import {
@@ -22,8 +23,7 @@ import {
 } from './ui'
 import './results.css'
 
-type TryPrice = (cents: number) => void
-const isExample = (p: Product) => p.id === p.starterId
+const isExample = (p: Product) => p.id === 'bar' || p.id === 'yogurt'
 
 function Reduction({ reduction }: { reduction: number }) {
   const { currency } = useExchange()
@@ -47,10 +47,11 @@ function Limit({ p, refItem: r, target }: { p: Product; refItem: Product; target
   if (!Number.isFinite(max)) return null
   return (
     <div className="result-limit-detail">
-      {match !== null && <>Matches at {money(match / 100, fx.currency)}. </>}
+      {match !== null && <>Matches at {moneyFromCents(match, fx.currency)}. </>}
       {max > 0 ? (
         <>
-          Cheaper at <b>{money(max / 100, fx.currency)} or less</b> per {p.grams} g pack.
+          Cheaper at <b>{moneyFromCents(max, fx.currency)} or less</b> per {p.grams ? packSize(p) + ' ' : ''}
+          pack.
         </>
       ) : (
         'No positive pack price wins.'
@@ -59,7 +60,7 @@ function Limit({ p, refItem: r, target }: { p: Product; refItem: Product; target
     </div>
   )
 }
-function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
+function CompareTable({ p, r, data, trip }: { p: Product; r: Product; data: Data; trip: Product[] }) {
   const { targetGrams: t, weights: w } = data.settings
   const fx = useExchange()
   const a = metrics(p, t, w, fx),
@@ -72,7 +73,12 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
   return (
     <div className="table">
       <small>
-        Compared with {r.name} · {isExample(r) ? 'Example price' : day(r.priceConfirmedAt)}
+        Compared with {r.name} ·{' '}
+        {isExample(r)
+          ? 'Example price'
+          : trip.some((t) => t.id === r.id)
+            ? 'This trip'
+            : day(r.priceConfirmedAt)}
       </small>
       <table>
         <thead>
@@ -85,8 +91,8 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
         <tbody>
           <tr>
             <th>Pack</th>
-            <td>{p.grams || '—'} g</td>
-            <td>{r.grams} g</td>
+            <td>{packSize(p)}</td>
+            <td>{packSize(r)}</td>
           </tr>
           <tr>
             <th>Pack price</th>
@@ -118,12 +124,8 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           </tr>
           <tr>
             <th>Food</th>
-            <td>
-              {decimal(a.foodGrams, 0)} g {p.basis}
-            </td>
-            <td>
-              {decimal(b.foodGrams, 0)} g {r.basis}
-            </td>
+            <td>{p.grams ? decimal(a.foodGrams, 0) + ' g ' + p.basis : '—'}</td>
+            <td>{r.grams ? decimal(b.foodGrams, 0) + ' g ' + r.basis : '—'}</td>
           </tr>
           <tr>
             <th>Difference</th>
@@ -141,7 +143,7 @@ function CompareTable({ p, r, data }: { p: Product; r: Product; data: Data }) {
           <tr>
             <th>Balanced index</th>
             <td>{decimal(relativeScore(p, r, w, fx))}</td>
-            <td>100.0</td>
+            <td>{Number.isFinite(b.utility) ? decimal(100) : '—'}</td>
           </tr>
         </tbody>
       </table>
@@ -173,7 +175,7 @@ function Facts({ p, data }: { p: Product; data: Data }) {
       'DIAAS estimates protein quality. ' +
       (p.origins.diaas === 'Edited'
         ? 'You edited this value.'
-        : 'Category estimates come from the starter catalog. Change yours in Edit label.'),
+        : 'Estimates use the selected category. Change yours in Edit label.'),
     'DIAAS confidence':
       'Lower confidence pulls the score toward 100. At 100% the full DIAAS counts. At 0% it has no effect.',
     'Adjusted DIAAS':
@@ -183,7 +185,7 @@ function Facts({ p, data }: { p: Product; data: Data }) {
         ? 'This estimate comes from the product label.'
         : p.origins.leucineMgPerG === 'Edited'
           ? 'You edited this value.'
-          : 'Category estimates come from the starter catalog.') + ' Leucine does not affect rankings.',
+          : 'Estimates use the selected category.') + ' Leucine does not affect rankings.',
     'Leucine confidence': 'This records how reliable the estimate seems. It does not change the amount.',
   }
   const missing = nutrients.filter((key) => p[key] === null)
@@ -198,12 +200,12 @@ function Facts({ p, data }: { p: Product; data: Data }) {
       'Protein per ' + (fx.currency === 'EUR' ? 'euro' : fx.currency),
       Number.isFinite(m.x) ? decimal(m.x, m.x < 1 ? 4 : 1) + ' g' : '—',
     ],
-    ['Protein per 100 kcal', decimal(m.y) + ' g'],
-    ['DIAAS', p.diaas ?? 'Unknown'],
-    ['DIAAS confidence', p.diaasConfidence === null ? 'Unknown' : p.diaasConfidence + '%'],
+    ['Protein per 100 kcal', Number.isFinite(m.y) ? decimal(m.y) + ' g' : '—'],
+    ['DIAAS', p.diaas === null ? 'Unknown' : decimalText(p.diaas)],
+    ['DIAAS confidence', p.diaasConfidence === null ? 'Unknown' : decimalText(p.diaasConfidence) + '%'],
     ['Adjusted DIAAS', adjusted(p, m.q)],
-    ['Leucine', p.leucineMgPerG === null ? 'Unknown' : p.leucineMgPerG + ' mg/g protein'],
-    ['Leucine confidence', p.leucineConfidence === null ? 'Unknown' : p.leucineConfidence + '%'],
+    ['Leucine', p.leucineMgPerG === null ? 'Unknown' : decimalText(p.leucineMgPerG) + ' mg/g protein'],
+    ['Leucine confidence', p.leucineConfidence === null ? 'Unknown' : decimalText(p.leucineConfidence) + '%'],
     [
       'Leucine per ' + t + ' g protein',
       Number.isFinite(m.leucineGrams) ? decimal(m.leucineGrams, 2) + ' g' : 'Unknown',
@@ -238,14 +240,21 @@ function Facts({ p, data }: { p: Product; data: Data }) {
           </div>
         ))}
       </dl>
-      <h3>Per 100 g {p.basis}</h3>
+      <h3>
+        {labelUnit(p)} {p.servings ? '' : p.basis}
+      </h3>
       <dl>
         {nutrients.map(
           (key) =>
             p[key] !== null && (
               <div key={key}>
                 <dt>{labels[key]}</dt>
-                <dd>{p[key]} g</dd>
+                <dd>
+                  {typeof p[key] === 'number'
+                    ? decimalText(p[key])
+                    : '<' + decimalText(Number(p[key].slice(1)))}{' '}
+                  g
+                </dd>
               </div>
             ),
         )}
@@ -284,7 +293,7 @@ type Props = {
   setPeer: (id?: string) => void
   sortBy: (s: Sort) => void
   setTarget: (targetGrams: number) => void
-  tryPrice?: TryPrice
+  trip: Product[]
 }
 
 // Use this same explicit choice for the ruler, dial color, verdict and winning price.
@@ -297,8 +306,8 @@ function Comparison({
   data,
   reference: r,
   stop,
-  tryPrice,
-}: Pick<Props, 'p' | 'data' | 'tryPrice'> & {
+  trip,
+}: Pick<Props, 'p' | 'data' | 'trip'> & {
   reference: Product
   stop: () => void
 }) {
@@ -307,15 +316,17 @@ function Comparison({
   const target = data.settings.targetGrams
   const { cost, headline, detail, summary } = verdict(p, r, target, fx)
   const { max } = threshold(p, r, fx, target)
-  const name = p.name === r.name && p.grams !== r.grams ? r.grams + ' g ' + r.name : r.name
+  const name = p.name === r.name && p.grams !== r.grams ? packSize(r) + ' ' + r.name : r.name
   const Icon = cost === 0 ? Equal : cost < 0 ? ArrowDownLeft : ArrowUpRight
   const limit = !Number.isFinite(max)
     ? 'Rate unavailable'
-    : max > 0
-      ? money(max / 100, fx.currency)
-      : 'No lower price'
-  const canTry = tryPrice && max > 0 && Number.isSafeInteger(max)
-  const atLimit = p.priceCurrency === fx.currency && p.priceCents === max
+    : !Number.isSafeInteger(max)
+      ? 'Outside range'
+      : max > 0
+        ? moneyFromCents(max, fx.currency)
+        : 'No lower price'
+  const waiting = !p.priceCents && Number.isSafeInteger(max) && max > 0
+  const title = waiting ? 'Pay up to ' + limit : headline
   return (
     <section className="slab" aria-label={'Comparing with ' + name}>
       <div className="against">
@@ -330,35 +341,40 @@ function Comparison({
         className="answer"
         onClick={() => showDetails(true)}
         aria-haspopup="dialog"
-        aria-label={'Head to head · ' + name + ' · ' + summary}
+        aria-label={'Head to head · ' + name + ' · ' + (waiting ? title : summary)}
       >
         <span
           className="verdict"
           aria-live="polite"
           aria-atomic="true"
-          style={{ '--letters': Math.max(headline.length, 10) } as CSSProperties}
+          style={{ '--letters': Math.max(title.length, 10) } as CSSProperties}
         >
-          {Number.isFinite(cost) && <Icon aria-hidden />}
-          {headline}
+          {waiting ? <Flag aria-hidden /> : Number.isFinite(cost) && <Icon aria-hidden />}
+          {title}
         </span>
         <small>
-          Per {target} g protein{detail && ' · ' + detail}
+          {waiting ? (
+            <>For a lower cost per {target} g protein</>
+          ) : (
+            <>
+              Per {target} g protein{detail && ' · ' + detail}
+            </>
+          )}
         </small>
         <ChevronRight size={17} aria-hidden />
       </button>
-      <button
-        className="win"
-        aria-label={canTry ? 'Try ' + limit + ' per pack' : undefined}
-        disabled={!canTry || atLimit}
-        onClick={() => tryPrice?.(max)}
-      >
-        <Flag size={17} aria-hidden />
-        <span>Max pack price to win</span>
-        <b>{limit}</b>
-      </button>
+      <div className="win">
+        {!waiting && (
+          <>
+            <Flag size={17} aria-hidden />
+            <span>Max pack price to win</span>
+            <b>{limit}</b>
+          </>
+        )}
+      </div>
       {details && (
         <Sheet title="Head to head" close={() => showDetails(false)}>
-          <CompareTable p={p} r={r} data={data} />
+          <CompareTable p={p} r={r} data={data} trip={trip} />
           <Limit p={p} refItem={r} target={target} />
         </Sheet>
       )}
@@ -374,7 +390,8 @@ function RankingRows({
   data,
   peer,
   choose,
-}: Pick<Props, 'p' | 'data' | 'peer'> & {
+  trip,
+}: Pick<Props, 'p' | 'data' | 'peer' | 'trip'> & {
   rows: RankRow[]
   choose: (id: string) => void
 }) {
@@ -405,7 +422,7 @@ function RankingRows({
           aria-pressed={selected}
           aria-disabled={selected || undefined}
           aria-description={description}
-          aria-label={label + (row.name || 'This offer') + ' · ' + row.grams + ' g · ' + amount}
+          aria-label={label + (row.name || 'This offer') + ' · ' + packSize(row) + ' · ' + amount}
           onClick={(event) => {
             if (selected) return
             if (!peer) firstChoice.current = event.currentTarget
@@ -418,7 +435,8 @@ function RankingRows({
               <Preferred active={favorite} />
             </span>
             <small>
-              {row.grams} g{row.basis === 'as sold' ? '' : ' ' + row.basis} · {pack}
+              {packSize(row)} · {pack}
+              {trip.some((item) => item.id === row.id) ? ' · This trip' : ''}
             </small>
           </span>
           <span className="amount">
@@ -437,7 +455,8 @@ function Rankings({
   peer,
   setPeer,
   sortBy,
-}: Pick<Props, 'p' | 'data' | 'peer' | 'setPeer' | 'sortBy'>) {
+  trip,
+}: Pick<Props, 'p' | 'data' | 'peer' | 'setPeer' | 'sortBy' | 'trip'>) {
   const fx = useExchange()
   const { sort, weights, targetGrams: t } = data.settings
   const [inCategory, filter] = useState(false)
@@ -449,22 +468,18 @@ function Rankings({
   function scope(name: string, peers: Product[], categoryOnly: boolean) {
     const ranked = rank(peers, p, sort, weights, fx, t)
     const position = ranked.find((row) => row.product.id === p.id)?.rank
-    // Preserve membership and selection when the offer or an exchange rate is missing.
-    // Saved products still sort normally when only the candidate is incomplete.
-    const peerRanks = ranked.length ? [] : rank(peers, null, sort, weights, fx, t)
-    const rows: RankRow[] = ranked.length
-      ? ranked
-      : [
-          { product: p, rank: null },
-          ...(peerRanks.length ? peerRanks : peers.map((product) => ({ product, rank: null }))),
-        ]
+    const valid = new Set(ranked.map((row) => row.product.id))
+    const rows: RankRow[] = [
+      ...ranked,
+      ...peers.filter((row) => !valid.has(row.id)).map((product) => ({ product, rank: null })),
+    ]
     const summary = (
       <span className="scope">
         <span title={name}>{name}</span>
         <strong>
           {position ? (
             <>
-              {position} <small>of {rows.length}</small>
+              {position} <small>of {ranked.length}</small>
             </>
           ) : (
             '—'
@@ -484,21 +499,22 @@ function Rankings({
         <h2>Rankings</h2>
         <SortPicker label="Rank by" sort={sort} change={sortBy} />
       </div>
-      {subset ? (
-        <div className="segments" role="group" aria-label="Ranking scope">
-          {scopes.map((sc) => (
-            <button
-              key={String(sc.categoryOnly)}
-              aria-pressed={sc === current}
-              onClick={() => filter(sc.categoryOnly)}
-            >
-              {sc.summary}
-            </button>
-          ))}
-        </div>
-      ) : (
-        <div className="only-scope">{all.summary}</div>
-      )}
+      {others.length > 1 &&
+        (subset ? (
+          <div className="segments" role="group" aria-label="Ranking scope">
+            {scopes.map((sc) => (
+              <button
+                key={String(sc.categoryOnly)}
+                aria-pressed={sc === current}
+                onClick={() => filter(sc.categoryOnly)}
+              >
+                {sc.summary}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="only-scope">{all.summary}</div>
+        ))}
       {!peer && <p className="rank-hint">Choose a product to compare</p>}
       <div
         key={sort + current.categoryOnly}
@@ -506,21 +522,24 @@ function Rankings({
         role="group"
         aria-label="Select a product to compare"
       >
-        <RankingRows rows={current.rows} p={p} data={data} peer={peer} choose={setPeer} />
+        <RankingRows trip={trip} rows={current.rows} p={p} data={data} peer={peer} choose={setPeer} />
       </div>
     </section>
   )
 }
 
-export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tryPrice }: Props) {
+export default function Results({ p, data, peer, setPeer, sortBy, setTarget, trip }: Props) {
   const [facts, showFacts] = useState(false)
   const fx = useExchange()
   const { targetGrams: t, weights } = data.settings
   const m = metrics(p, t, weights, fx)
   const reference = referenceFor(data, p, peer)
-  const serving = decimal(m.foodGrams, 0) + ' g' + (p.basis === 'as sold' ? '' : ' ' + p.basis)
+  const packs = +(t / m.packProtein).toFixed(2)
+  const serving = p.grams
+    ? decimal(m.foodGrams, 0) + ' g' + (p.basis === 'as sold' ? '' : ' ' + p.basis)
+    : (packs === 0 ? '<' + decimalText(0.01) : decimalText(packs)) + (packs === 1 ? ' pack' : ' packs')
   const cost = money(m.cost, fx.currency)
-  const energy = decimal(m.calories, 0) + ' kcal'
+  const energy = Number.isFinite(m.calories) ? decimal(m.calories, 0) + ' kcal' : ''
   return (
     <div className="results">
       <div className="result-unit">
@@ -528,22 +547,47 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, try
         <button
           className="metrics"
           aria-label="Nutrition & sources"
-          aria-description={cost + ' per ' + t + ' g protein, ' + energy + ', ' + serving}
+          aria-description={cost + ' per ' + t + ' g protein, ' + (energy ? energy + ', ' : '') + serving}
           aria-haspopup="dialog"
           onClick={() => showFacts(true)}
         >
           <strong>{cost}</strong>
-          <span>{energy}</span>
+          {energy && <span>{energy}</span>}
           <span>
             {serving}
             <ChevronRight size={17} aria-hidden />
           </span>
         </button>
       </div>
-      {reference && (
-        <Comparison p={p} data={data} reference={reference} stop={() => setPeer()} tryPrice={tryPrice} />
+      {reference && <Comparison p={p} data={data} reference={reference} stop={() => setPeer()} trip={trip} />}
+      {!data.products.some((row) => row.id !== p.id) && (
+        <div className="solo-insight">
+          <div className="pack-pair" aria-hidden="true">
+            <div className="pack-back" />
+            <div className="pack-front">
+              <i />
+              <em />
+            </div>
+          </div>
+          <strong>{decimalText(+m.packProtein.toFixed(2))} g protein in this pack</strong>
+          <p>
+            Use <b>Add</b> to compare another pack.
+            <br />
+            {trip.some((item) => item.id === p.id)
+              ? 'We’ll keep this one for this trip.'
+              : 'This one is saved in My Products.'}
+          </p>
+        </div>
       )}
-      <Rankings key={p.id} p={p} data={data} peer={reference?.id} setPeer={setPeer} sortBy={sortBy} />
+      <Rankings
+        trip={trip}
+        key={p.id}
+        p={p}
+        data={data}
+        peer={reference?.id}
+        setPeer={setPeer}
+        sortBy={sortBy}
+      />
       {facts && (
         <Sheet title="Nutrition & sources" close={() => showFacts(false)}>
           <Facts p={p} data={data} />

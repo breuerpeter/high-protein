@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { money } from './money'
+import { moneyFromCents } from './money'
 import { Sheet } from './ui'
-import { blank, fresh, type Product, type Data } from './model'
+import { resume, useTrip } from './trip'
+import { other, blank, fresh, type Product, type Data } from './model'
 import { ConflictError, commit, load, validate } from './storage'
 import {
   changeCategory,
@@ -25,9 +26,11 @@ import './style.css'
 import './registry.css'
 
 const selectionKey = 'proteinz.lastProduct'
-function lastSelection() {
+const tripSelectionKey = 'proteinz.tripProduct'
+function lastSelection(recent: Product[]) {
   try {
-    return localStorage.getItem(selectionKey)
+    const id = localStorage.getItem(tripSelectionKey)
+    return recent.some((p) => p.id === id) ? id : localStorage.getItem(selectionKey)
   } catch {
     return null
   }
@@ -39,27 +42,48 @@ function App() {
   const [conflict, setConflict] = useState(false)
   const [mine, setMine] = useState(false)
   const [adding, setAdding] = useState<AddMode>()
-  const [selected, setSelected] = useState(lastSelection)
-  function remember(id: string | null) {
+  const trip = useTrip()
+  const [selected, setSelected] = useState(() => lastSelection(trip.items.map((row) => row.p)))
+  function remember(id: string | null, onTrip = false) {
     setSelected(id)
     try {
+      if (onTrip && id) {
+        localStorage.setItem(tripSelectionKey, id)
+        return
+      }
+      localStorage.removeItem(tripSelectionKey)
       if (id) localStorage.setItem(selectionKey, id)
       else localStorage.removeItem(selectionKey)
     } catch {
       // If preferences are blocked, the selection still lasts for this session.
     }
   }
+  const [fullLabel, setFullLabel] = useState(false)
+  const quickDirty = useRef(false)
   const [settings, setSettings] = useState(false)
   const [selection, setSelection] = useState(0)
   const [active, setDraft] = useState<Draft>()
+  const beforeAdd = useRef<Draft | undefined>(undefined)
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
     if (!feedback) return
     const timer = window.setTimeout(() => setFeedback(''), 2400)
     return () => clearTimeout(timer)
   }, [feedback])
-  const selectedProduct = store?.data.products.find((p) => p.id === selected) ?? store?.data.products.at(-1)
-  const home = useMemo(() => (selectedProduct ? start(selectedProduct) : exampleOffer()), [selectedProduct])
+  const trips = useMemo(
+    () => trip.items.filter((item) => store && !findMatch(store.data, item.p)),
+    [trip.items, store?.data.products],
+  )
+  const home = useMemo(() => {
+    const saved = store?.data.products
+    const chosen = saved?.find((p) => p.id === selected)
+    if (chosen) return start(chosen)
+    const recent = trips.find((row) => row.p.id === selected)
+    if (recent) return resume(recent)
+    if (saved?.length) return start(saved.at(-1))
+    if (trips.length) return resume(trips.at(-1)!)
+    return exampleOffer(store?.data.settings.currency)
+  }, [store?.data.products, selected, trips, store?.data.settings.currency])
   const draft = active ?? home
   const browsing = mine || !!adding
   const [online, setOnline] = useState(navigator.onLine)
@@ -96,11 +120,14 @@ function App() {
   }, [])
   const { fx, notice } = useRates(
     store?.data.settings.currency ?? 'EUR',
-    ['EUR', ...(store?.data.products ?? []).map((p) => p.priceCurrency), draft?.p.priceCurrency ?? 'EUR'],
+    [...(store?.data.products ?? []), ...trips.map((row) => row.p), draft.p]
+      .filter((p) => p.priceCents)
+      .map((p) => p.priceCurrency),
     online,
   )
   if (!store) return <main role="status">Opening collection…</main>
   const { data, revision } = store
+  const available = { ...data, products: [...data.products, ...trips.map((row) => row.p)] }
   const latest = data.products.find((o) => o.id === draft?.p.id)
   const stale = !!(
     draft?.base &&
@@ -139,7 +166,7 @@ function App() {
       // Removing a saved item also removes any trial derived from that record.
       if (next.products.length < data.products.length) {
         const removed = (id: string) => !next.products.some((item) => item.id === id)
-        if (selected && removed(selected)) remember(null)
+        if (selected && data.products.some((row) => row.id === selected) && removed(selected)) remember(null)
         if (active?.base && removed(active.base.id)) setDraft(undefined)
       }
       setError('')
@@ -165,19 +192,43 @@ function App() {
   }
   function change(d?: Draft) {
     cancelRequest()
-    if (!d?.editing || adding !== 'manual') setAdding(undefined)
+    if (!d?.editing || adding !== 'manual') {
+      setAdding(undefined)
+      setFullLabel(false)
+    }
+    if (d) {
+      const id = trip.keep(d)
+      if (id && id !== selected) remember(id, true)
+    }
     if (!conflict) setError('')
     setDraft(d)
   }
   function leave() {
+    if (
+      draft.example ||
+      (!draft.editing &&
+        !draft.base &&
+        trips.some((row) => row.p.id === draft.p.id) &&
+        (!draft.price || draft.p.priceCents))
+    )
+      return true
     return !hasChanges(draft) || confirm('Discard the edited offer to start another?')
   }
   function finish() {
+    const incomplete =
+      draft.editing &&
+      !!(adding || draft.fromScan || draft.copiedGrams) &&
+      !trips.some((row) => row.p.id === draft.p.id)
+    if (!draft.base && !draft.example) {
+      trip.remove(draft.p.id)
+      if (selected === draft.p.id) remember(lastSelection([]))
+    }
     setMine(false)
-    change()
+    change(incomplete ? beforeAdd.current : undefined)
     window.scrollTo(0, 0)
   }
   function reset() {
+    trip.clear()
     remember(null)
     setAdding(undefined)
     cancelRequest()
@@ -185,21 +236,39 @@ function App() {
     setMine(false)
     setSettings(false)
   }
+  function replaceLabel(match: Product) {
+    const recent = trips.find((row) => row.p.id === match.id)
+    // The confirmation replaces only the draft being edited, never another saved record.
+    if (!draft.base) trip.remove(draft.p.id)
+    if (recent) {
+      remember(match.id, true)
+      setDraft(resume(recent))
+      setAdding(undefined)
+      setFullLabel(false)
+    } else {
+      remember(match.id)
+      change(withTrial(match, draft))
+    }
+    setMine(false)
+  }
   function choose(p: Product) {
+    setFeedback('')
     const saved = findMatch(data, p)
-    if (mine && saved?.id === draft.p.id) {
+    const recent = trips.find((row) => row.p.id === p.id)
+    if (p.id === draft.p.id) {
+      setAdding(undefined)
       setMine(false)
       return
     }
     if (!leave()) return
     if (saved) remember(saved.id)
     setSelection((n) => n + 1)
-    change(start(saved ?? p))
+    change(recent ? resume(recent) : start(saved ?? p))
     setMine(false)
     window.scrollTo(0, 0)
   }
   async function lookup(d: Draft) {
-    if (!online) return
+    if (!online || d.p.servings !== undefined) return
     cancelRequest()
     const controller = new AbortController()
     request.current = controller
@@ -208,7 +277,7 @@ function App() {
       const { product, warning } = await lookupOff(d.p.barcode, controller.signal)
       if (controller.signal.aborted) return
       const c = data.categories.find((c) => c.id === product.category)
-      const base = c ? changeCategory(d.p, c) : d.p
+      const base = c ? changeCategory(d.p, c) : d.p.category === -1 ? changeCategory(d.p, other) : d.p
       const merged = { ...base, ...product, origins: { ...base.origins, ...product.origins } }
       for (const k of Object.keys(d.p.origins) as (keyof Product)[]) {
         if (d.p.origins[k] === 'Edited') {
@@ -225,7 +294,7 @@ function App() {
           leucineConfidence: d.p.leucineConfidence,
         })
       setAdding(undefined)
-      setDraft({
+      change({
         ...d,
         p: merged,
         warning,
@@ -235,7 +304,6 @@ function App() {
           !d.invalid.length &&
           merged.grams &&
           merged.grams !== d.copiedGrams &&
-          merged.kcal &&
           merged.protein &&
           merged.name
         ),
@@ -248,14 +316,17 @@ function App() {
   }
   function useCode(barcode: string) {
     if (adding === 'scan') setAdding(undefined)
-    const local = findMatch(data, { barcode })
+    const local = findMatch(available, { barcode })
     if (local) {
       choose(local)
       return
     }
     if (!leave()) return
     setMine(false)
-    const d: Draft = { ...start({ ...blank(), barcode }, true), fromScan: true }
+    const d: Draft = {
+      ...start({ ...blank(), priceCurrency: data.settings.currency, barcode }, true),
+      fromScan: true,
+    }
     change(d)
     setSelection((n) => n + 1)
     window.scrollTo(0, 0)
@@ -267,13 +338,14 @@ function App() {
     const next = save(data, p, action, draft.custom?.category)
     const saved = next.products.find((item) => item.id === p.id)!
     if (!(await write(next))) return
-    const amount = (item: Product) => money(item.priceCents / 100, item.priceCurrency)
+    const amount = (item: Product) => moneyFromCents(item.priceCents, item.priceCurrency)
     const message = {
       price: latest ? 'Saved price · ' + amount(latest) + ' → ' + amount(saved) : 'Price saved',
       prefer: 'Preferred product saved',
       label: 'Details saved',
       new: 'Product saved',
     }[action]
+    trip.remove(p.id)
     setFeedback(message)
     remember(p.id)
     const resumed = action === 'label' ? withTrial(saved, draft) : { ...start(saved), peer: draft.peer }
@@ -289,16 +361,20 @@ function App() {
   const ready = offline.ready && !temporary
   function switchAdd(mode?: AddMode) {
     if (mode === adding) return
-    if (mode === 'manual') {
-      if (!leave()) return
-      change(start())
-    } else if (adding === 'manual') {
-      if (hasChanges(draft) && !confirm('Discard this label?')) return
-      change()
+    if (mode && !adding) {
+      beforeAdd.current = active
+      setFeedback('')
+    }
+    if (adding === 'manual') {
+      if ((fullLabel ? hasChanges(draft) : quickDirty.current) && !confirm('Discard this label?')) return
+      if (fullLabel) setDraft(beforeAdd.current)
+      quickDirty.current = false
+      setFullLabel(false)
     }
     setAdding(mode)
   }
   function openSettings() {
+    setFeedback('')
     cancelRequest()
     if (mine) setMine(false)
     setSettings(true)
@@ -341,6 +417,11 @@ function App() {
             </button>
           </div>
         )}
+        {trip.unavailable && (
+          <div role="alert" className="notice">
+            This trip is available in this tab only. Save products to keep them.
+          </div>
+        )}
         {feedback && (
           <div role="status" className="save-feedback">
             {feedback}
@@ -352,6 +433,19 @@ function App() {
           problem={problem}
           idle={!active}
           mode={adding}
+          fullLabel={fullLabel}
+          replaceLabel={replaceLabel}
+          trip={trips.map((row) => row.p)}
+          quickDirty={(value) => {
+            quickDirty.current = value
+          }}
+          newLabel={(next) => {
+            if (!leave()) return
+            quickDirty.current = false
+            setFullLabel(next.editing)
+            change(next)
+            window.scrollTo(0, 0)
+          }}
           switchAdd={switchAdd}
           choose={choose}
           data={data}
@@ -360,6 +454,7 @@ function App() {
           busy={stale || conflict}
           finish={finish}
           navigate={() => {
+            setFeedback('')
             cancelRequest()
             setMine(!mine)
           }}
@@ -378,6 +473,7 @@ function App() {
             data={data}
             write={write}
             mine
+            trip={trips.map((row) => row.p)}
             choose={choose}
             code={useCode}
             online={online}

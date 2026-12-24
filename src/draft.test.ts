@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { fresh, starters } from './model'
+import { starters } from './test-products'
+import { fresh } from './model'
 import {
   start,
   save,
   changeCategory,
   findMatch,
-  visibleProducts,
   readNumber,
   exampleOffer,
   exampleComparison,
@@ -20,8 +20,8 @@ const data = { ...empty, products: [usual], preferred: { 0: usual.id } }
 describe('draft safety', () => {
   it('only seeds the labeled demo with an explicit comparison', () => {
     const demo = exampleOffer()
-    expect(demo).toMatchObject({ example: true, peer: 'p01', price: '1.10' })
-    expect(exampleComparison(empty).products.find((p) => p.id === demo.peer)?.name).toBe('ja! Skyr Natur')
+    expect(demo).toMatchObject({ example: true, peer: 'bar', price: '3.00' })
+    expect(exampleComparison(empty).products.find((p) => p.id === demo.peer)?.name).toBe('Protein bar')
     expect(start(b).peer).toBeUndefined()
     expect(start(usual).peer).toBeUndefined()
   })
@@ -45,8 +45,7 @@ describe('draft safety', () => {
     }
     expect(save(data, p, 'price').products[0]).toMatchObject({ priceCurrency: 'USD', priceCents: 205 })
   })
-  it('starts blank for examples and does not leak offers through a preference or correction', () => {
-    expect(start(b).price).toBe('')
+  it('does not leak offers through a preference or correction', () => {
     const d = start(usual)
     expect(d.price).toBe('1.29')
     const p = { ...d.p, priceCents: 99, protein: 10 }
@@ -70,8 +69,6 @@ describe('draft safety', () => {
   it('matches effectively equivalent codes, and never names', () => {
     expect(findMatch(data, { barcode: '00012345678905' })).toBe(usual)
     expect(findMatch(data, { name: a.name })).toBeUndefined()
-    expect(visibleProducts(data)).toHaveLength(33)
-    expect(visibleProducts(data)[0]).toBe(usual)
   })
   it('rejects invalid labels and accepts literal zeros in optional fields', () => {
     for (const raw of ['1.', '-1', '1e2', 'nan', '10 01', '0', '101']) expect(readNumber(raw, 100)).toBeNull()

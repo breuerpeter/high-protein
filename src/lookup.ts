@@ -1,4 +1,6 @@
 import { canonical, providerCode, validGTIN } from './gtin'
+import { gramsFor } from './label'
+import { browserLocale } from './locale'
 import type { Product } from './model'
 
 export const kjOrigin = 'Open Food Facts · converted from kJ'
@@ -11,7 +13,12 @@ function object(value: unknown): Row {
   return value && typeof value === 'object' && !Array.isArray(value) ? (value as Row) : {}
 }
 
-async function post(operation: keyof typeof cooldown, body: object, signal: AbortSignal) {
+async function post(
+  operation: keyof typeof cooldown,
+  body: object,
+  signal: AbortSignal,
+  languages: string[],
+) {
   function waiting() {
     const seconds = Math.ceil((cooldown[operation] - Date.now()) / 1000)
     if (seconds > 0) throw new Error(`Try again in ${seconds} seconds or enter the label manually.`)
@@ -31,7 +38,7 @@ async function post(operation: keyof typeof cooldown, body: object, signal: Abor
       credentials: 'omit',
       cache: 'no-store',
       redirect: 'error',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'Accept-Language': languages.join(',') },
       body: JSON.stringify(body),
       signal: controller.signal,
     }).catch(() => null)
@@ -59,16 +66,19 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim().slice(0, 500) : ''
 }
 
-function identify(row: Row): Hit {
+function identify(row: Row, languages: string[]) {
   // The search index can return a language map, while v2 supplies flat strings.
   const names = object(row.product_name)
+  const localized = languages.map((lang) => text(row['product_name_' + lang]) || text(names[lang]))
   const name =
-    text(row.product_name_de) ||
-    text(names.de) ||
+    localized.find(Boolean) ||
     text(row.product_name) ||
     text(names.main) ||
-    text(names.en) ||
     Object.values(names).map(text).find(Boolean) ||
+    Object.keys(row)
+      .filter((key) => /^product_name_[a-z]{2}$/.test(key))
+      .map((key) => text(row[key]))
+      .find(Boolean) ||
     ''
   const brand = Array.isArray(row.brands)
     ? row.brands
@@ -77,19 +87,54 @@ function identify(row: Row): Hit {
         .join(', ')
         .slice(0, 500)
     : text(row.brands)
-  return { code: text(row.code), name, brand, quantity: text(row.quantity) }
+  const hit = { code: text(row.code), name, brand, quantity: text(row.quantity) }
+  return { hit, preferred: !!localized[0] || row.lang === languages[0] }
+}
+
+function normalized(value: string) {
+  return value
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+// Search-a-licious exposes countries as English taxonomy IDs, e.g. en:new-zealand.
+function marketTag(region?: string) {
+  if (!region || !Intl.DisplayNames) return
+  const name = new Intl.DisplayNames('en', { type: 'region', fallback: 'none' }).of(region)
+  if (name) return 'en:' + normalized(name).replaceAll(' ', '-')
 }
 
 export async function searchOff(query: string, page: number, signal: AbortSignal): Promise<Hit[]> {
   query = query.trim()
   if (query.length < 2 || query.length > 80) throw new Error('Search with 2 to 80 characters.')
-  const { products } = await post('search', { query, page }, signal)
+  const { languages, region } = browserLocale()
+  const { products } = await post('search', { query, page }, signal, languages)
   if (!Array.isArray(products)) throw new Error(unavailable)
+  const tag = marketTag(region)
+  const phrase = normalized(query)
+  const terms = phrase.split(' ')
+  const rows = products.map(object).map((row) => {
+    const { hit, preferred } = identify(row, languages)
+    const name = normalized(hit.name)
+    const label = name + ' ' + normalized(hit.brand)
+    const matches = terms.filter((term) => label.includes(term)).length
+    const local = !!tag && Array.isArray(row.countries) && row.countries.includes(tag)
+    return { hit, matches, local, exact: name === phrase, preferred }
+  })
+  // Keep the provider's order among equally relevant hits. Never filter by market.
+  rows.sort(
+    (a, b) =>
+      b.matches - a.matches ||
+      Number(b.local) - Number(a.local) ||
+      Number(b.exact) - Number(a.exact) ||
+      Number(b.preferred) - Number(a.preferred),
+  )
   const seen = new Set<string>()
   const hits: Hit[] = []
-  const german = (row: Row) => Number(Boolean(text(row.product_name_de) || text(object(row.product_name).de)))
-  for (const item of products.map(object).sort((a, b) => german(b) - german(a))) {
-    const hit = identify(item)
+  for (const { hit } of rows) {
     const key = canonical(hit.code)
     if (!key || seen.has(key)) continue
     seen.add(key)
@@ -132,15 +177,16 @@ function amount(raw: unknown, max: number, allowZero = false) {
 }
 
 function usableWeight(row: Row) {
-  function grams(value: unknown, unit: string) {
+  function grams(value: unknown, rawUnit: string) {
     const n = amount(value, Number.MAX_SAFE_INTEGER)
-    if (!n) return
-    if (/^g$/i.test(unit)) return n
-    if (/^kg$/i.test(unit)) return n * 1000
+    const unit = rawUnit.toLowerCase().replace(/^lbs$/, 'lb')
+    if (!n || (unit !== 'g' && unit !== 'kg' && unit !== 'oz' && unit !== 'lb')) return
+    const weight = gramsFor(n, unit)
+    if (weight <= Number.MAX_SAFE_INTEGER) return weight
   }
   // An ambiguous package description wins over a derived product_quantity.
   const quantity = text(row.quantity)
-  const label = /^(\d+(?:[.,]\d+)?)\s*(kg|g)$/i.exec(quantity)
+  const label = /^(\d+(?:[.,]\d+)?)\s*(kg|g|oz|lbs?)$/i.exec(quantity)
   const structured = grams(row.product_quantity, text(row.product_quantity_unit))
   if (!quantity) return structured
   if (!label) return
@@ -160,9 +206,10 @@ const optional = {
 
 export async function lookupOff(code: string, signal: AbortSignal) {
   if (!validGTIN(code)) throw new Error('Check the barcode digits.')
-  const data = await post('product', { code }, signal)
+  const { languages } = browserLocale()
+  const data = await post('product', { code }, signal, languages)
   const row = object(data.product)
-  const { code: result, name, brand } = identify(row)
+  const { code: result, name, brand } = identify(row, languages).hit
   if (canonical(result) !== canonical(code)) throw new Error('No matching barcode. Enter the label manually.')
   const { category, drained } = categoryHint(name, row.categories_tags)
   const product: Partial<Product> = {

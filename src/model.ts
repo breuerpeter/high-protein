@@ -1,5 +1,5 @@
 import catalog from './catalog.json'
-import type { Currency } from './money'
+import { suggestedCurrency, type Currency } from './money'
 
 export type Sort = 'cost' | 'calories' | 'balanced'
 export type Weights = { price: number; calories: number; quality: number }
@@ -19,6 +19,8 @@ export type Product = Quality &
     brand: string
     category: number
     basis: string
+    // A missing count means per 100 g. Otherwise nutrients use one of this many servings.
+    servings?: number
     grams: number
     protein: number
     kcal: number
@@ -32,7 +34,13 @@ export type Product = Quality &
     notes: string
     origins: Record<string, string>
   }
-export type Settings = { targetGrams: number; sort: Sort; weights: Weights; currency: Currency }
+export type Settings = {
+  targetGrams: number
+  sort: Sort
+  weights: Weights
+  currency: Currency
+  currencyPending?: boolean
+}
 export type Data = {
   catalogVersion: string
   products: Product[]
@@ -42,12 +50,19 @@ export type Data = {
 }
 export const defaults: Weights = { price: 40, calories: 40, quality: 20 }
 export function fresh(): Data {
+  const currency = suggestedCurrency()
   return {
     catalogVersion: '1',
     products: [],
-    categories: structuredClone(catalog.categories),
+    categories: [...structuredClone(catalog.categories), other],
     preferred: {},
-    settings: { targetGrams: 25, sort: 'cost', weights: { ...defaults }, currency: 'EUR' },
+    settings: {
+      targetGrams: 25,
+      sort: 'cost',
+      weights: { ...defaults },
+      currency: currency ?? 'EUR',
+      ...(!currency && { currencyPending: true }),
+    },
   }
 }
 export const unknown: Quality = {
@@ -85,21 +100,7 @@ export function blank(): Product {
     ...unknown,
   }
 }
-export const starters: Product[] = catalog.products.map(({ leucineOverride, ...p }) => {
-  const { basis, diaas, diaasConfidence, leucineMgPerG, leucineConfidence } = catalog.categories[p.category]
-  return {
-    ...blank(),
-    ...p,
-    starterId: p.id,
-    basis,
-    diaas,
-    diaasConfidence,
-    leucineMgPerG: leucineOverride ?? leucineMgPerG,
-    leucineConfidence: leucineOverride === null ? leucineConfidence : 100,
-    origins: {
-      label: 'Starter',
-      diaas: 'Category estimate',
-      leucineMgPerG: leucineOverride === null ? 'Category estimate' : 'Starter override',
-    },
-  }
-})
+
+// Beyond the range reserved by the custom category generator.
+export const other: Category = { ...unknown, id: 4294967310, name: 'Other', basis: 'as sold' }
+export const builtInCategories = catalog.categories

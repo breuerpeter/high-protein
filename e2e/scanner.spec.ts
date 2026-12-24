@@ -82,20 +82,16 @@ test('cancel and background release the camera', async ({ page }) => {
   await expect.poll(() => trackState(page)).toBe('ended')
 })
 
-test('switching from Add to search, examples or manual entry releases the active camera', async ({
-  page,
-}) => {
+test('switching from Add to search or manual entry releases the active camera', async ({ page }) => {
   await camera(page, '')
   await page.goto('/')
-  for (const name of ['Search products', 'Browse 33 examples', 'Enter manually']) {
+  for (const name of ['Search products', 'Enter manually']) {
     await scan(page)
     await expect.poll(() => trackState(page)).toBe('live')
-    if (name === 'Browse 33 examples')
-      await page.getByRole('button', { name: 'Search products', exact: true }).click()
     await page.getByRole('button', { name, exact: true }).click()
     await expect.poll(() => trackState(page)).toBe('ended')
     if (name === 'Enter manually') {
-      await expect(page.getByLabel('Name', { exact: true })).toBeVisible()
+      await expect(page.getByLabel('Protein on the label', { exact: true })).toBeVisible()
     } else {
       await expect(page.getByRole('searchbox')).toBeVisible()
       await page.getByRole('button', { name: 'Close', exact: true }).click()

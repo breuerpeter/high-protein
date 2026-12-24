@@ -2,18 +2,19 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Item, ItemActions } from '@/components/ui/item'
 import { Fragment, useEffect, useRef, useState } from 'react'
-import { ArrowRight, Check, ChevronRight, ChevronDown, ListFilter, Star, X } from 'lucide-react'
-import { starters, type Data, type Product, type Sort } from './model'
+import { ArrowRight, ChevronRight, ChevronDown, Star, X } from 'lucide-react'
+import { packSize } from './label'
+import { type Data, type Product, type Sort } from './model'
 import { rank, metrics } from './math'
-import { money, quote } from './money'
+import { money } from './money'
 import { useExchange } from './exchange'
-import { visibleProducts } from './draft'
 import { canonical, validGTIN } from './gtin'
 import { searchOff, type Hit } from './lookup'
 import './browse.css'
 import { catName, Credit, day, metric, packLabel, preferred, Preferred, SortPicker, type Write } from './ui'
 
 type Props = {
+  trip: Product[]
   data: Data
   write: Write
   mine: boolean
@@ -25,8 +26,7 @@ type Props = {
 function normalized(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
-export default function Browse({ data, write, mine, online, choose, code, toggle }: Props) {
-  const [catalog, setCatalog] = useState(false)
+export default function Browse({ trip, data, write, mine, online, choose, code, toggle }: Props) {
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
@@ -35,19 +35,20 @@ export default function Browse({ data, write, mine, online, choose, code, toggle
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
   const [page, setPage] = useState(1)
-  const { settings: s, products } = data
+  const { settings: s } = data
+  const products = [...trip, ...data.products]
+  const temporary = new Set(trip.map((row) => row.id))
   const fx = useExchange()
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const empty = mine && !products.length
   // Filter visibility follows the collection, never the number of matches.
   const canFilter = !mine || products.length > 1
-  const searchMode = !mine && !catalog
-  const searchLabel = mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products'
-  const inventory = mine ? products : catalog ? starters : visibleProducts(data)
+  const searchMode = !mine
+  const searchLabel = mine ? 'Search my products' : 'Search products'
   const filtered = !canFilter
     ? products
-    : inventory.filter(
+    : products.filter(
         (p) =>
           (!filter || String(p.category) === filter) &&
           (terms.every((t) =>
@@ -59,20 +60,13 @@ export default function Browse({ data, write, mine, online, choose, code, toggle
       )
   function sortedProducts() {
     if (searchMode) return filtered
-    const usesPrice = s.sort === 'cost' || (s.sort === 'balanced' && s.weights.price > 0)
-    const available: Product[] = []
-    const missing: Product[] = []
-    for (const p of filtered) {
-      if (usesPrice && !quote(p.priceCurrency, fx)) missing.push(p)
-      else available.push(p)
-    }
-    return [...rank(available, null, s.sort, s.weights, fx, s.targetGrams).map((r) => r.product), ...missing]
+    const rows = rank(filtered, null, s.sort, s.weights, fx, s.targetGrams).map((r) => r.product)
+    const ranked = new Set(rows.map((row) => row.id))
+    return [...rows, ...filtered.filter((row) => !ranked.has(row.id))]
   }
-  const shown = sortedProducts()
-  const firstStarter = shown.findIndex((p) => p.id === p.starterId)
-  const mixed = searchMode && firstStarter > 0
-  const packHeading =
-    mixed || !shown.length ? 'Pack prices' : firstStarter === 0 ? 'Example pack prices' : 'Saved pack prices'
+  const sorted = sortedProducts()
+  const recent = sorted.filter((p) => temporary.has(p.id))
+  const shown = [...recent, ...sorted.filter((p) => !temporary.has(p.id))]
   const setSort = (sort: Sort) => write({ ...data, settings: { ...s, sort } })
   function clear() {
     request.current?.abort()
@@ -173,23 +167,7 @@ export default function Browse({ data, write, mine, online, choose, code, toggle
         </p>
       ) : (
         <>
-          {!mine && (
-            <div className="picker-links">
-              <small>{catalog ? metricLabel : packHeading}</small>
-              <button
-                className="example-filter"
-                aria-label={`Browse ${starters.length} examples`}
-                aria-pressed={catalog}
-                onClick={() => {
-                  clear()
-                  setFilter('')
-                  setCatalog(!catalog)
-                }}
-              >
-                {catalog ? <Check size={16} /> : <ListFilter size={16} />} Examples only
-              </button>
-            </div>
-          )}
+          {!mine && shown.length > 0 && <small>Pack prices</small>}
           {!searchMode && (
             <>
               <div className="picker-links">
@@ -219,35 +197,43 @@ export default function Browse({ data, write, mine, online, choose, code, toggle
             </>
           )}
           {shown.map((p, index) => {
+            const isTrip = temporary.has(p.id)
             const m = searchMode ? null : metrics(p, s.targetGrams, s.weights, fx)
             return (
               <Fragment key={p.id}>
-                {mixed && index === firstStarter && <small>Examples</small>}
-                {mixed && index === 0 && <small>Saved</small>}
+                {recent.length > 0 && index === 0 && (
+                  <>
+                    <h3>This trip</h3>
+                    {mine && <small>Clears after 24 hours of inactivity. Save to keep.</small>}
+                  </>
+                )}
+                {recent.length > 0 && index === recent.length && <h3>Saved</h3>}
                 <Item className="product-row" size="split">
                   <button className="item" onClick={() => choose(p)}>
                     <span className="grow">
                       {p.name} {!mine && <Preferred active={preferred(data, p)} />}
                       <small>
                         {p.brand && !p.name.includes(p.brand) ? p.brand + ' · ' : ''}
-                        {catName(data, p.category)} · {p.grams} g{p.basis !== 'as sold' ? ' ' + p.basis : ''}
+                        {isTrip ? '' : catName(data, p.category) + ' · '}
+                        {packSize(p)}
                       </small>
                       {mine && (
                         <small>
-                          {packLabel(p, fx, true)} · {day(p.priceConfirmedAt)}
+                          {packLabel(p, fx, true)}
+                          {!isTrip && ' · ' + day(p.priceConfirmedAt)}
                         </small>
                       )}
                     </span>
                     <span className="amount">
                       <b>{searchMode ? packLabel(p, fx) : metric(p, s, fx)}</b>
-                      {m && (
+                      {m && (s.sort !== 'cost' || Number.isFinite(m.calories)) && (
                         <small>
                           {s.sort === 'cost' ? Math.round(m.calories) + ' kcal' : money(m.cost, fx.currency)}
                         </small>
                       )}
                     </span>
                   </button>
-                  {mine && (
+                  {mine && !isTrip && (
                     <ItemActions>
                       <Button
                         variant="ghost"
@@ -264,7 +250,7 @@ export default function Browse({ data, write, mine, online, choose, code, toggle
               </Fragment>
             )
           })}
-          {!shown.length && <p>No local matches.</p>}
+          {!shown.length && (mine || !!text) && <p>No local matches.</p>}
         </>
       )}
       {text && searchMode && (

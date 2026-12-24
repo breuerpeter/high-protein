@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { starters, type Product } from './model'
+import { starters } from './test-products'
+import { type Product } from './model'
 import { euros, money } from './money'
 import {
   costChangePercent,
@@ -225,7 +226,7 @@ describe('normalization and balanced ranking', () => {
     expect(m.calories).toBeCloseTo((63 * 25) / 11)
     expect(m.foodGrams).toBeCloseTo(2500 / 11)
     expect(rank(saved, blank, 'calories', weights)).toHaveLength(4)
-    expect(rank(saved, blank, 'cost', weights)).toEqual([])
+    expect(rank(saved, blank, 'cost', weights)).toHaveLength(3)
     expect(metrics(blank, 25, { price: 0, calories: 1, quality: 0 }).utility).toBe(m.y)
     expect(threshold(blank, usual)).toMatchObject({ max: 118, match: null, reduction: NaN })
     expect(verdict(blank, usual, 25).summary).toBe('Enter a price · 10 fewer kcal')

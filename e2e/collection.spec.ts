@@ -1,3 +1,4 @@
+import { enterPack } from './labels'
 import { expect, test, type Page } from '@playwright/test'
 import { openSearch } from './navigation'
 import { readFile } from 'node:fs/promises'
@@ -16,8 +17,8 @@ async function open(page: Page, name: string) {
   await item.click()
 }
 
-async function saveStarter(page: Page, name = 'ja! Skyr Natur', amount = '1.29', preferred = true) {
-  await open(page, name)
+async function savePack(page: Page, name = 'ja! Skyr Natur', amount = '1.29', preferred = true) {
+  await enterPack(page, name)
   await expect(price(page)).toHaveValue('')
   await price(page).fill(amount)
   await click(page, preferred ? 'Make preferred' : 'Save product')
@@ -88,7 +89,8 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
     products: [{ name: 'Vanille – Großpackung', barcode: '034000470693', priceCents: 1875, category: 4 }],
     preferred: { 4: backup.products[0].id },
   })
-  expect(backup.categories).toHaveLength(13)
+  expect(backup.categories).toHaveLength(14)
+  expect(backup.categories).toContainEqual(expect.objectContaining({ name: 'Other', diaas: null }))
   expect(Object.keys(backup).sort()).toEqual([
     'catalogVersion',
     'categories',
@@ -126,7 +128,7 @@ test('offline barcode entry, private drafts, invalid restore, reset and recovery
 })
 
 test('personal collections and preferences stay in their own browser profiles', async ({ browser, page }) => {
-  await saveStarter(page)
+  await savePack(page)
   const other = await browser.newContext()
   try {
     const separate = await other.newPage()
@@ -147,7 +149,7 @@ test('personal collections and preferences stay in their own browser profiles', 
 })
 
 test('a single saved product can reset and update without ever comparing with itself', async ({ page }) => {
-  await saveStarter(page)
+  await savePack(page)
   const before = await exportBackup(page)
   const saved = before.products[0]
   expect(saved.priceConfirmedAt).toMatch(/Z$/)
@@ -183,8 +185,8 @@ test('a single saved product can reset and update without ever comparing with it
 })
 
 test('editing a label, moving a favorite and deleting it never promote another item', async ({ page }) => {
-  await saveStarter(page)
-  await saveStarter(page, 'Arla Skyr Natur', '1.99', false)
+  await savePack(page)
+  await savePack(page, 'Arla Skyr Natur', '1.99', false)
   const before = await exportBackup(page)
   await click(page, 'My Products')
   await rows(page).filter({ hasText: 'ja! Skyr Natur' }).locator('.item').click()
@@ -230,6 +232,7 @@ test('editing a label, moving a favorite and deleting it never promote another i
 test('manual entry checks bounds, creates a category and distinguishes a multipack', async ({ page }) => {
   await openSearch(page)
   await click(page, 'Enter manually')
+  await click(page, 'Full label')
   await click(page, 'New')
   await input(page, 'Category name').fill('Protein snacks')
   await input(page, 'Usable grams').fill('100')
@@ -251,7 +254,7 @@ test('manual entry checks bounds, creates a category and distinguishes a multipa
   await click(page, 'Save product')
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   const single = await exportBackup(page)
-  expect(single.categories).toHaveLength(14)
+  expect(single.categories).toHaveLength(15)
   const category = single.categories.find((c) => c.name === 'Protein snacks')!
   expect(category.diaas).toBeNull()
   expect(single.products[0]).toMatchObject({
@@ -294,10 +297,10 @@ test('manual entry checks bounds, creates a category and distinguishes a multipa
 })
 
 test('filters stay local to My Products and a selected peer survives price edits', async ({ page }) => {
-  await saveStarter(page)
-  await saveStarter(page, 'Arla Skyr Natur', '1.99', false)
-  await saveStarter(page, 'Speisequark', '1.19', false)
-  await saveStarter(page, 'Hähnchen-Brustfilet', '6.79', false)
+  await savePack(page)
+  await savePack(page, 'Arla Skyr Natur', '1.99', false)
+  await savePack(page, 'Speisequark', '1.19', false)
+  await savePack(page, 'Hähnchen-Brustfilet', '6.79', false)
   await click(page, 'My Products')
   await expect(input(page, 'Filter products').locator('optgroup')).toHaveCount(0)
   await input(page, 'Filter products').selectOption({ label: 'Low-fat quark' })
@@ -356,11 +359,11 @@ test('two tabs require a review before saving an offer against a newer collectio
   context,
   page,
 }) => {
-  await open(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1.10')
   const other = await context.newPage()
   await other.goto('/')
-  await saveStarter(other)
+  await savePack(other)
   await click(page, 'Save product')
   await expect(page.getByText(/Saved products changed in another tab/)).toBeVisible()
   await expect(price(page)).toHaveValue('1.10')
@@ -377,8 +380,8 @@ test('two tabs require a review before saving an offer against a newer collectio
 })
 
 test('custom balanced weights reject all zero, affect only the index and persist', async ({ page }) => {
-  await saveStarter(page)
-  await open(page, 'Arla Skyr Natur')
+  await savePack(page)
+  await enterPack(page, 'Arla Skyr Natur')
   await price(page).fill('1.10')
   await input(page, 'Rank by').selectOption('balanced')
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
@@ -445,7 +448,7 @@ test('concurrent edits to the same label require a decision and can reload witho
   page,
   context,
 }) => {
-  await saveStarter(page)
+  await savePack(page)
   const other = await context.newPage()
   await other.goto('/')
   for (const tab of [page, other]) {

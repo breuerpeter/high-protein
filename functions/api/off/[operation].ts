@@ -1,4 +1,5 @@
 import { providerCode, validGTIN } from '../../../src/gtin'
+import { lookupLanguages } from '../../../src/locale'
 
 type Context = {
   request: Request
@@ -6,9 +7,7 @@ type Context = {
   env: { OFF_CONTACT?: string }
 }
 
-const identity = ['code', 'product_name_de', 'product_name', 'brands', 'quantity']
-const label = [
-  ...identity,
+const labelFields = [
   'categories_tags',
   'product_quantity',
   'product_quantity_unit',
@@ -72,6 +71,19 @@ export async function onRequest({ request, params: { operation }, env }: Context
   const input = await parseInput(request).catch(() => null)
   if (!input) return json(400)
   const { code, query, page } = input
+  const langs = lookupLanguages(
+    (request.headers.get('Accept-Language') ?? '')
+      .split(',')
+      .map((tag) => tag.trim().split(/[-;]/)[0].toLowerCase()),
+  )
+  const identity = [
+    'code',
+    'product_name',
+    ...langs.map((lang) => 'product_name_' + lang),
+    'brands',
+    'quantity',
+  ]
+  const fields = identity.concat(operation === 'product' ? labelFields : ['countries', 'lang'])
   let url: string
   let body: string | undefined
   if (operation === 'product') {
@@ -80,7 +92,7 @@ export async function onRequest({ request, params: { operation }, env }: Context
       'https://world.openfoodfacts.org/api/v2/product/' +
       providerCode(code) +
       '.json?fields=' +
-      label.join(',')
+      fields.join(',')
   } else {
     if (
       Object.keys(input).length !== 2 ||
@@ -98,7 +110,7 @@ export async function onRequest({ request, params: { operation }, env }: Context
     const words = query.replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
     if (!words) return json(400)
     url = 'https://search.openfoodfacts.org/search'
-    body = JSON.stringify({ q: words, page, page_size: 10, langs: ['de', 'en'], fields: identity })
+    body = JSON.stringify({ q: words, page, page_size: 10, langs, fields })
   }
 
   const contact = env.OFF_CONTACT?.trim()
@@ -143,10 +155,10 @@ export async function onRequest({ request, params: { operation }, env }: Context
     const data = (await result.json()) as { hits?: unknown[]; product?: unknown; status?: number }
     if (operation === 'search') {
       if (!Array.isArray(data.hits)) return json(502)
-      return json(200, { products: data.hits.slice(0, 10).map((hit) => pick(hit, identity)) })
+      return json(200, { products: data.hits.slice(0, 10).map((hit) => pick(hit, fields)) })
     }
     if (!data.product || data.status === 0) return json(404)
-    return json(200, { product: pick(data.product, label) })
+    return json(200, { product: pick(data.product, fields) })
   } catch {
     return json(controller.signal.aborted ? 504 : 502)
   } finally {

@@ -1,7 +1,7 @@
 import { Button } from '@/components/ui/button'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { useEffect, useState, type ReactNode } from 'react'
-import { currencies, isCurrency } from './money'
+import { currencies, isCurrency, type Currency } from './money'
 import { Download, Upload } from 'lucide-react'
 import { defaults, fresh, type Data, type Weights } from './model'
 import { Credit, Sheet, type Write } from './ui'
@@ -18,6 +18,39 @@ type Props = {
   failure: string
 }
 const names = new Intl.DisplayNames('en', { type: 'currency' })
+export function CurrencySelect({
+  value,
+  onChange,
+  id,
+}: {
+  value?: Currency
+  onChange: (currency: Currency) => void
+  id?: string
+}) {
+  return (
+    <NativeSelect
+      id={id}
+      className="text-foreground"
+      aria-label="Currency"
+      value={value ?? ''}
+      onChange={(e) => {
+        const currency = e.target.value
+        if (isCurrency(currency)) onChange(currency)
+      }}
+    >
+      {!value && (
+        <NativeSelectOption value="" disabled>
+          Choose currency
+        </NativeSelectOption>
+      )}
+      {currencies.map((code) => (
+        <NativeSelectOption key={code} value={code}>
+          {code} · {names.of(code)}
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
+  )
+}
 const factors = ['price', 'calories', 'quality'] as const
 export default function Settings({
   data,
@@ -61,7 +94,12 @@ export default function Settings({
       }
       setSaving(false)
     }
-    if (closing || pending.currency !== data.settings.currency || pending.weights === defaults) {
+    if (
+      closing ||
+      pending.currency !== data.settings.currency ||
+      pending.currencyPending !== data.settings.currencyPending ||
+      pending.weights === defaults
+    ) {
       void save()
       return
     }
@@ -93,20 +131,11 @@ export default function Settings({
         <h3>
           <label htmlFor="currency">Currency</label>
         </h3>
-        <NativeSelect
+        <CurrencySelect
           id="currency"
-          value={settings.currency}
-          onChange={(e) => {
-            const currency = e.target.value
-            if (isCurrency(currency)) setPending({ ...settings, currency })
-          }}
-        >
-          {currencies.map((code) => (
-            <NativeSelectOption key={code} value={code}>
-              {code} · {names.of(code)}
-            </NativeSelectOption>
-          ))}
-        </NativeSelect>
+          value={settings.currencyPending ? undefined : settings.currency}
+          onChange={(currency) => setPending({ ...settings, currency, currencyPending: false })}
+        />
         <small>Saved prices keep their original currency.</small>
         {rates}
       </section>
