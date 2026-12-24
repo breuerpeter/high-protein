@@ -266,7 +266,6 @@
   white-space: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
-  gap: 0 9px;
   margin: 4px auto 0;
   padding-inline: 12px;
   font-size: 12px;
@@ -282,22 +281,14 @@
   cursor: text;
   margin: 0;
 }
-.price-caption span:before {
-  content: '·';
-  margin-right: 9px;
-}
 .price-caption small[role='alert'] {
   color: #fffbe2;
   font-size: 11px;
   letter-spacing: 0.06em;
 }
-.price-caption:is([data-compact], :has(span + span)) {
+.price-caption[data-compact] {
   font-size: clamp(10px, 2.7cqw, 12px);
   letter-spacing: 0.04em;
-  gap: 0 4px;
-}
-.price-caption:is([data-compact], :has(span + span)) span:before {
-  margin-right: 4px;
 }
 .offer-exit {
   padding-top: 8px;

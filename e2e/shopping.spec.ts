@@ -276,7 +276,7 @@ test('deleting the active item never turns it into a new unsaved product', async
   await action(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
   await action(page, 'Close').click()
-  await expect(page.locator('.price-caption')).toHaveText('Example offer')
+  await expect(page.locator('.price-caption')).toHaveText('Example')
   await expect(action(page, 'Save product')).toHaveCount(0)
 })
 
@@ -315,7 +315,7 @@ test('delete from Edit targets the saved product and keeps an edited label on di
   page.once('dialog', (d) => d.accept())
   await remove.click()
   await expect(editor).toHaveCount(0)
-  await expect(page.locator('.price-caption')).toHaveText('Example offer')
+  await expect(page.locator('.price-caption')).toHaveText('Example')
   await page.reload()
   await action(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()

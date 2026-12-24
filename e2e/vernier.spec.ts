@@ -152,11 +152,15 @@ test('trying a winning price only changes the draft and remains available after 
 test('matches the original Vernier dial on phone and the equal desktop panels', async ({ page }) => {
   await page.goto('/')
   await offer(page)
+  await page.evaluate(() => document.fonts.ready)
+  const caption = page.locator('.price-caption')
+  await expect(caption).toHaveText('Example €1.99')
+  const height = await caption.evaluate((el) => el.getBoundingClientRect().height)
   await amount(page).fill('1.10')
   await amount(page).blur()
-  await page.evaluate(() => document.fonts.ready)
+  await expect(caption).toBeEmpty()
+  expect(await caption.evaluate((el) => el.getBoundingClientRect().height)).toBe(height)
   await expect(page.locator('.product-title')).toContainText('450 g pack · 11 g protein, 63 kcal / 100 g')
-  await expect(page.locator('.price-caption')).toHaveText('Offer')
   await expect(page.locator('.offer-summary')).not.toContainText('Discard offer')
   await expect(page.locator('.price-ruler')).toHaveCSS('height', '71px')
   await expect(page.locator('.result-unit')).toHaveCSS('min-height', '66px')
@@ -177,8 +181,8 @@ test('opens the working example without seeding My Products, then reopens the la
   page,
 }) => {
   await page.goto('/')
-  await expect(page.locator('.price-caption')).toHaveText('Example offer')
-  await expect(amount(page)).toHaveAccessibleDescription('Example offer')
+  await expect(page.locator('.price-caption')).toHaveText('Example')
+  await expect(amount(page)).toHaveAccessibleDescription('Example')
   await expect(amount(page)).toHaveValue('1.10')
   await expect(amount(page)).not.toBeFocused()
   await expect(page.locator('.result-verdict')).toHaveText('€0.05 cheaper')
@@ -275,21 +279,13 @@ test('a saved price and a trial offer share one uppercase caption and keep the d
   await expect(amount(page)).toHaveAccessibleDescription('Saved')
   await amount(page).fill('0.99')
   await expect(amount(page)).toHaveAccessibleDescription('From €1.29')
-  await expect(caption.locator('label')).toHaveText('Offer')
-  await expect(caption.locator('span')).toHaveText('From €1.29')
-  const fonts = await caption.locator('label, span').evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const css = getComputedStyle(node)
-      return [css.fontFamily, css.fontSize, css.fontWeight, css.letterSpacing, css.textTransform, css.color]
-    }),
-  )
-  expect(fonts[0][4]).toBe('uppercase')
-  expect(fonts[1]).toEqual(fonts[0])
+  await expect(caption).toHaveText('From €1.29')
+  await expect(caption.locator('label')).toHaveCSS('text-transform', 'uppercase')
   await action(page, 'Prices to beat').click()
   await expect(page.locator('.result-ref')).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
   await action(page, 'Close').click()
   await amount(page).fill('1.49')
-  await expect(caption.locator('span')).toHaveText('From €1.29')
+  await expect(caption).toHaveText('From €1.29')
   await action(page, 'Reset price').click()
   await expect(caption).toHaveText('Saved')
   await expect(amount(page)).toHaveValue('1.29')

@@ -152,12 +152,16 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
       : ''
     : d.price
   const showingSaved = old && !changedPrice && !!inputPrice
-  const caption = d.example ? 'Example offer' : showingSaved ? 'Saved' : 'Offer'
-  const info = old
-    ? 'From ' + packLabel(old, fx, true)
-    : starter && !d.price && !d.example
-      ? 'Example ' + packLabel(starter, fx)
-      : ''
+  const exampleHint = starter && !d.price && !d.example ? 'Example ' + packLabel(starter, fx) : ''
+  const context = d.example
+    ? 'Example'
+    : showingSaved
+      ? 'Saved'
+      : old
+        ? 'From ' + packLabel(old, fx, true)
+        : exampleHint
+  const entered = converted && !showingSaved ? 'Entered ' + money(p.priceCents / 100, p.priceCurrency) : ''
+  const caption = [context, entered].filter(Boolean).join(' · ')
   const example = !d.price && !old && starter ? packPrice(starter, fx) : NaN
   const placeholder = digits ? '0.00' : '0'
   const scaleValue = Number.isFinite(example) ? priceText(example, unit) : inputPrice
@@ -169,9 +173,8 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
     converted,
     digits,
     inputPrice,
-    showingSaved,
     caption,
-    info,
+    exampleHint,
     example,
     placeholder,
     scaleValue,
@@ -454,7 +457,7 @@ export default function Offer({
   // A reference gets its own price field. The dial still belongs to the original offer.
   const dial = held ?? d
   const display = held && editing ? priceView(held, held.base, fx) : field
-  const { amount, sign, caption, info, showingSaved, scaleValue, example } = display
+  const { amount, sign, caption, scaleValue, example } = display
   const reference = referenceFor(snapshot, dial.p, dial.peer)
   const change = reference ? costChangePercent(dial.p, reference, fx, settings.targetGrams) : NaN
   const limit =
@@ -489,7 +492,7 @@ export default function Offer({
     <PriceField
       id="offer-price"
       aria-label="Offer price"
-      aria-description={editing ? undefined : showingSaved || d.example ? caption : info || undefined}
+      aria-description={editing ? undefined : caption || undefined}
       value={inputPrice}
       placeholder={placeholder}
       inputMode={digits ? 'decimal' : 'numeric'}
@@ -676,7 +679,7 @@ export default function Offer({
                   )}
                 </div>
               </div>
-              <div className="price-caption" data-compact={(!showingSaved && info.length > 20) || undefined}>
+              <div className="price-caption" data-compact={caption.length > 20 || undefined}>
                 {dial.price && !display.priceValid ? (
                   <small role="alert">
                     {display.partial
@@ -686,13 +689,7 @@ export default function Offer({
                         : 'Enter a positive whole amount'}
                   </small>
                 ) : (
-                  <>
-                    <label htmlFor={editing ? undefined : 'offer-price'}>{caption}</label>
-                    {!showingSaved && info && <span>{info}</span>}
-                    {display.converted && !showingSaved && (
-                      <span>Entered {money(dial.p.priceCents / 100, dial.p.priceCurrency)}</span>
-                    )}
-                  </>
+                  caption && <label htmlFor={editing ? undefined : 'offer-price'}>{caption}</label>
                 )}
               </div>
             </div>
@@ -873,7 +870,7 @@ export default function Offer({
                           {digits ? 'Positive · up to 2 decimals' : 'Positive whole amount'}
                         </span>
                       ) : (
-                        <span>{field.info}</span>
+                        <span>{field.exampleHint}</span>
                       )}
                     </div>
                     {priceInput}

@@ -38,9 +38,6 @@ async function backup(page: Page) {
 }
 async function saveEuro(page: Page) {
   await page.goto('/')
-  await page.evaluate(async () => {
-    await navigator.serviceWorker.ready
-  })
   await open(page, 'ja! Skyr Natur')
   await price(page).fill('1.29')
   await button(page, 'Make preferred').click()
@@ -86,6 +83,9 @@ test('switches price entry and comparisons while retaining originals after reloa
   expect(updated.products[0]).toEqual(original.products[0])
   expect(updated.products[1]).toMatchObject({ priceCurrency: 'USD', priceCents: 125 })
   expect(updated.settings.currency).toBe('USD')
+  await page.evaluate(async () => {
+    await navigator.serviceWorker.ready
+  })
   await context.setOffline(true)
   await page.reload()
   await checkRateNotice(page, 'Cached ECB rates · 29 Feb 2024')
@@ -141,6 +141,7 @@ test('whole yen pricing and changing settings during an unsaved offer preserve t
   await expect(page.locator('.comparison')).toContainText('¥178 or less')
   await switchTo(page, 'EUR')
   await expect(price(page)).toHaveValue('1.00')
+  await expect(page.locator('.price-caption')).toHaveText('Entered ¥150')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   expect((await backup(page)).products[1]).toMatchObject({ priceCurrency: 'JPY', priceCents: 15000 })
