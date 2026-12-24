@@ -81,6 +81,7 @@ type Props = {
   switchAdd: (mode?: AddMode) => void
   choose: (p: Product) => void
   draft: Draft
+  setTarget: (targetGrams: number) => void
   data: Data
   write: Write
   set: (d: Draft) => void
@@ -198,6 +199,7 @@ function priceView(d: Draft, old: Product | undefined, fx: Exchange, finishingPr
 
 export default function Offer({
   draft: d,
+  setTarget,
   trip,
   quickDirty,
   newLabel,
@@ -777,7 +779,7 @@ export default function Offer({
               }}
               peer={d.peer}
               trip={trip}
-              setTarget={(targetGrams) => write({ ...data, settings: { ...settings, targetGrams } })}
+              setTarget={setTarget}
               trial={d.peerTrial?.id}
               setPeer={(peer) => {
                 if (peer && trip.some((row) => row.id === peer && !row.priceCents)) openUnpriced(peer)

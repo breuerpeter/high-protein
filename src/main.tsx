@@ -90,11 +90,23 @@ function App() {
   const [loading, setLoading] = useState(false)
   const request = useRef<AbortController | null>(null)
   const writing = useRef(false)
+  const [pendingTarget, setTarget] = useState<number>()
+  // A picker can outpace IndexedDB. Apply only the latest choice to the latest committed data.
+  useEffect(() => {
+    if (!store || pendingTarget === undefined || writing.current) return
+    const { data } = store
+    if (conflict || pendingTarget === data.settings.targetGrams) {
+      setTarget(undefined)
+      return
+    }
+    void write({ ...data, settings: { ...data.settings, targetGrams: pendingTarget } })
+  }, [store, pendingTarget, conflict])
   const offline = useOffline(() => {
     return (
       !browsing &&
       !document.querySelector('dialog[open], input:focus, select:focus') &&
       !writing.current &&
+      pendingTarget === undefined &&
       !temporary &&
       !settings &&
       (!active ||
@@ -184,6 +196,7 @@ function App() {
         void navigator.storage?.persist?.().catch(() => false)
       return true
     } catch (e) {
+      setTarget(undefined)
       if (e instanceof ConflictError) {
         try {
           setStore(await load())
@@ -473,6 +486,7 @@ function App() {
         <Offer
           key={selection}
           draft={draft}
+          setTarget={setTarget}
           problem={problem}
           idle={!active}
           mode={adding}

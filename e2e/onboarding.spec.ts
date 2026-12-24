@@ -196,3 +196,40 @@ test('reversing onto a blank pack keeps a saved trial in memory through Stop and
   await page.reload()
   await expect(price(page)).toHaveValue('3.00')
 })
+
+test('rapid target changes retain the final portion and the whole-pack guide', async ({ page }) => {
+  const target = page.getByLabel('Protein target', { exact: true })
+  await price(page).fill('3.74')
+  await target.evaluate((picker: HTMLSelectElement) => {
+    // Change again before the first IndexedDB transaction completes.
+    for (const grams of ['10', '50', '25', '60']) {
+      picker.value = grams
+      picker.dispatchEvent(new Event('change', { bubbles: true }))
+    }
+  })
+  await expect(target).toHaveValue('60')
+  await expect(page.locator('.metrics')).toContainText('600 g')
+  await expect(page.locator('.verdict')).toHaveText('€0.01 cheaper')
+  await expect(page.locator('.win')).toHaveText('Break-even price€3.75')
+  await page.reload()
+  await expect(target).toHaveValue('60')
+  await expect(page.locator('.win')).toHaveText('Break-even price€3.75')
+})
+
+test('a failed target change keeps the committed portion and allows retry', async ({ page }) => {
+  const target = page.getByLabel('Protein target', { exact: true })
+  await page.evaluate(() => {
+    const put = IDBObjectStore.prototype.put
+    IDBObjectStore.prototype.put = function () {
+      IDBObjectStore.prototype.put = put
+      throw new DOMException('Storage full', 'QuotaExceededError')
+    }
+  })
+  await target.selectOption('10')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(target).toHaveValue('25')
+  await expect(page.locator('.win')).toHaveText('Break-even price€3.75')
+  await target.selectOption('10')
+  await expect(target).toHaveValue('10')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
