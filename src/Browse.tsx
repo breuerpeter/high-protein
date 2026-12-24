@@ -14,7 +14,6 @@ import './browse.css'
 import { catName, Credit, day, metric, packLabel, preferred, Preferred, SortPicker, type Write } from './ui'
 
 type Props = {
-  reference?: boolean
   data: Data
   write: Write
   mine: boolean
@@ -26,16 +25,7 @@ type Props = {
 function normalized(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
-export default function Browse({
-  reference = false,
-  data,
-  write,
-  mine,
-  online,
-  choose,
-  code,
-  toggle,
-}: Props) {
+export default function Browse({ data, write, mine, online, choose, code, toggle }: Props) {
   const [catalog, setCatalog] = useState(false)
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
@@ -52,14 +42,13 @@ export default function Browse({
   const empty = mine && !products.length
   // Filter visibility follows the collection, never the number of matches.
   const canFilter = !mine || products.length > 1
-  const compare = !mine && !catalog
+  const searchMode = !mine && !catalog
   const searchLabel = mine ? 'Search my products' : catalog ? 'Search examples' : 'Search products'
   const inventory = mine ? products : catalog ? starters : visibleProducts(data)
   const filtered = !canFilter
     ? products
     : inventory.filter(
         (p) =>
-          (!reference || p.id === p.starterId) &&
           (!filter || String(p.category) === filter) &&
           (terms.every((t) =>
             normalized(
@@ -69,7 +58,7 @@ export default function Browse({
             (validGTIN(text) && canonical(p.barcode) === canonical(text))),
       )
   function sortedProducts() {
-    if (compare) return filtered
+    if (searchMode) return filtered
     const usesPrice = s.sort === 'cost' || (s.sort === 'balanced' && s.weights.price > 0)
     const available: Product[] = []
     const missing: Product[] = []
@@ -81,7 +70,7 @@ export default function Browse({
   }
   const shown = sortedProducts()
   const firstStarter = shown.findIndex((p) => p.id === p.starterId)
-  const mixed = compare && firstStarter > 0
+  const mixed = searchMode && firstStarter > 0
   const packHeading =
     mixed || !shown.length ? 'Pack prices' : firstStarter === 0 ? 'Example pack prices' : 'Saved pack prices'
   const setSort = (sort: Sort) => write({ ...data, settings: { ...s, sort } })
@@ -121,7 +110,7 @@ export default function Browse({
     code(value)
   }
   const isBarcode = /^\d+$/.test(text)
-  const canSubmit = compare && (isBarcode || text.length >= 2)
+  const canSubmit = searchMode && (isBarcode || text.length >= 2)
   const metricLabel = s.sort === 'balanced' ? 'Balanced utility' : 'Per ' + s.targetGrams + ' g protein'
   return (
     <div className="product-picker">
@@ -132,19 +121,19 @@ export default function Browse({
             event.preventDefault()
             if (!text || loading) return
             searchInput.current?.blur()
-            if (compare && isBarcode) useCode(text)
+            if (searchMode && isBarcode) useCode(text)
             else if (shown.length === 1 && (!canSubmit || !online)) choose(shown[0])
             else if (canSubmit) void search(1)
           }}
         >
           <Input
             ref={searchInput}
-            autoFocus={compare}
+            autoFocus={searchMode}
             aria-label={searchLabel}
             type="search"
             enterKeyHint="search"
             autoComplete="off"
-            placeholder={compare ? 'Name or barcode' : searchLabel}
+            placeholder={searchMode ? 'Name or barcode' : searchLabel}
             value={query}
             onChange={(e) => {
               clear()
@@ -201,7 +190,7 @@ export default function Browse({
               </button>
             </div>
           )}
-          {!compare && (
+          {!searchMode && (
             <>
               <div className="picker-links">
                 {canFilter ? (
@@ -230,7 +219,7 @@ export default function Browse({
             </>
           )}
           {shown.map((p, index) => {
-            const m = compare ? null : metrics(p, s.targetGrams, s.weights, fx)
+            const m = searchMode ? null : metrics(p, s.targetGrams, s.weights, fx)
             return (
               <Fragment key={p.id}>
                 {mixed && index === firstStarter && <small>Examples</small>}
@@ -250,7 +239,7 @@ export default function Browse({
                       )}
                     </span>
                     <span className="amount">
-                      <b>{compare ? packLabel(p, fx) : metric(p, s, fx)}</b>
+                      <b>{searchMode ? packLabel(p, fx) : metric(p, s, fx)}</b>
                       {m && (
                         <small>
                           {s.sort === 'cost' ? Math.round(m.calories) + ' kcal' : money(m.cost, fx.currency)}
@@ -278,7 +267,7 @@ export default function Browse({
           {!shown.length && <p>No local matches.</p>}
         </>
       )}
-      {text && compare && (
+      {text && searchMode && (
         <section className="remote">
           {loading && <button onClick={clear}>Searching… Cancel</button>}
           {hits && (

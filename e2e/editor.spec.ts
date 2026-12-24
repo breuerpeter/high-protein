@@ -56,7 +56,7 @@ test('category creation is an integrated action with a neutral start and reversi
   const input = field(page, 'Category name')
   await expect(input).toBeFocused()
   await expect(input).not.toHaveAttribute('aria-invalid', 'true')
-  await expect(button(page, 'Compare')).toBeDisabled()
+  await expect(button(page, 'Use label')).toBeDisabled()
   await input.press('Tab')
   await page.keyboard.press('Enter')
   await expect(field(page, 'Category')).toBeFocused()

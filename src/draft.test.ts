@@ -1,12 +1,39 @@
 import { describe, expect, it } from 'vitest'
 import { fresh, starters } from './model'
-import { start, save, changeCategory, findMatch, visibleProducts, readNumber } from './draft'
+import {
+  start,
+  save,
+  changeCategory,
+  findMatch,
+  visibleProducts,
+  readNumber,
+  exampleOffer,
+  exampleComparison,
+  selectCategory,
+  cancelCategory,
+} from './draft'
 const [a, b] = starters
 const empty = fresh()
 const now = '2026-03-19T13:02:06.815Z'
 const usual = { ...a, id: crypto.randomUUID(), priceConfirmedAt: now, barcode: '012345678905' }
 const data = { ...empty, products: [usual], preferred: { 0: usual.id } }
 describe('draft safety', () => {
+  it('only seeds the labeled demo with an explicit comparison', () => {
+    const demo = exampleOffer()
+    expect(demo).toMatchObject({ example: true, peer: 'p01', price: '1.10' })
+    expect(exampleComparison(empty).products.find((p) => p.id === demo.peer)?.name).toBe('ja! Skyr Natur')
+    expect(start(b).peer).toBeUndefined()
+    expect(start(usual).peer).toBeUndefined()
+  })
+  it('keeps a selected peer through category edits, including canceling a new category', () => {
+    const draft = { ...start(b), peer: usual.id }
+    const changed = selectCategory(draft, data.categories[1])
+    expect(changed.peer).toBe(usual.id)
+    const custom = selectCategory(changed, { ...data.categories[1], id: 21, name: 'Dessert' }, true)
+    expect(custom.peer).toBe(usual.id)
+    const cleared = { ...custom, peer: undefined }
+    expect(cancelCategory(cleared).peer).toBeUndefined()
+  })
   it('keeps amount and currency paired across price, label and preference changes', () => {
     const p = { ...usual, priceCurrency: 'USD' as const, priceCents: 205 }
     for (const action of ['label', 'prefer'] as const) {

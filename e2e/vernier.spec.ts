@@ -84,19 +84,20 @@ test('drag, tap and keyboard step through the full cost tie without saving', asy
   await page.mouse.up()
   await expect(amount(page)).toHaveValue('1.20')
   await expect(page.locator('.metrics')).toContainText('€0.61')
-  await expect(page.locator('.ranking').first()).toContainText('1 of 2')
+  await expect(page.locator('.scope').first()).toContainText('1 of 2')
   await scale.press('ArrowRight')
   await expect(amount(page)).toHaveValue('1.21')
   await expect(page.locator('.metrics')).toContainText('€0.61')
-  await expect(page.locator('.ranking').first()).toContainText('1 of 2')
+  await expect(page.locator('.scope').first()).toContainText('1 of 2')
   await scale.press('ArrowRight')
   await scale.press('ArrowRight')
   await expect(amount(page)).toHaveValue('1.23')
-  await expect(page.locator('.ranking').first()).toContainText('2 of 2')
+  await expect(page.locator('.scope').first()).toContainText('2 of 2')
   await page.mouse.click(x - (rect.width * 3) / 44, y)
   await expect(amount(page)).toHaveValue('1.20')
   await expect(page.getByLabel('Rank by')).toHaveCount(1)
-  await page.locator('.ranking').first().click()
+  await page.locator('.solo-list .ranked').click()
+  await page.locator('.open-ranks').click()
   await expect(page.getByRole('dialog')).not.toContainText('Rank by')
   await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0)
   await action(page, 'Close').click()
@@ -134,15 +135,16 @@ test('trying a winning price only changes the draft and remains available after 
   await offer(page)
   await expect(ruler(page)).toHaveAttribute('aria-valuetext', 'Example €1.99')
   await expect(amount(page)).toHaveValue('')
-  await action(page, 'Prices to beat').click()
-  await action(page, 'Try €1.18').click()
+  await page.locator('.solo-list .ranked').click()
+  await action(page, 'Try €1.18 per pack').click()
   await expect(amount(page)).toHaveValue('1.18')
-  await expect(page.locator('.ranking').first()).toContainText('1 of 2')
+  await expect(page.locator('.scope').first()).toContainText('1 of 2')
   await action(page, 'Save product').click()
   await expect(ruler(page)).not.toHaveAttribute('aria-disabled', 'true')
-  await action(page, 'Prices to beat').click()
-  await expect(action(page, 'Try €1.18')).toBeEnabled()
-  await action(page, 'Close').click()
+  await expect(action(page, 'Try €1.18 per pack')).toBeDisabled()
+  await ruler(page).press('ArrowRight')
+  await expect(action(page, 'Try €1.18 per pack')).toBeEnabled()
+  await action(page, 'Try €1.18 per pack').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await action(page, 'My Products').click()
   await expect(page.locator('.product-row').filter({ hasText: 'Arla Skyr Natur' })).toContainText('€1.18')
@@ -163,7 +165,7 @@ test('matches the original Vernier dial on phone and the equal desktop panels', 
   await expect(page.locator('.product-title')).toContainText('450 g pack · 11 g protein, 63 kcal / 100 g')
   await expect(page.locator('.offer-summary')).not.toContainText('Discard offer')
   await expect(page.locator('.price-ruler')).toHaveCSS('height', '71px')
-  await expect(page.locator('.result-unit')).toHaveCSS('min-height', '66px')
+  expect((await page.locator('.result-unit').boundingBox())!.height).toBeCloseTo(844 * 0.073, 1)
   await expect(page.locator('.offer-actions button').first()).toHaveCSS('height', '54px')
   await page.setViewportSize({ width: 1440, height: 900 })
   await expect(page.locator('.offer-grid')).toHaveCSS('width', '1030px')
@@ -185,8 +187,8 @@ test('opens the working example without seeding My Products, then reopens the la
   await expect(amount(page)).toHaveAccessibleDescription('Example')
   await expect(amount(page)).toHaveValue('1.10')
   await expect(amount(page)).not.toBeFocused()
-  await expect(page.locator('.result-verdict')).toHaveText('€0.05 cheaper')
-  await expect(page.locator('.ranking').last()).toContainText('2 of 4')
+  await expect(page.locator('.verdict')).toHaveText('€0.05 cheaper')
+  await expect(page.locator('.scope').last()).toContainText('2 of 4')
   await ruler(page).press('ArrowRight')
   await action(page, 'My Products').click()
   await expect(page.getByText('No products yet')).toBeVisible()
@@ -214,7 +216,7 @@ test('opens the working example without seeding My Products, then reopens the la
   await page.reload()
   await expect(amount(page)).toHaveValue('1.11')
   await expect(page.getByRole('heading', { name: 'Arla Skyr Natur' })).toBeVisible()
-  await expect(page.locator('.ranking').last()).toContainText('of 2')
+  await expect(page.locator('.scope').last()).toContainText('of 2')
 })
 
 test('editing a label opens a sheet over the dial and preserves the offer price', async ({ page }) => {
@@ -227,8 +229,8 @@ test('editing a label opens a sheet over the dial and preserves the offer price'
   await expect(page.locator('.dial')).toBeVisible()
   await sheet.getByLabel('Name', { exact: true }).fill('My skyr')
   await sheet.getByLabel('Energy (kcal)', { exact: true }).fill('63.125')
-  await expect(action(page, 'Compare')).toBeVisible()
-  await action(page, 'Compare').click()
+  await expect(action(page, 'Use label')).toBeVisible()
+  await action(page, 'Use label').click()
   await expect(page.getByRole('heading', { name: 'My skyr' })).toBeVisible()
   await expect(page.locator('.product-title')).toContainText('63.125 kcal / 100 g')
   await expect(amount(page)).toHaveValue('1.10')
@@ -266,7 +268,7 @@ test('offline icon stays on the dial and a missing conversion cannot save an inv
   await expect(action(page, 'Save product')).toBeEnabled()
 })
 
-test('a saved price and a trial offer share one uppercase caption and keep the date in Prices to beat', async ({
+test('a saved price and a trial offer share one uppercase caption and keep the date in My Products', async ({
   page,
 }) => {
   await page.goto('/')
@@ -281,8 +283,8 @@ test('a saved price and a trial offer share one uppercase caption and keep the d
   await expect(amount(page)).toHaveAccessibleDescription('From €1.29')
   await expect(caption).toHaveText('From €1.29')
   await expect(caption.locator('label')).toHaveCSS('text-transform', 'uppercase')
-  await action(page, 'Prices to beat').click()
-  await expect(page.locator('.result-ref')).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
+  await action(page, 'My Products').click()
+  await expect(page.locator('.product-row')).toContainText(/\d{1,2} [A-Z][a-z]+ \d{4}/)
   await action(page, 'Close').click()
   await amount(page).fill('1.49')
   await expect(caption).toHaveText('From €1.29')
@@ -327,9 +329,9 @@ test('dial color follows the equal-protein cost gap and the selected comparison'
   expect(await base()).not.toBe(dearer)
   expect(await depth()).toBe(0)
   await amount(page).fill('1.10')
-  await page.locator('.ranking').last().click()
+  await page.locator('.open-ranks').click()
   await page
-    .getByRole('dialog', { name: 'All products' })
+    .getByRole('dialog', { name: 'Rankings' })
     .getByRole('button', { name: /Speisequark/ })
     .click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
@@ -347,7 +349,7 @@ test('crossing the tie switches the dial and arrow hue immediately even during m
   const readColors = () =>
     page.evaluate(() => {
       const dial = document.querySelector('.dial')!
-      const arrow = document.querySelector('.result-verdict svg')!
+      const arrow = document.querySelector('.verdict svg')!
       const ctx = document.createElement('canvas').getContext('2d')!
       ctx.fillStyle = getComputedStyle(arrow).color
       ctx.fillRect(0, 0, 1, 1)
@@ -360,7 +362,7 @@ test('crossing the tie switches the dial and arrow hue immediately even during m
   const ties = ['1.19', '1.20', '1.21', '1.22']
   for (const amountInTie of ties) {
     await amount(page).fill(amountInTie)
-    await expect(page.locator('.result-verdict')).toHaveText('Same cost')
+    await expect(page.locator('.verdict')).toHaveText('Same cost')
     const tie = await readColors()
     expect(tie.green).toBeGreaterThan(tie.red + 50)
     expect(tie.base).toBe(cheap.base)
@@ -371,7 +373,7 @@ test('crossing the tie switches the dial and arrow hue immediately even during m
   expect(more.base).not.toBe(cheap.base)
   for (const amountInTie of ties.reverse()) {
     await amount(page).fill(amountInTie)
-    await expect(page.locator('.result-verdict')).toHaveText('Same cost')
+    await expect(page.locator('.verdict')).toHaveText('Same cost')
     const tie = await readColors()
     expect(tie.red).toBeGreaterThan(tie.blue + 45)
     expect(tie.base).toBe(more.base)

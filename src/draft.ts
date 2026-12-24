@@ -44,7 +44,7 @@ export type Draft = {
   invalid: string[]
   editing: boolean
   changed: boolean
-  custom?: { category: Category; before: Pick<Draft, 'p' | 'fields' | 'invalid' | 'peer'> }
+  custom?: { category: Category; before: Pick<Draft, 'p' | 'fields' | 'invalid'> }
   copiedGrams?: number
   fromScan?: true
   warning?: string
@@ -66,7 +66,6 @@ export function selectCategory(d: Draft, category: Category, create = false): Dr
     fields: Object.fromEntries(Object.entries(d.fields).filter(([k]) => keep(k))),
     invalid: d.invalid.filter(keep),
     changed: d.changed || !create,
-    peer: d.base ? d.peer : undefined,
   }
 }
 
@@ -87,7 +86,7 @@ export function cancelCategory(d: Draft): Draft {
     if (key in before.p.origins) p.origins[key] = before.p.origins[key]
     else delete p.origins[key]
   }
-  return { ...d, p, fields, invalid, peer: before.peer, custom: undefined }
+  return { ...d, p, fields, invalid, custom: undefined }
 }
 
 export const asPrice = (p: Product) => (p.priceCents / 100).toFixed(places(p.priceCurrency))
@@ -119,7 +118,7 @@ export function withTrial(product: Product, draft: Draft): Draft {
 // The first-launch comparison is a draft. Its peers never enter the stored collection.
 export function exampleOffer(): Draft {
   const draft = start(starters.find((p) => p.id === 'p02')!)
-  return { ...draft, example: true, p: { ...draft.p, priceCents: 110 }, price: '1.10' }
+  return { ...draft, example: true, peer: 'p01', p: { ...draft.p, priceCents: 110 }, price: '1.10' }
 }
 export function exampleComparison(data: Data): Data {
   return {

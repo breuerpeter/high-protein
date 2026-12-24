@@ -50,8 +50,8 @@ test('product highlights inset the label and star on every row without moving co
 
 test('rank columns remain aligned when highlighted and prices have space on both sides', async ({ page }) => {
   await page.goto('/')
-  await page.locator('.ranking').last().click()
-  const rows = page.locator('.result-peers .item')
+  await page.locator('.open-ranks').click()
+  const rows = page.getByRole('dialog', { name: 'Rankings' }).locator('.ranked')
   await expect(rows).toHaveCount(4)
   const positions = []
   for (const row of await rows.all()) {

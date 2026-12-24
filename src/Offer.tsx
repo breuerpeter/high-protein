@@ -21,7 +21,7 @@ import { money, places, symbol, priceText, type Exchange } from './money'
 import { sourceUrl } from './storage'
 import { kjOrigin } from './lookup'
 import { useExchange } from './exchange'
-import { canonical, validGTIN } from './gtin'
+import { validGTIN } from './gtin'
 import { deleteProduct, packLabel, Sheet, type Write } from './ui'
 import Results, { labels, referenceFor } from './Results'
 import PriceRuler from './PriceRuler'
@@ -71,8 +71,6 @@ type Props = {
   code: (barcode: string) => void
   submit: (action: Action) => void
   busy: boolean
-  held?: Draft
-  add: () => void
   make: (p: Product) => void
   lookup: () => void
   loading: boolean
@@ -199,8 +197,6 @@ export default function Offer({
   code,
   submit,
   busy,
-  held,
-  add,
   make,
   lookup,
   loading,
@@ -234,7 +230,6 @@ export default function Offer({
   const snapshot = exampleOffer ? exampleComparison(data) : data
   const settings = data.settings
   const old = snapshot.products.find((o) => o.id === p.id)
-  const showShortcuts = !held && (d.example || old || !idle)
   const other = findMatch(data, { barcode: p.barcode, starterId: p.starterId })
   const otherSize = !!old && !!p.grams && p.grams !== old.grams
   const [choice, decide] = useState<'correct' | ''>('')
@@ -255,8 +250,22 @@ export default function Offer({
     )
   const fx = useExchange()
   const [finishingPrice, setFinishingPrice] = useState(false)
-  const field = priceView(d, old, fx, finishingPrice)
-  const { priceValid, changedPrice, unit, converted, inputPrice, digits, placeholder } = field
+  const {
+    priceValid,
+    changedPrice,
+    unit,
+    converted,
+    inputPrice,
+    digits,
+    placeholder,
+    amount,
+    sign,
+    caption,
+    scaleValue,
+    example,
+    exampleHint,
+    partial,
+  } = priceView(d, old, fx, finishingPrice)
   const valid = !!(
     p.grams &&
     p.protein &&
@@ -267,21 +276,11 @@ export default function Offer({
     !badCode
   )
   const sameSize = d.copiedGrams !== undefined && d.copiedGrams === p.grams
-  const sameOffer =
-    held &&
-    editing &&
-    ((p.starterId && p.starterId === held.p.starterId) ||
-      (validGTIN(p.barcode) && canonical(p.barcode) === canonical(held.p.barcode)))
-  const canCompare = valid && !sameSize && !sameOffer && (!other || other.id === p.id)
+  const canUseLabel = valid && !sameSize && (!other || other.id === p.id)
   const category = selected?.name || (custom ? 'New category' : 'Choose category')
   useEffect(() => {
     if (!idle && !editing && valid) focusPriceOnDesktop()
   }, [editing, valid, p.id])
-  useEffect(() => {
-    if (!held || !editing || !valid || (!p.starterId && !p.importedAt)) return
-    focusPriceOnDesktop()
-    input.current?.closest('.edit-price')?.scrollIntoView({ block: 'nearest' })
-  }, [p.id, p.importedAt])
   function edit(patch: Partial<Product>, fields = d.fields, invalid = d.invalid) {
     if (validation && validation in patch) setValidation(undefined)
     const origins = { ...p.origins }
@@ -423,9 +422,6 @@ export default function Offer({
         )
       )}
       {d.warning && !p.importedAt && <p role="status">{d.warning}</p>}
-      {sameOffer && !p.starterId && (
-        <p role="alert">This is the current offer. Choose a different product.</p>
-      )}
       {other && other.id !== p.id && (
         <div className="notice">
           <p role="alert">
@@ -434,7 +430,6 @@ export default function Offer({
           </p>
           <button
             onClick={() => {
-              if (held) return choose(other)
               if (!confirm('Replace this label with the saved product? The offer price will be kept.')) return
               const next = start(other)
               set({
@@ -445,25 +440,19 @@ export default function Offer({
               })
             }}
           >
-            {held ? 'Compare with saved product' : 'Open saved product'}
+            Open saved product
           </button>
           {!old && <button onClick={variant}>New variant without the old barcode</button>}
         </div>
       )}
     </div>
   )
-  const invalidLabel = busy || !canCompare || (otherSize && !choice)
+  const invalidLabel = busy || !canUseLabel || (otherSize && !choice)
   const disabled = invalidLabel || !priceValid || !inputPrice || !!d.example
-  // A reference gets its own price field. The dial still belongs to the original offer.
-  const dial = held ?? d
-  const display = held && editing ? priceView(held, held.base, fx) : field
-  const { amount, sign, caption, scaleValue, example } = display
-  const reference = referenceFor(snapshot, dial.p, dial.peer)
-  const change = reference ? costChangePercent(dial.p, reference, fx, settings.targetGrams) : NaN
+  const reference = referenceFor(snapshot, p, d.peer)
+  const change = reference ? costChangePercent(p, reference, fx, settings.targetGrams) : NaN
   const limit =
-    reference && display.unit === fx.currency
-      ? threshold(dial.p, reference, fx, settings.targetGrams).max
-      : undefined
+    reference && unit === fx.currency ? threshold(p, reference, fx, settings.targetGrams).max : undefined
   const preferred = old && snapshot.preferred[p.category] === old.id
   const updatePrice =
     old && priceValid
@@ -482,7 +471,7 @@ export default function Offer({
     setValidation(undefined)
     if (old) {
       set(withTrial(old, d))
-    } else if (canCompare) {
+    } else if (canUseLabel) {
       set({ ...d, editing: false })
     } else if (!hasChanges(d) || confirm('Discard this incomplete label?')) finish()
     window.scrollTo(0, 0)
@@ -552,16 +541,14 @@ export default function Offer({
         </>
       ) : (
         <>
-          {!held && (
-            <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
-              Compare
-            </Button>
-          )}
+          <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
+            Use label
+          </Button>
           {!d.example && (
             <>
               {star}
               <Button disabled={disabled} onClick={() => check('new')}>
-                {held ? 'Save & compare' : 'Save product'}
+                Save product
               </Button>
             </>
           )}
@@ -593,12 +580,12 @@ export default function Offer({
   return (
     <>
       {!editing && problem}
-      <OfferGrid key={dial.p.id} change={change} referenceId={reference?.id} editing={editing}>
+      <OfferGrid key={p.id} change={change} referenceId={reference?.id} editing={editing}>
         <div className="offer-body">
           <div className="dial">
             {editing ? (
               <div className="product-title">
-                <h1>{dial.p.name || 'New product'}</h1>
+                <h1>{p.name || 'New product'}</h1>
               </div>
             ) : (
               <div className="product-title">
@@ -680,11 +667,11 @@ export default function Offer({
                 </div>
               </div>
               <div className="price-caption" data-compact={caption.length > 20 || undefined}>
-                {dial.price && !display.priceValid ? (
+                {d.price && !priceValid ? (
                   <small role="alert">
-                    {display.partial
-                      ? 'Finish in ' + display.unit + ' or clear to switch'
-                      : display.digits
+                    {partial
+                      ? 'Finish in ' + unit + ' or clear to switch'
+                      : digits
                         ? 'Positive price · up to 2 decimals'
                         : 'Enter a positive whole amount'}
                   </small>
@@ -694,10 +681,10 @@ export default function Offer({
               </div>
             </div>
             <PriceRuler
-              cents={parsePrice(scaleValue, display.unit) ?? 0}
-              currency={display.unit}
+              cents={parsePrice(scaleValue, unit) ?? 0}
+              currency={unit}
               limit={limit}
-              readOnly={display.unit !== fx.currency}
+              readOnly={unit !== fx.currency}
               example={Number.isFinite(example)}
               onCancel={() => set(d)}
               onChange={selectPrice}
@@ -705,22 +692,19 @@ export default function Offer({
           </div>
         </div>
         <div className="offer-summary">
-          {dial.p.category >= 0 && (
+          {p.category >= 0 && (
             <Results
-              p={dial.p}
+              p={p}
               data={{
                 ...snapshot,
                 settings,
-                categories: dial.custom
-                  ? [...snapshot.categories, dial.custom.category]
-                  : snapshot.categories,
+                categories: d.custom ? [...snapshot.categories, d.custom.category] : snapshot.categories,
               }}
-              peer={dial.peer}
-              tryPrice={display.unit !== fx.currency ? undefined : selectPrice}
+              peer={d.peer}
+              tryPrice={unit !== fx.currency ? undefined : selectPrice}
               setTarget={(targetGrams) => write({ ...data, settings: { ...settings, targetGrams } })}
               setPeer={(peer) => set({ ...d, peer })}
               sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
-              make={exampleOffer ? undefined : make}
             />
           )}
           {!editing && actions}
@@ -730,21 +714,19 @@ export default function Offer({
         <Sheet
           title={
             mode
-              ? held
-                ? 'Add comparison'
-                : 'Add product'
+              ? 'Add product'
               : d.copiedGrams
                 ? 'Copy for another size'
                 : !p.name || loading
                   ? heading
                   : 'Edit label'
           }
-          close={editing && !held ? closeLabel : () => switchAdd()}
+          close={editing ? closeLabel : () => switchAdd()}
           footer={labelActions}
         >
           {mode && (
             <div className="add-panel" data-mode={mode}>
-              <div className="add-modes" role="group" aria-label="Add method">
+              <div className="segments" role="group" aria-label="Add method">
                 {addMethods.map(([id, text, label]) => (
                   <button
                     key={id}
@@ -761,7 +743,7 @@ export default function Offer({
                   <Scanner onClose={() => switchAdd()} onCode={code} />
                 </div>
               )}
-              {mode === 'scan' && showShortcuts && (
+              {mode === 'scan' && (d.example || old) && (
                 <div className="capture-options">
                   {d.example && (
                     <button
@@ -776,16 +758,10 @@ export default function Offer({
                       <Copy size={16} /> Copy for another size
                     </button>
                   )}
-                  {!d.example && (
-                    <button className="link" onClick={add}>
-                      Add comparison
-                    </button>
-                  )}
                 </div>
               )}
               {mode === 'search' && (
                 <Browse
-                  reference={!!held}
                   data={data}
                   write={write}
                   mine={false}
@@ -801,9 +777,6 @@ export default function Offer({
             <>
               {problem}
               {d.warning && p.importedAt && <p role="status">{d.warning}</p>}
-              {sameOffer && p.starterId && (
-                <p role="alert">This is the current offer. Choose a different product.</p>
-              )}
               {(p.starterId === 'p19' || p.starterId === 'p20') && (
                 <small>Variable pack weight. Check this pack’s grams.</small>
               )}
@@ -821,12 +794,7 @@ export default function Offer({
                 {codeFirst && <div className="label-core">{barcode}</div>}
                 <div className="label-core">
                   {text('name', 'Name', 'Enter a name before saving.')}
-                  <CategoryField
-                    draft={d}
-                    categories={snapshot.categories}
-                    heldId={held?.custom?.category.id}
-                    set={set}
-                  />
+                  <CategoryField draft={d} categories={snapshot.categories} set={set} />
                   <div className="fields pack-fields">
                     {number('grams', 'Usable grams', Number.MAX_SAFE_INTEGER)}
                     <label>
@@ -864,13 +832,13 @@ export default function Offer({
                 {!old && (
                   <div className="edit-price">
                     <div className="price-label">
-                      <label htmlFor="offer-price">Offer price ({field.sign})</label>
+                      <label htmlFor="offer-price">Offer price ({sign})</label>
                       {d.price && !priceValid ? (
                         <span role="alert">
                           {digits ? 'Positive · up to 2 decimals' : 'Positive whole amount'}
                         </span>
                       ) : (
-                        <span>{field.exampleHint}</span>
+                        <span>{exampleHint}</span>
                       )}
                     </div>
                     {priceInput}
@@ -913,7 +881,7 @@ export default function Offer({
                   {text('notes', 'Notes')}
                 </div>
               </div>
-              {!old && !held && canCompare && (!d.example || hasChanges(d) || d.peer) && (
+              {!old && canUseLabel && (!d.example || hasChanges(d)) && (
                 <div className="offer-exit">
                   <button onClick={() => finish()}>Discard offer</button>
                 </div>

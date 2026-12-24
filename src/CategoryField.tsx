@@ -9,20 +9,18 @@ import { unknown, type Category } from './model'
 type Props = {
   draft: Draft
   categories: Category[]
-  heldId?: number
   set: (draft: Draft) => void
 }
 
-export default function CategoryField({ draft, categories, heldId, set }: Props) {
+export default function CategoryField({ draft, categories, set }: Props) {
   const picker = useRef<HTMLSelectElement>(null)
   const { custom } = draft
 
   function create() {
-    // A held offer and a new comparison can both have an unsaved category.
     let id: number
     do {
       id = 13 + crypto.getRandomValues(new Uint32Array(1))[0]
-    } while (categories.some((c) => c.id === id) || heldId === id)
+    } while (categories.some((c) => c.id === id))
     set(selectCategory(draft, { ...unknown, id, name: '', basis: 'as sold' }, true))
   }
 

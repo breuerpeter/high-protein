@@ -61,20 +61,22 @@ test('switches price entry and comparisons while retaining originals after reloa
   await checkRateNotice(page, 'ECB rates · 29 Feb 2024')
   await open(page, 'ja! Skyr Natur')
   await expect(price(page)).toHaveValue('1.61')
-  await expect(page.locator('.comparison')).toContainText('Same cost')
+  await expect(page.locator('.slab,.ruler-ticks .goal')).toHaveCount(0)
   await price(page).fill('1.61')
-  await page.locator('.direct').click()
-  await expect(page.getByRole('dialog')).toContainText('Cheaper at $1.59')
-  await expect(page.getByRole('dialog')).toContainText('$1.61 (€1.29)')
-  await expect(page.getByRole('dialog')).not.toContainText('≈')
-  await button(page, 'Close').click()
   await button(page, 'Reset price').click()
-  await expect(page.locator('.comparison')).toContainText('Same cost')
+  await expect(price(page)).toHaveValue('1.61')
+  await expect(page.locator('.slab')).toHaveCount(0)
   await open(page, 'Arla Skyr Natur')
   await price(page).fill('1,25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
-  await expect(page.locator('.comparison')).toContainText('$1.48 or less')
-  await expect(page.locator('.comparison')).toContainText('$0.13 cheaper')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
+  await expect(page.locator('.win')).toContainText('$1.48')
+  await expect(page.locator('.slab')).toContainText('$0.13 cheaper')
+  await page.locator('.answer').click()
+  await expect(page.getByRole('dialog')).toContainText('Cheaper at $1.48')
+  await expect(page.getByRole('dialog')).toContainText('$1.61 (€1.29)')
+  await expect(page.getByRole('dialog')).not.toContainText('≈')
+  await button(page, 'Close').click()
   await expect(page.getByText('1 of 2').first()).toBeVisible()
   expect(requests).toBe(1)
   await button(page, 'Save product').click()
@@ -114,8 +116,16 @@ test('a provider outage keeps unconvertible products available and local entry u
   await open(page, 'Arla Skyr Natur')
   await price(page).fill('1.25')
   await expect(page.locator('.metrics')).toContainText('$0.63')
-  await expect(page.locator('.ranking')).toHaveCount(0)
-  await expect(page.locator('.comparison')).not.toContainText('cheaper')
+  await expect(page.locator('.scope')).toContainText('—')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
+  await expect(page.locator('.verdict')).toHaveText('Cost unavailable')
+  const positions = () =>
+    page
+      .locator('.price-ruler,.result-unit,.answer,.win,.scoreboard,.offer-actions')
+      .evaluateAll((nodes) =>
+        nodes.map((el) => [el.getBoundingClientRect().y, el.getBoundingClientRect().height]),
+      )
+  const before = await positions()
   await page.getByLabel('Rank by').selectOption('calories')
   await expect(page.getByText('1 of 2').first()).toBeVisible()
   await page.unroute(feed)
@@ -124,7 +134,8 @@ test('a provider outage keeps unconvertible products available and local entry u
   await button(page, 'Retry rates').click()
   await expect(page.getByRole('dialog')).toContainText('ECB rates · 29 Feb 2024')
   await button(page, 'Close').click()
-  await expect(page.locator('.comparison')).toContainText('$0.13 cheaper')
+  await expect(page.locator('.slab')).toContainText('$0.13 cheaper')
+  expect(await positions()).toEqual(before)
   await expect(price(page)).toHaveValue('1.25')
 })
 
@@ -138,7 +149,8 @@ test('whole yen pricing and changing settings during an unsaved offer preserve t
   await price(page).fill('150.5')
   await expect(button(page, 'Save product')).toBeDisabled()
   await price(page).fill('150')
-  await expect(page.locator('.comparison')).toContainText('¥178 or less')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
+  await expect(page.locator('.win')).toContainText('¥178')
   await switchTo(page, 'EUR')
   await expect(price(page)).toHaveValue('1.00')
   await expect(page.locator('.price-caption')).toHaveText('Entered ¥150')
@@ -191,16 +203,18 @@ test('a wider cost in rupiah keeps the price controls and verdict still in split
   await page.route(feed, (route) =>
     route.fulfill({ json: [{ base: 'EUR', quote: 'IDR', rate: 18672, date: '2024-02-29' }] }),
   )
-  await page.goto('/')
-  await button(page, 'Add product').click()
-  await button(page, 'Use this example').click()
+  await saveEuro(page)
+  await open(page, 'Arla Skyr Natur')
+  await price(page).fill('1.10')
   await button(page, 'Save product').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await switchTo(page, 'IDR')
   await expect(price(page)).toHaveValue('20539.20')
   await page.evaluate(() => document.fonts.ready)
   const positions = () =>
     page.evaluate(() =>
-      ['.price-ruler', '.direct', '.commit-price'].map(
+      ['.price-ruler', '.answer', '.win', '.commit-price'].map(
         (selector) => document.querySelector(selector)!.getBoundingClientRect().top,
       ),
     )
@@ -222,17 +236,18 @@ test('clearing and changing a converted offer keeps long saved captions and cost
   await page.route(feed, (route) =>
     route.fulfill({ json: [{ base: 'EUR', quote: 'IDR', rate: 17500, date: '2024-02-29' }] }),
   )
-  await page.goto('/')
+  await saveEuro(page)
   await open(page, 'Bodylab Whey Protein Bio')
   await price(page).fill('64.90')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await switchTo(page, 'IDR')
   await expect(price(page)).toHaveValue('1135750.00')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await page.evaluate(() => document.fonts.ready)
   const geometry = () =>
     page
-      .locator('.price-caption,.price-ruler,.result-unit,.direct,.limit,.offer-actions')
+      .locator('.price-caption,.price-ruler,.result-unit,.answer,.win,.scoreboard,.offer-actions')
       .evaluateAll((nodes) =>
         nodes.map((el) => {
           const { y, height } = el.getBoundingClientRect()

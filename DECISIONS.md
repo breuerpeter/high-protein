@@ -6,13 +6,24 @@ Accepted product and interaction decisions for a fresh design. Start from the sh
 
 A shopper is often holding a pack in one hand. Their question is whether the shelf price beats their usual purchase for the same amount of protein. They can answer it and leave without saving, opening a second screen or getting a network response.
 
-- Start in a working comparison. On first use, label a real, adjustable example. Sample peers never enter the shopper’s collection. Subsequently open the last selected saved item at its saved price. Never silently revive a trial price.
-- Give the pack amount first priority and the money difference second. Keep the calorie trade-off, named benchmark, winning price and applicable ranks in sight. Put the portion control beside the numbers it affects, and use one ranking selector for both scopes.
+- Start the empty collection with a labeled, adjustable comparison so the shopper can test the app before saving anything. Sample peers stay separate. With a personal collection, reopen the last selected saved item at its saved price, ready to choose a peer.
+- Give the pack amount first priority and an active comparison’s money difference second. Keep one compact row for the portion control and the cost, calories and food mass it affects. The shopper can read that row in the same place before and after choosing a peer.
 - Typing, dragging a fixed-pointer ruler, tapping a tick and trying a threshold operate on the same price. Preserve the active comparison behind secondary sheets. Omit redundant price nudges, repeated sort headings and a separate simulation page.
 - A shopper may open a pack just to read the comparison or try the ruler. Keep the results visible on touch devices until they tap the price. This also applies when choosing a comparison, returning from Edit and resetting a ruler change. Preserve immediate typing for desktop users.
 - Treat switching packs as a frequent shopping action. Keep **My Products** at bottom left and **Add** at bottom right so a shopper can reach either with the hand holding the phone. Settings can take the longer reach to the top right of the dial. This leaves space to spell out **My Products**. Keep branding in the tab and install icon.
 
 **Check.** At 390 × 844, open on the €1.10 example, change its price, inspect a ranking and return. The same candidate, price and peer remain in place. A backup still contains zero products.
+
+### Make the comparison an explicit choice
+
+A saved price tells the shopper where a trial started. A favorite marks a pack they often buy. Neither means they chose a second product. Comparing a pack with itself produced a false “Same cost” verdict and a price to beat even with just one product.
+
+- Choose or switch the other product only in **Rankings**. With one pack on the dial, use the available space for directly selectable peers. Its own rank belongs in the scope summary. Leaving the candidate out of the list keeps tap targets still when its price moves it up or down the ranking. Let a long list scroll independently.
+- Choosing another pack makes the comparison visible as one card. Name the other product, show the saving or extra cost for equal protein and the calorie trade-off, then give the highest winning price for the whole candidate pack. Suppress the card, winning marker and directional colors whenever there is no peer.
+- Keep the two actions distinct. The verdict opens read-only details. Tapping the winning amount tries it directly for the same pair. One inset line separates those actions. Let spacing and the card tint separate the other areas.
+- With a comparison active, collapse Rankings to a summary that opens the list for switching. The card’s × ends only the comparison. Return to the inline list with the trial and favorite intact. Reserve Reset for the price.
+
+**Check.** Open a favorite on its own and drag the price. Expect a neutral dial with the original amount under the trial. Choose another pack from Rankings, try its winning price, then tap ×. The tried amount remains editable, the card and marker disappear and the saved values stay unchanged.
 
 ## 2. Separate price trials, price saves and label edits
 
@@ -42,13 +53,13 @@ A sale is often temporary. The date tells the shopper when the price was saved. 
 The shopper should always know which price they are trying. Use two levels, the dial and one task sheet. Keep related fields, help and choices inline. Replacing a sheet with another destination can feel as deep as stacking them. Closing a sheet returns directly to the offer. Keep native confirmations for destructive choices.
 
 - **Add** starts the camera in one tap because the pack is often already in hand. Type a barcode there or switch to **Search** or **Manual** without leaving Add. Stop capture on switch, match, dismissal or backgrounding. Never start the camera at launch.
-- A catalog is a subset of search results. Let **Examples only** retain the query and offer local filtering and sorting. Distinguish example costs per protein portion from pack prices. Use **Compare** for an unsaved label whether or not a price is present. Keep the explicit save action separate.
+- A catalog is a subset of search results. Let **Examples only** retain the query and offer local filtering and sorting. Distinguish example costs per protein portion from pack prices. Choose **Use label** to return a draft to the dial with or without a price. Keep saving explicit.
 - A different pack size needs its own price and identity. **Copy for another size** reuses the saved label. Use the old weight as a hint in an empty, focused field so entering a price alone cannot create a duplicate. Correcting a mistake belongs in Edit.
-- To compare against a saved item, select a ranking row. For a new reference, **Add comparison** keeps the original offer underneath the same Add sheet. A second dial obscures which price is at stake. **Save & compare** saves the reference and selects it temporarily. The star makes an explicit choice of favorite. Closing Add restores the trial.
+- **Add** brings a pack onto the dial. To use it as a peer later, save it, open the pack being evaluated and choose the saved item in Rankings. This keeps acquisition separate from changing the comparison.
 - **My Products** is for switching packs and choosing favorites. Give each row just those two actions so a quick selection never risks deletion. Keep the saved date and any original amount beside the displayed price. Selecting the active item preserves its trial. With one product, keep the metric choice and omit search and filtering.
 - Reset ends a price trial. Keep **Discard offer** in Edit for a new draft that would otherwise stay active. Keep creation, online search, draft actions and Settings out of My Products.
 
-**Check.** At €0.78 on a saved pack, reselect it in My Products and open Edit. Close and expect €0.78. Cancel a new comparison, then repeat and save one. Both paths return to the original trial. Verify a known barcode works offline and a camera denial leaves manual entry available.
+**Check.** At €0.78 on a saved pack, reselect it in My Products and open Edit. Close and expect €0.78. Cancel Add and check the same trial and selected peer. Verify a known barcode works offline and a camera denial leaves manual entry available.
 
 ## 4. Use a single definition of a meaningful saving
 
@@ -60,18 +71,18 @@ A winning pack price must save at least one increment for that portion. Changing
 
 ## 5. Keep the decision legible and still
 
-When a finger is on the ruler, moving the content breaks the connection between movement and result. Keep the amount centered independently of its right-side controls. Reserve space for the caption, validation, symbol, money line and calorie/reference line. Use **SAVED** for the unchanged price and **FROM €1.10** during a trial. Putting “Saved” next to an amount can make the original price look like a discount. The amount already shows the offer, so leave the caption space empty when there is no other context. Keep the date in price details and attribution in nutrition details.
+When a finger is on the ruler, moving the content breaks the connection between movement and result. Keep the amount centered independently of its right-side controls. Reserve space for the caption, validation, symbol, money line and calorie trade-off. Use **SAVED** for the unchanged price and **FROM €1.10** during a trial. Putting “Saved” next to an amount can make the original price look like a discount. The amount already shows the offer, so leave the caption space empty when there is no other context. Keep saved dates in My Products and attribution in nutrition details.
 
 - A tie says **Same cost** and still gives the calorie comparison on the second line. Distinguish an unavailable comparison from a tie. Make a long reference available in full in details and to assistive technology.
 - A drag from cheaper to dearer should change hue once. The dial and equals sign hold the last teal (cheaper) or raspberry (dearer) shade through the entire tie. Switch hue immediately when the opposite verdict appears. Start a fresh tie in cobalt until the first saving or higher cost. Keep the shade in memory only for the current product and reference. An unavailable comparison stays neutral.
 - For a saving or higher cost, shade the dial and arrow together using the absolute percentage difference, reaching full depth at 25%. Animate only intensity, respect reduced motion and adapt contrast on dark surfaces. The words and symbol must work without color.
-- Show **Prices to beat** when a saved price exists, including the candidate’s own. Show rankings only for scopes with another product and the sort control only when there is a ranking. When the category contains every peer, one list answers both ranking questions. Compare membership before calculating ranks. Equal ranks in different lists never justify merging them. Missing prices or rates may replace ranks with dashes, but leave the controls and peer selection in place.
-- Choosing a peer closes the ranking so the shopper can try a price immediately. A verdict tap opens **Head to head** for details only. Peer selection belongs in rankings and stars control favorites. Identify same-name packs by weight. Put **Back to preferred** or **Clear selection** beside the sort control.
+- Show rankings only for scopes with another product and the sort control only when there is a ranking. When the category contains every peer, one list answers both ranking questions. Compare membership before calculating ranks. Equal ranks in different lists never justify merging them. Missing prices or rates may replace ranks with dashes, but leave the controls and peer selection in place.
+- Use one sort selector across both scopes. Keep the target and sort controls on the dial. In the full ranking, show the candidate once with a highlight and accessible state. Identify same-name packs by weight. The favorite mark in Rankings and the peer name on the comparison card are informational.
 - Sorting changes the order of products. Keep the Balanced index in the existing **Head to head** table, where its reference is clear. Never insert an extra row on the dial. Valid slider changes persist like the currency choice, with no second confirmation. Keep the last valid weights if all sliders reach zero. Offer Reset only away from the defaults.
-- Allow a different layout at another viewport or zoom. Within a layout, changing the price, ranking mode or connection must never move the ruler, verdict, threshold, ranks or navigation. Keep targets at least 44 CSS px and avoid clipping values.
-- A shopper scans aligned prices and chooses either the pack or its star. Highlight the whole row once and show keyboard focus on the specific action. Dimming the text suggests a disabled choice. Keep selects native so touch users retain the platform picker and keyboard users can navigate options without opening another sheet.
+- Allow a different layout at another viewport or zoom. Within a layout, changing the price, ranking mode or connection must never move the ruler, portion row, verdict, winning price, rank controls or navigation. Keep targets at least 44 CSS px and avoid clipping values.
+- In My Products, the shopper scans aligned prices and chooses either the pack or its star. Highlight the whole row once and show keyboard focus on the specific action. Dimming the text suggests a disabled choice. Keep selects native so touch users retain the platform picker and keyboard users can navigate options without opening another sheet.
 
-**Check.** With a €1.10 saved pack, alternate €0.78, €1.10, €1.11, €1.42, an empty field and an incomplete decimal. Compare positions and row heights in both themes from 320 px to desktop. Repeat with zero peers, all peers in one category and peers across categories. Drag the price across a tie in both directions.
+**Check.** With a €1.10 saved pack, alternate €0.78, €1.10, €1.11, €1.42, an empty field and an incomplete decimal. Compare positions and row heights in both themes from 320 px to desktop. Repeat with zero peers, all peers in one category and peers across categories. Check the inline rows as the candidate changes rank, then select another pack and drag across a tie in both directions.
 
 ## 6. Keep context, evidence and ownership separate
 

@@ -8,22 +8,12 @@
     sans-serif;
   letter-spacing: -0.025em;
 }
-.results .result-unit,
-.results .result-sort,
-.results .result-reference,
-.results .result-scopes button > span {
+.results .result-unit {
   display: flex;
   align-items: center;
-  gap: 4px;
-}
-.results .result-unit,
-.results .result-sort {
   justify-content: space-between;
   font-size: 14px;
-}
-.results .result-unit {
-  border-bottom: 1px solid var(--line);
-  min-height: 66px;
+  min-height: clamp(49px, 7.3svh, 64px);
   gap: 6px;
   letter-spacing: -0.035em;
 }
@@ -46,14 +36,14 @@
   display: none;
 }
 .results .metrics {
-  --column-gap: clamp(9px, 3vw, 16px);
+  --column-gap: clamp(6px, 2.7vw, 12px);
   min-width: 0;
   flex: auto;
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 3px var(--column-gap);
   font: inherit;
-  font-weight: 590;
+  font-weight: 550;
   letter-spacing: inherit;
 }
 .results .metrics strong {
@@ -74,160 +64,6 @@
 }
 .results .metrics svg {
   color: var(--soft);
-}
-.results .direct {
-  width: 100%;
-  container-type: inline-size;
-  padding: clamp(19px, 3.8svh, 35px) 0 clamp(18px, 3.4svh, 32px);
-  display: block;
-  text-align: left;
-  letter-spacing: inherit;
-}
-.results .result-lines {
-  display: block;
-}
-.results .result-verdict {
-  --verdict-size: clamp(29px, 8.5vw, 41px);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: calc(var(--verdict-size) * 1.1);
-  white-space: nowrap;
-  font-size: var(--verdict-size);
-  font-size: min(var(--verdict-size), calc((100cqi - 8px) / var(--verdict-units)));
-  font-weight: 645;
-  letter-spacing: -0.065em;
-  font-feature-settings: 'tnum' 0;
-  line-height: 1.1;
-}
-.result-verdict svg {
-  color: var(--primary);
-  color: color-mix(
-    in srgb,
-    var(--near, var(--primary)),
-    var(--far, var(--primary)) calc(100% * var(--dial-depth))
-  );
-  flex: none;
-  width: 1.04em;
-  height: 1.04em;
-  stroke-width: 2.1;
-}
-@media (prefers-color-scheme: dark) {
-  [data-tone='teal'] .result-verdict svg {
-    --near: #59cabe;
-    --far: #76ffeb;
-  }
-  [data-tone='raspberry'] .result-verdict svg {
-    --near: #ff78a5;
-    --far: #ffc1d6;
-  }
-}
-.results .result-reference {
-  margin-top: 9px;
-  height: 1.35em;
-  white-space: nowrap;
-  color: var(--soft);
-  font-size: 15px;
-  font-weight: 475;
-  line-height: 1.35;
-}
-.results .result-reference b {
-  font-weight: 585;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--ink);
-}
-.results .result-reference > span,
-.results .result-reference svg {
-  flex: none;
-}
-.results .result-reference b span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.results .result-sort .link {
-  font-size: 14px;
-  color: var(--primary);
-}
-.results .result-sort .picker {
-  min-width: 8em;
-  justify-content: flex-end;
-}
-.results .limit {
-  display: flex;
-  width: 100%;
-  min-height: 54px;
-  border-radius: 14px;
-  padding: 0 15px;
-  gap: 7px;
-  background: var(--wash);
-  font: inherit;
-  letter-spacing: inherit;
-}
-.results .limit span {
-  margin-right: auto;
-  flex: none;
-}
-.results .limit b {
-  color: var(--primary);
-  font-weight: 680;
-  text-align: right;
-}
-.results .limit svg:last-child,
-.results .result-scopes svg {
-  color: var(--soft);
-}
-.results .rankings {
-  margin-top: clamp(14px, 2.3svh, 25px);
-}
-.results .result-sort h2 {
-  font: inherit;
-  font-weight: 670;
-  letter-spacing: inherit;
-  color: var(--soft);
-}
-.results .result-scopes {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-}
-.results .result-scopes button {
-  display: block;
-  text-align: left;
-  min-height: 65px;
-  padding: 1px 0 5px;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
-}
-.results .result-scopes button + button {
-  border-left: 1px solid var(--line);
-  padding-left: 21px;
-}
-.results .result-scopes strong {
-  margin-top: 3px;
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 31px;
-  font-weight: 625;
-  letter-spacing: -0.065em;
-  line-height: 1.15;
-}
-.results .result-scopes strong span {
-  font-size: 17px;
-  font-weight: 515;
-  letter-spacing: -0.04em;
-  color: var(--soft);
-}
-.results .result-peers .item > b {
-  min-width: 2ch;
-}
-.results .item:disabled {
-  opacity: 1;
 }
 .results .result-limit-detail {
   font-size: 14px;
@@ -252,91 +88,488 @@
 .results .detail dd:not(.fact-help) {
   font-weight: 670;
 }
-@media (min-width: 900px) {
-  .results .result-unit {
-    font-size: 15px;
+
+/* Only the two distinct actions within the comparison need a rule. */
+.slab {
+  --mark: var(--near, var(--primary));
+  border-radius: 20px;
+  padding: 2px 16px 0;
+  margin: 11px 0 15px;
+  background: color-mix(in srgb, var(--mark) 6.5%, var(--paper));
+}
+@media (prefers-color-scheme: dark) {
+  [data-tone='teal'] .slab {
+    --mark: #6ce4d0;
+    --far: #76ffeb;
   }
-  .results .direct {
-    padding: 36px 0;
-  }
-  .results .rankings {
-    margin-top: 18px;
-  }
-  .results .result-scopes button {
-    margin-top: 6px;
+  [data-tone='raspberry'] .slab {
+    --mark: #ff8baa;
+    --far: #ffc1d6;
   }
 }
-@media (min-width: 900px) and (max-width: 966px) {
-  .results .metrics {
-    --column-gap: 10px;
-  }
+.against {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 15px;
+  margin-right: -10px;
+}
+.against > span {
+  flex: none;
+  font-size: 14px;
+  color: var(--soft);
+}
+.against .star {
+  color: var(--soft);
+  width: 14px;
+}
+.against b {
+  font-weight: 645;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.stop {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  color: var(--soft);
+  border-radius: 50%;
+  margin-left: auto;
+}
+.answer {
+  container-type: inline-size;
+  display: flex;
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  width: 100%;
+  gap: 5px;
+  height: clamp(76px, 10.6svh, 101px);
+  padding: 0 17px 9px 0;
+}
+.answer > svg {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--soft);
+}
+.verdict {
+  --size: clamp(24px, 8.35vw, 37px);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: calc(var(--size) * 1.09);
+  font-size: min(var(--size), calc(100cqi / (var(--letters) * 0.56 + 1.3)));
+  letter-spacing: -0.061em;
+  line-height: 1.09;
+  white-space: nowrap;
+  font-weight: 655;
+  font-variant-numeric: proportional-nums;
+}
+.verdict svg {
+  width: 1em;
+  height: 1em;
+  stroke-width: 2.25;
+  color: color-mix(in srgb, var(--mark), var(--far, var(--primary)) calc(100% * var(--dial-depth)));
+}
+.answer small {
+  width: 100%;
+  font-size: clamp(12.5px, 3.55vw, 15px);
+  margin: 0;
+  color: var(--soft);
+  font-weight: 480;
+  line-height: 1.3;
+  padding-left: clamp(30px, 8.35vw + 6px, 43px);
+  white-space: nowrap;
+  letter-spacing: -0.026em;
+}
+.win {
+  width: 100%;
+  font-size: clamp(13px, 3.8vw, 16px);
+  font-weight: 540;
+  min-height: 50px;
+  text-align: left;
+  gap: 8px;
+  letter-spacing: -0.026em;
+  border-top: 1px solid color-mix(in srgb, var(--mark) 17%, var(--paper));
+}
+.win svg {
+  color: var(--mark);
+}
+.win b {
+  margin-left: auto;
+  font-size: 1.13em;
+  color: var(--primary);
+  font-weight: 655;
+  text-align: right;
+}
+.win:disabled,
+.ranked:disabled {
+  opacity: 1;
+}
+.win:disabled b {
+  color: var(--ink);
 }
 @media (max-width: 365px) {
+  .against {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .against > span {
+    font-size: 12px;
+  }
+  .against .star {
+    display: none;
+  }
+}
+.results {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.rank-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scoreboard.compact {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+}
+.open-ranks {
+  grid-area: 1/1/2/3;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  text-align: left;
+  width: 100%;
+}
+.rank-head h2,
+.rank-title {
+  display: flex;
+  align-items: center;
+  font-size: 18px;
+  font-weight: 655;
+  letter-spacing: -0.04em;
+  height: 44px;
+}
+.scoreboard .picker {
+  min-width: 8em;
+  justify-content: flex-end;
+  grid-area: 1/2;
+  align-self: start;
+  z-index: 1;
+  font-size: 14px;
+  font-weight: 570;
+}
+.rank-summary {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  border-radius: 16px;
+  background: var(--wash);
+  padding: 13px 15px;
+  gap: 7px;
+  line-height: 1.26;
+}
+.rank-summary > svg {
+  color: var(--soft);
+}
+
+.scope {
+  flex: 1;
+  display: grid;
+  gap: 3px;
+}
+.scope + .scope {
+  padding-left: 18px;
+}
+.scope > span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--soft);
+  font-weight: 550;
+  letter-spacing: -0.025em;
+}
+.scope strong {
+  min-height: 1.26em;
+  font-size: 24px;
+  letter-spacing: -0.049em;
+  font-weight: 640;
+}
+.scope small {
+  display: inline;
+  color: var(--soft);
+  font-weight: 490;
+  font-size: 15px;
+  letter-spacing: -0.02em;
+}
+
+.ranked > b {
+  width: 1.2em;
+  flex: none;
+  font-weight: 620;
+  font-size: 15px;
+}
+.ranked > svg,
+.pad-arrow {
+  width: 17px;
+  flex: none;
+  color: var(--soft);
+}
+.ranked .grow {
+  font-size: 15px;
+  letter-spacing: -0.022em;
+  font-weight: 575;
+}
+.ranked .amount b {
+  font-size: 15px;
+  letter-spacing: -0.03em;
+}
+.ranked .star {
+  color: var(--primary);
+}
+.ranked[aria-current] small {
+  color: inherit;
+}
+.ranking-sheet p {
+  font-weight: 475;
+  font-size: clamp(12px, 3.42vw, 14px);
+  letter-spacing: -0.014em;
+  color: var(--soft);
+  margin: 8px 0 12px;
+}
+
+@media (max-width: 375px) {
   .results .result-unit {
     font-size: 12px;
   }
   .results .metrics {
-    --column-gap: 8px;
+    --column-gap: 6px;
   }
-  .results .result-reference {
+  .results .metrics svg {
+    width: 14px;
+  }
+  .slab {
+    padding-inline: 12px;
+  }
+  .win {
+    gap: 5px;
     font-size: 13px;
   }
-  .results .limit {
-    font-size: 13px;
-    padding: 0 10px;
+  .scope + .scope {
+    padding-left: 12px;
   }
-  .results .limit b {
+  .ranked .grow,
+  .ranked .amount b {
     font-size: 14px;
   }
-  .results .result-scopes button + button {
-    padding-left: 14px;
+  .ranked.item {
+    gap: 6px;
+    padding-left: 9px;
+    padding-right: 9px;
   }
 }
-@media (max-height: 829px) and (max-width: 899px) {
-  .results .result-unit {
-    min-height: 60px;
-  }
-  .results .direct {
-    padding: 22px 0;
-  }
-  .results .rankings {
-    margin-top: 12px;
-  }
-}
-@media (max-height: 790px) and (max-width: 899px) {
-  .results .result-unit {
-    min-height: 56px;
-  }
-  .results .direct {
-    padding: 18px 0;
-  }
-  .results .rankings {
-    margin-top: 9px;
-  }
-}
-@media (max-height: 667px) and (max-width: 899px) {
+@media (max-height: 780px) {
   .results .result-unit {
     min-height: 49px;
   }
-  .results .direct {
-    padding: 12px 0;
+
+  .slab {
+    margin-block: 8px 12px;
   }
-  .results .result-verdict {
-    --verdict-size: 28px;
+  .win {
+    min-height: 44px;
   }
-  .results .result-reference {
-    margin-top: 4px;
+  .answer {
+    height: 77px;
   }
-  .results .limit {
-    min-height: 45px;
+  .rank-summary {
+    padding-block: 10px;
   }
-  .results .rankings {
-    margin-top: 4px;
+}
+@media (max-height: 710px) and (max-width: 899px) {
+  .results .result-unit {
+    min-height: 46px;
   }
-  .results .result-scopes button {
-    min-height: 52px;
+  .answer {
+    height: 68px;
   }
-  .results .result-scopes strong {
-    font-size: 26px;
+  .slab {
+    margin-block: 8px;
+  }
+  .rank-summary {
+    min-height: 46px;
+    padding: 8px 12px;
+  }
+  .scope {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+  .scope small,
+  .scope > span {
+    font-size: 12px;
+  }
+  .scope strong {
+    font-size: 17px;
+    white-space: nowrap;
+    flex: none;
+  }
+  .scope + .scope {
+    padding-left: 10px;
+  }
+}
+
+/* Rankings uses the available space for saved products. The dial and controls keep their sizes. */
+.expanded {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-top: 5px;
+}
+.expanded .segments,
+.only-scope {
+  margin: 2px 0 8px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--wash);
+  gap: 4px;
+}
+.expanded .segments button,
+.only-scope {
+  padding-inline: 12px;
+  border-radius: 13px;
+  letter-spacing: -0.03em;
+  min-height: 60px;
+  text-align: left;
+}
+.expanded .segments .scope,
+.only-scope .scope {
+  gap: 0;
+  line-height: 1.28;
+}
+.expanded .scope strong {
+  font-size: 21px;
+}
+.expanded .scope > span {
+  font-size: 13px;
+}
+.expanded [aria-pressed='true'] .scope > span,
+.expanded [aria-pressed='true'] small {
+  color: inherit;
+}
+.expanded .scope small {
+  font-size: 14px;
+}
+.expanded .only-scope {
+  display: flex;
+  align-items: center;
+}
+.expanded .only-scope .scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.solo-list {
+  flex: 1 1 0;
+  min-height: 112px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  contain: size;
+  scrollbar-width: thin;
+  scroll-padding: 4px;
+}
+.ranked.item .peer-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.solo-list .ranked .peer-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.solo-list .ranked.item {
+  min-height: clamp(56px, 8.35svh, 74px);
+  gap: 10px;
+  padding: 9px 10px 9px 12px;
+}
+.solo-list .ranked.item .grow {
+  font-size: 16px;
+  font-weight: 595;
+  letter-spacing: -0.03em;
+}
+.solo-list .ranked.item small {
+  font-size: 13px;
+  font-weight: 465;
+  letter-spacing: -0.014em;
+}
+.solo-list .ranked.item .amount b {
+  font-size: 17px;
+  font-weight: 625;
+}
+.solo-list .ranked:focus-visible {
+  outline-offset: -2px;
+}
+@media (max-height: 780px) {
+  .expanded {
+    padding: 0;
+  }
+  .expanded .segments button,
+  .expanded .only-scope {
+    min-height: 50px;
+  }
+  .expanded .scope strong {
+    font-size: 18px;
+  }
+  .expanded .segments,
+  .expanded .only-scope {
+    margin: 0 0 4px;
+  }
+  .solo-list .ranked.item {
+    min-height: 56px;
+    padding-block: 6px;
+  }
+}
+@media (max-height: 710px) and (max-width: 899px) {
+  .expanded .segments button,
+  .expanded .only-scope {
+    min-height: 44px;
+    padding: 0 8px;
+  }
+  .expanded .scope {
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+  }
+  .expanded .scope strong {
+    font-size: 16px;
+  }
+  .expanded .scope small,
+  .expanded .scope > span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 375px) {
+  .solo-list .ranked.item {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+  .solo-list .ranked.item .grow,
+  .solo-list .ranked.item .amount b {
+    font-size: 14px;
   }
 }

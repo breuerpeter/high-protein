@@ -42,7 +42,7 @@ test('new profile and all examples', async ({ page }) => {
   await button(page, 'Browse 33 examples').click()
   await chooseInPicker(page, 'Arla Skyr Natur', '1,10')
   await expect(page.getByText('€0.56', { exact: true }).first()).toBeVisible()
-  await expect(page.locator('.result-scopes')).toHaveCount(0)
+  await expect(page.locator('.scoreboard')).toHaveCount(0)
   await expect(page.getByLabel('Rank by')).toHaveCount(0)
   await expect(page.getByText('1 of 1')).toHaveCount(0)
   await discard(page)
@@ -95,6 +95,7 @@ test('examples are a local Search filter, keeping the query and separating pack 
 test('three-way results, live simulation and threshold precision', async ({ page }) => {
   await seed(page)
   await choose(page, 'Arla Skyr Natur', '1.99')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
   await page.evaluate(() => {
@@ -117,16 +118,16 @@ test('three-way results, live simulation and threshold precision', async ({ page
     await expect(page.locator('.metrics')).toContainText('227')
     await expect(page.getByText(skyr + ' of 3')).toBeVisible()
     await expect(page.getByText(all + ' of 4')).toBeVisible()
-    await expect(page.locator('.comparison')).toContainText('€1.18')
+    await expect(page.locator('.slab')).toContainText('€1.18')
     if (skyr === 1 && all === 2) {
-      await expect(page.locator('.direct strong')).toHaveText('€0.05 cheaper')
-      await expect(page.locator('.direct')).toContainText('10 fewer kcal')
+      await expect(page.locator('.verdict')).toHaveText('€0.05 cheaper')
+      await expect(page.locator('.answer')).toContainText('10 fewer kcal')
     }
   }
   for (const incomplete of ['', '1,', '0', '-1', '1.101']) {
     await price(page).fill(incomplete)
     await expect(page.locator('.metrics')).not.toContainText('€0.50')
-    await expect(page.locator('.comparison')).toContainText('€1.18')
+    await expect(page.locator('.slab')).toContainText('€1.18')
     await expect(button(page, 'Save product')).toBeDisabled()
   }
   expect(requests).toEqual([])
@@ -135,10 +136,16 @@ test('three-way results, live simulation and threshold precision', async ({ page
     undefined,
   ])
   await price(page).fill('1.10')
-  await button(page, 'Prices to beat').click()
-  for (const word of ['€1.18', '€2.54', '€0.97', '€0.13'])
-    await expect(page.locator('.thresholds')).toContainText(word)
-  await button(page, 'Close').click()
+  for (const [peer, maximum] of [
+    [/Arla Der Cremige/, '€2.54'],
+    [/Speisequark/, '€0.97'],
+    [/ja! Skyr Natur/, '€1.18'],
+  ] as const) {
+    await page.locator('.open-ranks').click()
+    await page.getByRole('dialog', { name: 'Rankings' }).getByRole('button', { name: peer }).click()
+    await expect(page.locator('.win')).toContainText(maximum)
+    await expect(price(page)).toHaveValue('1.10')
+  }
   await page.getByLabel('Rank by').selectOption('calories')
   await expect(page.getByText('1 of 4')).toBeVisible()
   await page.getByLabel('Rank by').selectOption('balanced')
@@ -150,24 +157,24 @@ test('three-way results, live simulation and threshold precision', async ({ page
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toHaveCount(3)
 })
-test('add a reference without losing the offer and retain its price as you switch screens', async ({
+test('selecting a favorite in Rankings keeps an unsaved offer while reviewing My Products', async ({
   page,
 }) => {
-  await choose(page, 'Arla Skyr Natur', '1.10')
-  await button(page, 'Add product').click()
-  await button(page, 'Add comparison').click()
-  await page.getByRole('searchbox').fill('ja! Skyr Natur')
-  await page.locator('.product-row .item').filter({ hasText: 'ja! Skyr Natur' }).click()
-  await price(page).fill('1.29')
+  await choose(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'Make preferred').click()
+  await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await choose(page, 'Arla Skyr Natur', '1.10')
+  await expect(page.locator('.slab')).toHaveCount(0)
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await expect(price(page)).toHaveValue('1.10')
-  await expect(page.locator('.direct')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
+  await expect(page.locator('.answer')).toHaveAccessibleName(/€0.05 cheaper · 10 fewer kcal/)
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toHaveCount(1)
   page.once('dialog', (d) => d.dismiss())
   await page.locator('.product-row .item').click()
   await button(page, 'Close').click()
   await expect(price(page)).toHaveValue('1.10')
+  await expect(page.locator('.slab')).toContainText('ja! Skyr Natur')
 })
 test('simple keyboard input at 320px with a long label and 200% zoom equivalent', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 560 })
@@ -179,7 +186,7 @@ test('simple keyboard input at 320px with a long label and 200% zoom equivalent'
   await page.getByLabel('Protein (g)', { exact: true }).fill('26')
   await page.getByLabel('Energy (kcal)').fill('115')
   await price(page).fill('1.59')
-  await button(page, 'Compare').click()
+  await button(page, 'Use label').click()
   await expect(page.locator('.metrics')).toContainText('drained')
   await expect(page.locator('.product-title')).toContainText('Überlange')
   await expect(page.locator('.product-title')).toContainText('150 g drained')
@@ -188,9 +195,11 @@ test('simple keyboard input at 320px with a long label and 200% zoom equivalent'
 test('known pack and values stay in place as the keyboard opens', async ({ page }) => {
   await seed(page)
   await choose(page, 'Arla Skyr Natur', '1.10')
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
+  await price(page).focus()
   await page.setViewportSize({ width: 390, height: 425 })
   await expect(price(page)).toBeFocused()
-  await expect(page.locator('.comparison .limit')).toBeInViewport({ ratio: 0.9 })
+  await expect(page.locator('.slab .win')).toBeInViewport({ ratio: 0.9 })
   const y = (await price(page).boundingBox())!.y
   await price(page).press('Home')
   await price(page).press('Delete')
@@ -220,7 +229,7 @@ test('a saved barcode entered while reviewing another label never duplicates a p
   page.once('dialog', (d) => d.accept())
   await button(page, 'Open saved product').click()
   await expect(price(page)).toHaveValue('1.10')
-  await expect(page.locator('.result-scopes')).toHaveCount(0)
+  await expect(page.locator('.scoreboard')).toHaveCount(0)
   await expect(page.getByLabel('Rank by')).toHaveCount(0)
 })
 test('live edits one key at a time preserve the exact cents and updated ranks', async ({ page }) => {
@@ -239,8 +248,13 @@ test('live edits one key at a time preserve the exact cents and updated ranks', 
     if (cost) {
       await expect(page.getByText(category)).toBeVisible()
       await expect(page.getByText(total)).toBeVisible()
-    } else await expect(page.locator('.ranking')).toHaveCount(0)
+    } else {
+      await expect(page.locator('.scope')).toHaveCount(2)
+      await expect(page.locator('.scope strong').first()).toContainText('—')
+      await expect(page.locator('.solo-list .ranked')).toHaveCount(3)
+    }
   }
+  await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()
   await page.getByLabel('Rank by').selectOption('balanced')
   for (const [amount, index] of [
     ['1.99', '84.1'],

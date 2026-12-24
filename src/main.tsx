@@ -52,7 +52,6 @@ function App() {
   const [settings, setSettings] = useState(false)
   const [selection, setSelection] = useState(0)
   const [active, setDraft] = useState<Draft>()
-  const [held, setHeld] = useState<Draft>()
   const [feedback, setFeedback] = useState('')
   useEffect(() => {
     if (!feedback) return
@@ -61,7 +60,7 @@ function App() {
   }, [feedback])
   const selectedProduct = store?.data.products.find((p) => p.id === selected) ?? store?.data.products.at(-1)
   const home = useMemo(() => (selectedProduct ? start(selectedProduct) : exampleOffer()), [selectedProduct])
-  const draft = active ?? held ?? home
+  const draft = active ?? home
   const browsing = mine || !!adding
   const [online, setOnline] = useState(navigator.onLine)
   const [loading, setLoading] = useState(false)
@@ -76,7 +75,6 @@ function App() {
       !settings &&
       (!active ||
         (!!active.base && !hasChanges(active) && !active.editing && !active.peer && !active.warning)) &&
-      !held &&
       !error &&
       !conflict
     )
@@ -143,7 +141,6 @@ function App() {
         const removed = (id: string) => !next.products.some((item) => item.id === id)
         if (selected && removed(selected)) remember(null)
         if (active?.base && removed(active.base.id)) setDraft(undefined)
-        if (held?.base && removed(held.base.id)) setHeld(undefined)
       }
       setError('')
       if (!temporary && next.products.length > data.products.length)
@@ -175,20 +172,14 @@ function App() {
   function leave() {
     return !hasChanges(draft) || confirm('Discard the edited offer to start another?')
   }
-  function finish(comparison?: Product, favorite = false) {
+  function finish() {
     setMine(false)
-    setHeld(undefined)
-    // Only an explicit comparison changes the peer. Keep the original label and trial intact.
-    if (held && comparison && held.p.id !== comparison.id) {
-      const useFavorite = favorite && held.p.category === comparison.category
-      change({ ...held, peer: useFavorite ? undefined : comparison.id })
-    } else change(held)
+    change()
     window.scrollTo(0, 0)
   }
   function reset() {
     remember(null)
     setAdding(undefined)
-    setHeld(undefined)
     cancelRequest()
     setDraft(undefined)
     setMine(false)
@@ -196,12 +187,6 @@ function App() {
   }
   function choose(p: Product) {
     const saved = findMatch(data, p)
-    if (held) {
-      if (saved) return finish(saved)
-      change(start(p, true))
-      setAdding('manual')
-      return
-    }
     if (mine && saved?.id === draft.p.id) {
       setMine(false)
       return
@@ -212,11 +197,6 @@ function App() {
     change(start(saved ?? p))
     setMine(false)
     window.scrollTo(0, 0)
-  }
-  function addComparison() {
-    setHeld(draft)
-    change()
-    setAdding('search')
   }
   async function lookup(d: Draft) {
     if (!online) return
@@ -244,23 +224,21 @@ function App() {
           leucineMgPerG: d.p.leucineMgPerG,
           leucineConfidence: d.p.leucineConfidence,
         })
-      if (!held) setAdding(undefined)
+      setAdding(undefined)
       setDraft({
         ...d,
         p: merged,
         warning,
-        editing:
-          !!held ||
-          !(
-            merged.category >= 0 &&
-            (!d.custom || d.custom.category.name.trim()) &&
-            !d.invalid.length &&
-            merged.grams &&
-            merged.grams !== d.copiedGrams &&
-            merged.kcal &&
-            merged.protein &&
-            merged.name
-          ),
+        editing: !(
+          merged.category >= 0 &&
+          (!d.custom || d.custom.category.name.trim()) &&
+          !d.invalid.length &&
+          merged.grams &&
+          merged.grams !== d.copiedGrams &&
+          merged.kcal &&
+          merged.protein &&
+          merged.name
+        ),
       })
     } catch (e) {
       if (!controller.signal.aborted) setDraft({ ...d, warning: (e as Error).message })
@@ -269,19 +247,17 @@ function App() {
     }
   }
   function useCode(barcode: string) {
-    // Consuming a scan stops the camera, but keeps any offer held for comparison.
     if (adding === 'scan') setAdding(undefined)
     const local = findMatch(data, { barcode })
     if (local) {
       choose(local)
       return
     }
-    if (!held && !leave()) return
+    if (!leave()) return
     setMine(false)
     const d: Draft = { ...start({ ...blank(), barcode }, true), fromScan: true }
     change(d)
-    if (held) setAdding('manual')
-    else setSelection((n) => n + 1)
+    setSelection((n) => n + 1)
     window.scrollTo(0, 0)
     void lookup(d)
   }
@@ -299,10 +275,6 @@ function App() {
       new: 'Product saved',
     }[action]
     setFeedback(message)
-    if (held) {
-      finish(saved, action === 'prefer')
-      return
-    }
     remember(p.id)
     const resumed = action === 'label' ? withTrial(saved, draft) : { ...start(saved), peer: draft.peer }
     change(resumed.changed || resumed.peer ? resumed : undefined)
@@ -317,12 +289,8 @@ function App() {
   const ready = offline.ready && !temporary
   function switchAdd(mode?: AddMode) {
     if (mode === adding) return
-    if (held && !mode) {
-      if (active && hasChanges(active) && !confirm('Discard this comparison?')) return
-      return finish()
-    }
     if (mode === 'manual') {
-      if (!held && !leave()) return
+      if (!leave()) return
       change(start())
     } else if (adding === 'manual') {
       if (hasChanges(draft) && !confirm('Discard this label?')) return
@@ -398,8 +366,6 @@ function App() {
           settings={openSettings}
           code={useCode}
           submit={submit}
-          held={held}
-          add={addComparison}
           make={toggle}
           lookup={() => lookup(draft)}
           loading={loading}

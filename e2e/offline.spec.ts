@@ -9,9 +9,7 @@ test('Pages only caches real build assets as immutable and returns 404 for missi
   const rules = readFileSync('dist/_headers', 'utf8')
     .trim()
     .split(/\n\s*\n/)
-  const immutable = rules
-    .filter((rule) => rule.includes('immutable'))
-    .map((rule) => rule.split('\n')[0])
+  const immutable = rules.filter((rule) => rule.includes('immutable')).map((rule) => rule.split('\n')[0])
   expect(immutable.length).toBeGreaterThan(0)
   for (const path of immutable) {
     expect(path).not.toContain('*')
@@ -76,7 +74,9 @@ test('a label saved after an offline cold start matches locally on the next laun
   await expect(second.getByRole('heading', { name: product })).toBeVisible()
   await expect(field(second, 'Offer price')).toHaveValue('1.29')
   await field(second, 'Offer price').fill('0.99')
-  await expect(second.locator('.direct')).toHaveAccessibleName(/€0.14 cheaper · Same calories/)
+  await expect(second.locator('.price-caption')).toContainText('From €1.29')
+  await expect(second.locator('.metrics')).toContainText('€0.47')
+  await expect(second.locator('.slab,.scoreboard')).toHaveCount(0)
   await button(second, 'Reset price').click()
   await button(second, 'My Products').click()
   await expect(second.locator('.product-row')).toHaveCount(1)
@@ -231,7 +231,7 @@ test('a fresh launch picks up a new release without a button or a second launch'
   })
 })
 
-test('opening another copy leaves the first tab and its held comparison on the current release', async ({
+test('opening another copy leaves the first tab and its active comparison on the current release', async ({
   page,
   context,
   baseURL,
@@ -239,12 +239,14 @@ test('opening another copy leaves the first tab and its held comparison on the c
   await withReleases(baseURL!, async (url, deploy) => {
     await page.goto(url)
     await expectReady(page)
+    await saveLabel(page)
     await openSearch(page)
     await page.getByRole('searchbox').fill('Arla Skyr Natur')
     await page.locator('.product-row .item').first().click()
     await field(page, 'Offer price').fill('1.10')
-    await button(page, 'Add product').click()
-    await button(page, 'Add comparison').click()
+    await page.getByRole('button', { name: /Compare against Local Skyr/ }).click()
+    await page.locator('.open-ranks').click()
+    await expect(page.getByRole('dialog', { name: 'Rankings' })).toBeVisible()
     deploy('valid')
     const second = await context.newPage()
     await second.goto(url)
@@ -255,6 +257,7 @@ test('opening another copy leaves the first tab and its held comparison on the c
     await button(page, 'Close').click()
     await expect(field(page, 'Offer price')).toHaveValue('1.10')
     await expect(page.locator('.metrics')).toContainText('€0.56')
+    await expect(page.locator('.slab')).toContainText('Local Skyr')
     await expect(second).toHaveTitle('proteinz')
     expect(await waitingState()).toBe('installed')
     await page.close()
