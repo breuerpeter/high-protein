@@ -185,7 +185,7 @@ function Facts({ p, data }: { p: Product; data: Data }) {
       'DIAAS estimates protein quality. ' +
       (p.origins.diaas === 'Edited'
         ? 'You edited this value.'
-        : 'Category estimates come from the starter catalog. Edit yours under More label fields.'),
+        : 'Category estimates come from the starter catalog. Change yours in Edit label.'),
     'DIAAS confidence':
       'Lower confidence pulls the score toward 100. At 100% the full DIAAS counts. At 0% it has no effect.',
     'Adjusted DIAAS':

@@ -256,10 +256,8 @@ test('one category shares one ranking during price entry, dragging and peer sele
 test('nutrition retains zero, upper bounds and entered product details', async ({ page }) => {
   await saveSample(page)
   await click(page, 'Edit label')
-  await page.getByText('Nutrients & quality').click()
-  await page.getByLabel('Salt', { exact: true }).fill('<0.01')
-  await page.getByLabel('Fiber', { exact: true }).fill('0')
-  await page.getByText('Barcode & details', { exact: true }).click()
+  await page.getByLabel('Salt (g)', { exact: true }).fill('<0.01')
+  await page.getByLabel('Fiber (g)', { exact: true }).fill('0')
   await page.getByLabel('Notes', { exact: true }).fill('Sold chilled')
   await click(page, 'Save details')
   await click(page, 'Nutrition & sources')

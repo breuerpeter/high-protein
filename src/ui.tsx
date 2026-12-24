@@ -6,7 +6,14 @@ import { remove } from './draft'
 import { metrics, packPrice } from './math'
 import { money, type Exchange } from './money'
 
-export function Sheet({ title, close, children }: { title: string; close: () => void; children: ReactNode }) {
+type SheetProps = {
+  title: string
+  close: () => void
+  children: ReactNode
+  footer?: ReactNode
+}
+
+export function Sheet({ title, close, children, footer }: SheetProps) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const el = ref.current!
@@ -32,7 +39,8 @@ export function Sheet({ title, close, children }: { title: string; close: () => 
             <X />
           </Button>
         </div>
-        {children}
+        {footer ? <div className="sheet-body">{children}</div> : children}
+        {footer}
       </section>
     </dialog>
   )

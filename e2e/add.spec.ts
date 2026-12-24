@@ -337,7 +337,6 @@ test('a saved barcode selects a temporary reference without replacing the active
   await button(page, 'Add product').click()
   await button(page, 'Use this example').click()
   await button(page, 'Edit label').click()
-  await page.getByText('Barcode & details', { exact: true }).click()
   await page.getByLabel('Barcode', { exact: true }).fill('96385074')
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')

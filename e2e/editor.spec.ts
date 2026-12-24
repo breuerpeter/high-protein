@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
+import { expectUncovered } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const field = (page: Page, name: string) => page.getByLabel(name, { exact: true })
-const section = (page: Page, name: string) => page.locator('summary').filter({ hasText: name })
 
 async function savedLabel(page: Page) {
   await page.goto('/')
@@ -19,16 +19,21 @@ test('a short phone shows all essential label fields and save before scrolling',
   await savedLabel(page)
   const sheet = page.getByRole('dialog')
   await expect(sheet).toBeVisible()
-  expect(await sheet.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1)
-  await expect(sheet.getByRole('textbox')).toHaveCount(4)
-  await expect(sheet.getByRole('combobox')).toHaveCount(2)
-  await expect(field(page, 'Barcode')).toBeHidden()
-  for (const name of ['Name', 'Usable grams', 'Protein (g)', 'Energy (kcal)']) {
-    await expect(field(page, name)).toBeInViewport({ ratio: 1 })
+  expect(await sheet.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(320)
+  for (const name of [
+    'Name',
+    'Usable grams',
+    'Protein (g)',
+    'Energy (kcal)',
+    'Fat (g)',
+    'Saturated fat (g)',
+  ]) {
+    await expectUncovered(field(page, name))
   }
   await expect(button(page, 'Save details')).toBeInViewport({ ratio: 1 })
-  await expect(button(page, 'Delete product')).toBeInViewport({ ratio: 1 })
+  await expectUncovered(button(page, 'Delete product'))
   await field(page, 'Protein (g)').fill('10')
+  await expectUncovered(button(page, 'Save details'))
   await button(page, 'Save details').click()
   await expect(field(page, 'Offer price')).toHaveValue('0.78')
   await expect(page.locator('.price-caption')).toContainText('Saved €1.10')
@@ -58,43 +63,83 @@ test('category creation is an integrated action with a neutral start and reversi
   await expect(field(page, 'Category')).toHaveValue('0')
 })
 
-test('optional sections are peers and a collapsed invalid field stays discoverable', async ({ page }) => {
+test('one continuous label shows all eight per-100 g values above Save at phone width', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   await savedLabel(page)
-  const nutrients = section(page, 'Nutrients & quality')
-  const details = section(page, 'Barcode & details')
-  await expect(nutrients).toBeVisible()
-  await expect(details).toBeVisible()
-  await nutrients.click()
-  await expect(field(page, 'Barcode')).toBeHidden()
-  await field(page, 'Salt').fill('110')
-  await nutrients.click()
-  await expect(nutrients).toContainText(/salt/i)
+  const dialog = page.getByRole('dialog')
+  await expect(dialog.locator('details, summary, [aria-expanded]')).toHaveCount(0)
+  const nutrition = dialog.getByRole('group', { name: 'Per 100 g', exact: true })
+  const names = [
+    'Protein (g)',
+    'Energy (kcal)',
+    'Fat (g)',
+    'Saturated fat (g)',
+    'Carbohydrate (g)',
+    'Sugars (g)',
+    'Fiber (g)',
+    'Salt (g)',
+  ]
+  const values = nutrition.getByRole('textbox')
+  await expect(values).toHaveCount(names.length)
+  for (const [i, name] of names.entries()) {
+    await expect(values.nth(i)).toHaveAccessibleName(name)
+    await expectUncovered(values.nth(i))
+  }
+  for (const name of [
+    'DIAAS',
+    'DIAAS confidence (%)',
+    'Leucine (mg/g protein)',
+    'Leucine confidence (%)',
+    'Barcode',
+    'Brand',
+    'Retailer',
+    'Source URL (HTTPS)',
+    'Notes',
+  ]) {
+    await expect(field(page, name)).toBeVisible()
+  }
+  await field(page, 'Notes').fill('Refrigerate')
+  await expectUncovered(field(page, 'Notes'))
+  await expectUncovered(button(page, 'Save details'))
+  await expectUncovered(button(page, 'Close'))
+})
+
+test('changing a saved weight reveals the decision beside the pack', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await savedLabel(page)
+  await field(page, 'Usable grams').fill('500')
   await expect(button(page, 'Save details')).toBeDisabled()
-  await details.click()
-  await expect(field(page, 'Notes')).toBeVisible()
-  await expect(field(page, 'DIAAS')).toBeHidden()
+  await expectUncovered(button(page, 'Correct existing pack'))
+  await button(page, 'Correct existing pack').click()
+  await expect(button(page, 'Save details')).toBeEnabled()
+})
+
+test('a label keeps zero, a missing value, an upper bound and notes across one save', async ({ page }) => {
+  await savedLabel(page)
+  await field(page, 'Salt (g)').fill('110')
+  await expect(field(page, 'Salt (g)')).toHaveAttribute('aria-invalid', 'true')
+  await expect(button(page, 'Save details')).toBeDisabled()
   await field(page, 'Notes').fill('Keep chilled')
-  await nutrients.click()
-  await field(page, 'Salt').fill('<0.01')
+  await field(page, 'Fiber (g)').fill('0')
+  await field(page, 'Salt (g)').fill('<0.01')
   await button(page, 'Save details').click()
   await expect(field(page, 'Offer price')).toHaveValue('0.78')
   await button(page, 'Edit label').click()
-  await details.click()
   await expect(field(page, 'Notes')).toHaveValue('Keep chilled')
-  await nutrients.click()
-  await expect(field(page, 'Salt')).toHaveValue('<0.01')
+  await expect(field(page, 'Fiber (g)')).toHaveValue('0')
+  await expect(field(page, 'Fat (g)')).toHaveValue('')
+  await expect(field(page, 'Salt (g)')).toHaveValue('<0.01')
 })
 
-test('a bad source link is revealed on save even when the section was closed', async ({ page }) => {
+test('saving from the top returns to a bad source link near the end', async ({ page }) => {
   await savedLabel(page)
-  const details = section(page, 'Barcode & details')
-  await expect(details).toBeVisible()
-  await details.click()
   const link = field(page, 'Source URL (HTTPS)')
   await link.fill('http://example.org')
-  await details.click()
+  await field(page, 'Name').focus()
   await button(page, 'Save details').click()
   await expect(link).toBeFocused()
+  await expectUncovered(link)
+  await expectUncovered(page.getByText(/Enter a valid HTTPS link/))
   await expect(link).toHaveAttribute('aria-invalid', 'true')
   await expect(page.getByText(/Enter a valid HTTPS link/)).toBeVisible()
   await link.fill('https://example.org')
@@ -105,7 +150,6 @@ test('a bad source link is revealed on save even when the section was closed', a
 test('optional validation is visible above the action bar while typing', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await savedLabel(page)
-  await section(page, 'Nutrients & quality').click()
   const diaas = field(page, 'DIAAS')
   await diaas.fill('0')
   await expect(diaas).toBeFocused()

@@ -12,7 +12,7 @@ Start with the [product and interaction decisions](DECISIONS.md) to understand t
 2. Use the shopper's own products as benchmarks. Keep starter examples visibly separate.
 3. Compare equal protein. Show the difference in the selected currency, calories and usable food quantity before any optional score.
 4. Work offline. Network access adds product lookup, fresh exchange rates and new releases. No provider should delay local comparisons.
-5. Keep the common path short. Hide detail until requested. Do not add a separate simulation screen or store scenarios.
+5. Keep the common path short. Keep secondary details off the dial and make them easy to find within each task. Do not add a separate simulation screen or store scenarios.
 
 ## 1. Start here — the acceptance scenario
 
@@ -171,14 +171,16 @@ Give each row two actions. Tap the product to return to the dial or tap its star
 
 ### Label editor
 
-Keep four directly editable rows in one sheet. Show Name, Category with **New**, Usable grams alongside Weight basis, then Protein and Energy together under **Per 100 g**. Show a first price field only for a new product. On a routine saved edit at 320 × 640 CSS px with the keyboard closed, fit these rows and the actions without scrolling.
+Use one continuous form in **Edit** and **Add**. Shoppers can scroll to every field without expanding a section or opening another sheet.
 
-Keep two independent, initially collapsed sections in the same sheet. Neither opens another dialog or contains a nested disclosure.
+1. Start with Name, Category with **New**, then Usable grams alongside Weight basis. Show the first offer price here only for new products.
+2. Keep all eight **Per 100 g** values together in paired rows. Lead with protein and energy, then fat and saturated fat, carbohydrate and sugars, fiber and salt. Distinguish an empty value from zero and an upper bound such as `<0.01`.
+3. Follow the label values with DIAAS and leucine estimates, each beside its confidence. Keep the estimate units distinct from the per-100 g values.
+4. Include barcode, brand, retailer, source URL and notes. When a scan or lookup needs attention, bring the code and available actions into view. Allow manual correction offline.
 
-- **Barcode & details** contains the barcode, lookup actions, brand, retailer, source URL and notes. Reveal the code and relevant actions when a scan or lookup needs attention.
-- **Nutrients & quality** contains the optional per-100 g nutrients, DIAAS, leucine and their confidence values.
+Show errors beside the affected fields. Put the pack correction choice by the weight and duplicate warnings by the barcode. Keep the focused field and its message clear of the header and sticky actions.
 
-Explain errors at the affected field. If a section closes with invalid input, mark its heading so the shopper can find the problem. Keep edits when toggling sections and clear each error when corrected.
+With standard text and the keyboard closed, a saved Skyr at 320 × 640 CSS px must show the pack fields, protein, energy, **Save details** and **Delete product** before scrolling. At 390 × 844 fit all eight per-100 g values too. Keep Save reachable throughout the form and preserve the trial price when saving details.
 
 ### Categories and preferences
 
@@ -289,7 +291,7 @@ Rank **all products by utility**, never by a mix of scores with different refere
 
 DIAAS is an estimate unless the exact product has documented evidence. With missing data use neutral Q = 1 and show “Unknown”. Confidence is a model input on 0–100. It pulls both low and high estimates toward neutral. Preserve per-product DIAAS and leucine overrides with separate confidences in Details. Show raw and adjusted DIAAS (100 × Q), leucine in mg/g protein and estimated grams at T (T × mg/g ÷ 1000), salt, fiber, grams of protein per pack, X, Y, a product link and import date when available. Leucine, salt and fiber never affect ranking. T has no effect on Balanced utility or calorie order. Avoid counting cost and calorie ratios twice.
 
-In **Nutrition & sources**, group optional nutrients under one **Per 100 g** heading with the label basis. Show measured values, including zeros and upper bounds. Combine missing optional nutrient names on one “Not listed” line. Show nonblank barcode, retailer and notes under **Product details**. Omit an empty section. Keep source links and import credit independent of those fields. Put the explanations next to DIAAS, its confidence, the adjusted value, leucine and its confidence. Explain where the estimates come from, the neutral fallback and which factors affect Balanced. Keep the table free of an introductory paragraph and per-field provenance list. Change estimates in [Edit → Nutrients & quality](#label-editor).
+In **Nutrition & sources**, group optional nutrients under one **Per 100 g** heading with the label basis. Show measured values, including zeros and upper bounds. Combine missing optional nutrient names on one “Not listed” line. Show nonblank barcode, retailer and notes under **Product details**. Omit an empty section. Keep source links and import credit independent of those fields. Put the explanations next to DIAAS, its confidence, the adjusted value, leucine and its confidence. Explain where the estimates come from, the neutral fallback and which factors affect Balanced. Keep the table free of an introductory paragraph and per-field provenance list. Change estimates in the [label editor](#label-editor).
 
 ## 5. Capture and validate a product
 

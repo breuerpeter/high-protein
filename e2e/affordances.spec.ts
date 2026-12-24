@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openSearch } from './navigation'
+import { expectUncovered, openSearch } from './navigation'
 
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
@@ -7,24 +7,40 @@ test.beforeEach(async ({ page }) => {
   await page.goto('/')
 })
 
-test('tabbing back through a long label keeps the disclosure clear of the sticky header', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1440, height: 900 })
+test('tabbing in both directions keeps the focused field between the sticky controls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
   await button(page, 'Edit label').click()
-  const disclosure = page.getByText('Barcode & details', { exact: true })
-  await disclosure.click()
-  await page.getByText('Nutrients & quality', { exact: true }).click()
-  await page.getByLabel('Leucine confidence (%)').focus()
-  await page.getByLabel('Barcode', { exact: true }).focus()
-  await page.keyboard.press('Shift+Tab')
-  await expect(disclosure).toBeFocused()
-  expect(
-    await disclosure.evaluate((el) => {
-      const { left, top, width } = el.getBoundingClientRect()
-      return el.contains(document.elementFromPoint(left + width / 2, top + 1))
-    }),
-  ).toBe(true)
+  const labels = [
+    'Energy (kcal)',
+    'Fat (g)',
+    'Saturated fat (g)',
+    'Carbohydrate (g)',
+    'Sugars (g)',
+    'Fiber (g)',
+    'Salt (g)',
+    'DIAAS',
+    'DIAAS confidence (%)',
+    'Leucine (mg/g protein)',
+    'Leucine confidence (%)',
+    'Barcode',
+    'Brand',
+    'Retailer',
+    'Source URL (HTTPS)',
+    'Notes',
+  ]
+  const field = (name: string) => page.getByLabel(name, { exact: true })
+  await field(labels[0]).focus()
+  for (const [key, order] of [
+    ['Tab', labels],
+    ['Shift+Tab', [...labels].reverse()],
+  ] as const) {
+    for (const name of order.slice(1)) {
+      await page.keyboard.press(key)
+      await expect(field(name)).toBeFocused()
+      await expectUncovered(field(name))
+      await expectUncovered(field(name).locator('..').locator('span'))
+    }
+  }
 })
 
 test('an invalid protein value stays highlighted after focus leaves it', async ({ page }) => {

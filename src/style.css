@@ -421,7 +421,21 @@ dialog::backdrop {
   backdrop-filter: blur(4px);
 }
 dialog > section {
-  padding: 0 23px max(21px, env(safe-area-inset-bottom));
+  --gutter: 23px;
+  padding: 0 var(--gutter) max(21px, env(safe-area-inset-bottom));
+}
+dialog > section:has(> .sheet-body) {
+  display: grid;
+  max-height: inherit;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding-bottom: max(8px, env(safe-area-inset-bottom));
+}
+.sheet-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-inline: calc(-1 * var(--gutter));
+  padding: 0 var(--gutter) 18px;
+  scroll-padding-block: 4px 18px;
 }
 dialog > section > .line:first-child {
   margin: 0 -10px 4px 0;

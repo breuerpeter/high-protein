@@ -278,7 +278,7 @@ function App() {
     }
     if (!held && !leave()) return
     setMine(false)
-    const d = start({ ...blank(), barcode }, true)
+    const d: Draft = { ...start({ ...blank(), barcode }, true), fromScan: true }
     change(d)
     if (held) setAdding('manual')
     else setSelection((n) => n + 1)

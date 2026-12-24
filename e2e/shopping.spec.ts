@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { expectUncovered } from './navigation'
 
 const action = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const price = (page: Page) => page.getByLabel('Offer price', { exact: true })
@@ -177,7 +178,6 @@ test('editing this item through My Products retains its trial', async ({ page })
   await page.locator('.product-row .item').first().click()
   await expect(price(page)).toHaveValue('0.78')
   await action(page, 'Edit label').click()
-  await page.getByText('Nutrients & quality').click()
   await page.getByLabel('DIAAS', { exact: true }).fill('123')
   await action(page, 'Save details').click()
   await expect(price(page)).toHaveValue('0.78')
@@ -232,9 +232,7 @@ test('a winning marker between major ticks stays visible', async ({ page }) => {
 test('copying a size drops the identity and keeps per-100 g corrections', async ({ page }) => {
   await saveSample(page)
   await action(page, 'Edit label').click()
-  await page.getByText('Nutrients & quality').click()
   await page.getByLabel('DIAAS', { exact: true }).fill('123')
-  await page.getByText('Barcode & details', { exact: true }).click()
   await page.getByLabel('Barcode', { exact: true }).fill('96385074')
   await action(page, 'Save details').click()
   await action(page, 'Add product').click()
@@ -248,7 +246,6 @@ test('copying a size drops the identity and keeps per-100 g corrections', async 
   await expect(action(page, 'Save product')).toBeDisabled()
   await weight.fill('450')
   await expect(action(page, 'Save product')).toBeDisabled()
-  await page.getByText('Barcode & details', { exact: true }).click()
   await page.getByLabel('Barcode', { exact: true }).fill('96385074')
   await action(page, 'New variant without the old barcode').click()
   await expect(weight).toHaveValue('')
@@ -257,7 +254,6 @@ test('copying a size drops the identity and keeps per-100 g corrections', async 
   await expect(action(page, 'Save product')).toBeDisabled()
   await weight.fill('900')
   await expect(action(page, 'Save product')).toBeEnabled()
-  await page.getByText('Nutrients & quality').click()
   await expect(page.getByLabel('DIAAS', { exact: true })).toHaveValue('123')
   await action(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')
@@ -432,7 +428,9 @@ test.describe('touch price entry', () => {
     expect(await page.locator('body').getAttribute('data-price-focused')).toBeNull()
   }
 
-  test('opening a saved product and using the ruler leave the keypad closed until a tap', async ({ page }) => {
+  test('opening a saved product and using the ruler leave the keypad closed until a tap', async ({
+    page,
+  }) => {
     await saveSample(page)
     await action(page, 'Add product').tap()
     await action(page, 'Search products').tap()
@@ -462,17 +460,21 @@ test.describe('touch price entry', () => {
     await expect(price(page)).not.toBeFocused()
   })
 
-  test('selecting a comparison leaves the inline price field ready for a deliberate tap', async ({ page }) => {
+  test('selecting a comparison leaves the inline price field ready for a deliberate tap', async ({
+    page,
+  }) => {
     await saveSample(page)
     await action(page, 'Add product').tap()
     await action(page, 'Add comparison').tap()
     await page.getByRole('searchbox').fill('ja! Skyr Natur')
     await page.locator('.product-row .item').first().tap()
-    await expect(action(page, 'Save & compare')).toBeInViewport()
+    await expect(action(page, 'Save & compare')).toBeInViewport({ ratio: 1 })
+    await expectUncovered(price(page))
     await expectClosed(page)
     await price(page).tap()
     await expect(price(page)).toBeFocused()
     await price(page).fill('1.29')
+    await expectUncovered(action(page, 'Save & compare'))
     await action(page, 'Save & compare').tap()
     await expect(price(page)).toHaveValue('1.10')
     await expect(price(page)).not.toBeFocused()

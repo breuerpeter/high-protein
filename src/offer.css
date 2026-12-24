@@ -393,16 +393,19 @@ dialog:has(.add-panel[data-mode='search']) {
   margin-right: 9px;
 }
 .label-actions {
-  position: sticky;
-  bottom: 0;
-  z-index: 1;
-  background: var(--paper);
+  position: relative;
   padding-block: 8px;
-  scroll-margin-bottom: max(20px, env(safe-area-inset-bottom));
   display: flex;
   align-items: center;
   gap: 6px;
   flex-wrap: wrap;
+}
+.label-actions::before {
+  content: '';
+  position: absolute;
+  inset: -16px 0 100%;
+  pointer-events: none;
+  background: linear-gradient(transparent, var(--paper));
 }
 .capture-options {
   display: flex;
@@ -513,38 +516,34 @@ dialog:has(.add-panel[data-mode='search']) {
   margin-bottom: 11px;
   background: var(--field);
 }
-.label-facts > small {
+.label-facts > small:first-child {
   margin: 0 0 6px;
   font-weight: 600;
   color: var(--soft);
 }
-.editor details + details {
-  border-top: 1px solid var(--line);
-}
-.editor summary {
-  font-size: 14px;
-  font-weight: 520;
-  letter-spacing: -0.02em;
-}
-.optional-fields {
-  display: grid;
-  gap: 12px;
-  padding-block: 4px 16px;
-}
-.section-issue {
-  color: var(--danger);
+.label-facts > small:last-child {
   font-size: 12px;
 }
-details[open] .section-issue {
-  display: none;
+.label-core .fields label {
+  display: grid;
+  grid-template-rows: subgrid;
+  grid-row: span 3;
+}
+.label-core .fields label > span {
+  align-self: end;
+}
+.barcode-field > .link {
+  margin-inline: 12px;
+}
+.barcode-field > p,
+.editor .notice {
+  margin: 0;
+  padding: 8px 12px;
 }
 .label-core [role='alert'] {
   margin: 0;
   padding: 2px 12px 8px;
   font-size: 12px;
-}
-dialog:has(.editor) {
-  scroll-padding-bottom: 76px;
 }
 
 .fields.pack-fields {

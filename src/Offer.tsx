@@ -3,7 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { Check, ChevronDown, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
+import { Check, PenLine, Star, Undo2, Trash2, WifiOff, Settings, Copy } from 'lucide-react'
 import { starters, nutrients, type Data, type Product, type Quality } from './model'
 import {
   asPrice,
@@ -80,7 +80,15 @@ type Props = {
 }
 const qualityMax = { diaas: 300, diaasConfidence: 100, leucineMgPerG: 1000, leucineConfidence: 100 }
 type NumberKey = keyof Quality | (typeof nutrients)[number] | 'protein' | 'grams' | 'kcal'
-const qualityKeys = Object.keys(qualityMax) as (keyof Quality)[]
+const nutrientPairs = [
+  ['fat', 'saturatedFat'],
+  ['carbohydrate', 'sugars'],
+  ['fiber', 'salt'],
+] as const
+const qualityPairs = [
+  ['diaas', 'diaasConfidence'],
+  ['leucineMgPerG', 'leucineConfidence'],
+] as const
 // Reveal the message once on entry into an invalid state, preserving input focus.
 function FieldError({ id, children }: { id: string; children: ReactNode }) {
   const error = useRef<HTMLElement>(null)
@@ -93,33 +101,6 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
     <small role="alert" id={id} ref={error}>
       {children}
     </small>
-  )
-}
-
-function LabelSection({
-  title,
-  issue,
-  reveal,
-  children,
-}: {
-  title: string
-  issue?: string
-  reveal?: boolean
-  children: ReactNode
-}) {
-  const section = useRef<HTMLDetailsElement>(null)
-  useEffect(() => {
-    if (reveal) section.current!.open = true
-  }, [reveal])
-  return (
-    <details ref={section}>
-      <summary>
-        {title}
-        {issue && <span className="section-issue">Check {issue}</span>}
-        <ChevronDown />
-      </summary>
-      <div className="optional-fields">{children}</div>
-    </details>
   )
 }
 
@@ -256,9 +237,7 @@ export default function Offer({
   const [choice, decide] = useState<'correct' | ''>('')
   const [validation, setValidation] = useState<'name' | 'url'>()
   const badCode = !!p.barcode && !validGTIN(p.barcode)
-  const invalidNutrient = [...nutrients, ...qualityKeys].find((key) => d.invalid.includes(key))
-  const showCode = loading || (!old && !!p.barcode && !p.importedAt)
-  const codeIssue = badCode || (other && other.id !== p.id && other.barcode) ? 'barcode' : undefined
+  const codeFirst = d.fromScan && !p.importedAt
   const custom = d.custom
   const selected = custom?.category ?? snapshot.categories.find((c) => c.id === p.category)
   const labelChanged =
@@ -298,7 +277,7 @@ export default function Offer({
   useEffect(() => {
     if (!held || !editing || !valid || (!p.starterId && !p.importedAt)) return
     focusPriceOnDesktop()
-    input.current?.closest('dialog')?.querySelector('.label-actions')?.scrollIntoView({ block: 'nearest' })
+    input.current?.closest('.edit-price')?.scrollIntoView({ block: 'nearest' })
   }, [p.id, p.importedAt])
   function edit(patch: Partial<Product>, fields = d.fields, invalid = d.invalid) {
     if (validation && validation in patch) setValidation(undefined)
@@ -341,7 +320,7 @@ export default function Offer({
     const invalid = d.invalid.includes(key)
     return (
       <label key={key}>
-        <span>{label}</span>
+        <span>{key.endsWith('Confidence') ? 'Confidence (%)' : label}</span>
         <Input
           inputMode={nutrients.some((k) => k === key) ? 'text' : 'decimal'}
           value={raw}
@@ -350,7 +329,7 @@ export default function Offer({
           aria-invalid={invalid || (key === 'grams' && sameSize)}
           aria-describedby={invalid ? key + '-error' : key === 'grams' && sameSize ? 'size-error' : undefined}
           autoFocus={!!previousWeight}
-          placeholder={previousWeight ? 'Was ' + previousWeight + ' g' : optional ? 'Unknown' : '0'}
+          placeholder={previousWeight ? 'Was ' + previousWeight + ' g' : optional ? '—' : '0'}
         />
         {invalid && (
           <FieldError id={key + '-error'}>
@@ -364,7 +343,11 @@ export default function Offer({
       </label>
     )
   }
-  function text(key: 'barcode' | 'name' | 'brand' | 'url' | 'notes' | 'retailer', label: string) {
+  function text(
+    key: 'barcode' | 'name' | 'brand' | 'url' | 'notes' | 'retailer',
+    label: string,
+    error?: string,
+  ) {
     const invalid = key === validation || (key === 'barcode' && badCode)
     return (
       <label>
@@ -374,10 +357,12 @@ export default function Offer({
           inputMode={key === 'barcode' ? 'numeric' : 'text'}
           value={p[key]}
           id={'label-' + key}
+          aria-label={label}
           aria-invalid={invalid}
           aria-describedby={invalid ? key + '-error' : undefined}
           onChange={(e) => edit({ [key]: e.target.value })}
         />
+        {invalid && <FieldError id={key + '-error'}>{error}</FieldError>}
       </label>
     )
   }
@@ -404,10 +389,7 @@ export default function Offer({
       set({ ...d, editing: true })
       setValidation(issue)
       requestAnimationFrame(() => {
-        const input = document.getElementById('label-' + issue)
-        const section = input?.closest('details')
-        if (section) section.open = true
-        input?.focus()
+        document.getElementById('label-' + issue)?.focus()
       })
       return
     }
@@ -419,6 +401,54 @@ export default function Offer({
       return
     submit(action)
   }
+  const barcode = editing && (
+    <div className="barcode-field">
+      {text('barcode', 'Barcode', 'Check the barcode length and digits.')}
+      {loading ? (
+        <button className="link" onClick={() => set({ ...d })}>
+          Cancel lookup
+        </button>
+      ) : (
+        !old &&
+        !p.importedAt &&
+        validGTIN(p.barcode) &&
+        !other &&
+        online && (
+          <button className="link" onClick={lookup}>
+            Look up barcode online
+          </button>
+        )
+      )}
+      {d.warning && !p.importedAt && <p role="status">{d.warning}</p>}
+      {sameOffer && !p.starterId && (
+        <p role="alert">This is the current offer. Choose a different product.</p>
+      )}
+      {other && other.id !== p.id && (
+        <div className="notice">
+          <p role="alert">
+            {other.barcode ? 'Barcode' : 'Starter'} saved for {other.name} · {other.grams} g. Use the saved
+            label or create a separate variant.
+          </p>
+          <button
+            onClick={() => {
+              if (held) return choose(other)
+              if (!confirm('Replace this label with the saved product? The offer price will be kept.')) return
+              const next = start(other)
+              set({
+                ...next,
+                changed: true,
+                price: d.price,
+                p: { ...other, priceCents: p.priceCents, priceCurrency: p.priceCurrency },
+              })
+            }}
+          >
+            {held ? 'Compare with saved product' : 'Open saved product'}
+          </button>
+          {!old && <button onClick={variant}>New variant without the old barcode</button>}
+        </div>
+      )}
+    </div>
+  )
   const invalidLabel = busy || !canCompare || (otherSize && !choice)
   const disabled = invalidLabel || !priceValid || !inputPrice || !!d.example
   // A reference gets its own price field. The dial still belongs to the original offer.
@@ -497,6 +527,44 @@ export default function Offer({
     >
       <Star fill={preferred ? 'currentColor' : 'none'} />
     </button>
+  )
+  const labelActions = editing && (
+    <div className="label-actions">
+      {old ? (
+        <>
+          <Button disabled={invalidLabel || !labelChanged} onClick={() => check('label')}>
+            Save details
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="danger"
+            aria-label="Delete product"
+            title="Delete product"
+            disabled={busy}
+            onClick={() => deleteProduct(data, old, write)}
+          >
+            <Trash2 size={20} />
+          </Button>
+        </>
+      ) : (
+        <>
+          {!held && (
+            <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
+              Compare
+            </Button>
+          )}
+          {!d.example && (
+            <>
+              {star}
+              <Button disabled={disabled} onClick={() => check('new')}>
+                {held ? 'Save & compare' : 'Save product'}
+              </Button>
+            </>
+          )}
+        </>
+      )}
+    </div>
   )
   const actions = (
     <nav className="offer-actions" aria-label="Offer actions">
@@ -675,6 +743,7 @@ export default function Offer({
                   : 'Edit label'
           }
           close={editing && !held ? closeLabel : () => switchAdd()}
+          footer={labelActions}
         >
           {mode && (
             <div className="add-panel" data-mode={mode}>
@@ -734,19 +803,24 @@ export default function Offer({
           {editing && (
             <>
               {problem}
-              {d.warning && <p role="status">{d.warning}</p>}
+              {d.warning && p.importedAt && <p role="status">{d.warning}</p>}
+              {sameOffer && p.starterId && (
+                <p role="alert">This is the current offer. Choose a different product.</p>
+              )}
               {(p.starterId === 'p19' || p.starterId === 'p20') && (
                 <small>Variable pack weight. Check this pack’s grams.</small>
               )}
               {p.starterId === 'p08' && (
                 <small>Source labels differ. Check the energy and salt on this pack.</small>
               )}
-              <div className="editor">
+              <div
+                className="editor"
+                // WebKit can leave the label above the visible area when tabbing backward.
+                onFocus={(event) => event.target.closest('label')?.scrollIntoView({ block: 'nearest' })}
+              >
+                {codeFirst && <div className="label-core">{barcode}</div>}
                 <div className="label-core">
-                  {text('name', 'Name')}
-                  {validation === 'name' && (
-                    <FieldError id="name-error">Enter a name before saving.</FieldError>
-                  )}
+                  {text('name', 'Name', 'Enter a name before saving.')}
                   <CategoryField
                     draft={d}
                     categories={snapshot.categories}
@@ -778,15 +852,15 @@ export default function Offer({
                   </div>
                 </div>
                 {sameSize && <FieldError id="size-error">Enter a different pack weight.</FieldError>}
-                <div className="label-facts" role="group" aria-labelledby="label-unit">
-                  <small id="label-unit">Per 100 g</small>
-                  <div className="label-core">
-                    <div className="fields">
-                      {number('protein', 'Protein (g)', 100)}
-                      {number('kcal', 'Energy (kcal)', 1000)}
-                    </div>
+                {otherSize && (!other || other.id === p.id) && (
+                  <div className="notice">
+                    <b>Different size from the saved pack</b>
+                    <button onClick={() => decide('correct')}>
+                      {choice ? '✓ ' : ''}Correct existing pack
+                    </button>
+                    <small>For another size, use Add → Copy for another size.</small>
                   </div>
-                </div>
+                )}
                 {!old && (
                   <div className="edit-price">
                     <div className="price-label">
@@ -802,124 +876,43 @@ export default function Offer({
                     {priceInput}
                   </div>
                 )}
-                <div className="label-extras" key={p.id}>
-                  <LabelSection
-                    title="Barcode &amp; details"
-                    issue={codeIssue || (validation === 'url' ? 'source URL' : undefined)}
-                    reveal={showCode || !!codeIssue}
-                  >
-                    {text('barcode', 'Barcode')}
-                    {badCode && (
-                      <FieldError id="barcode-error">Check the barcode length and digits.</FieldError>
-                    )}
-                    {loading ? (
-                      <button className="link" onClick={() => set({ ...d })}>
-                        Cancel lookup
-                      </button>
-                    ) : (
-                      !old &&
-                      !p.importedAt &&
-                      validGTIN(p.barcode) &&
-                      !other &&
-                      online && (
-                        <button className="link" onClick={lookup}>
-                          Look up barcode online
-                        </button>
-                      )
-                    )}
+                <div className="label-facts" role="group" aria-labelledby="label-unit">
+                  <small id="label-unit">Per 100 g</small>
+                  <div className="label-core">
                     <div className="fields">
-                      {text('brand', 'Brand')}
-                      {text('retailer', 'Retailer')}
+                      {number('protein', 'Protein (g)', 100)}
+                      {number('kcal', 'Energy (kcal)', 1000)}
                     </div>
-                    {text('url', 'Source URL (HTTPS)')}
-                    {validation === 'url' && (
-                      <FieldError id="url-error">Enter a valid HTTPS link without credentials.</FieldError>
-                    )}
-                    {text('notes', 'Notes')}
-                  </LabelSection>
-                  <LabelSection
-                    title="Nutrients &amp; quality"
-                    issue={invalidNutrient && labels[invalidNutrient]}
-                    reveal={!!invalidNutrient}
-                  >
-                    <small>Grams per 100 g · Use &lt; for an upper bound.</small>
-                    <div className="fields">{nutrients.map((k) => number(k, labels[k], 100, true))}</div>
-                    <small>Quality estimates · {category}</small>
-                    <div className="fields">
-                      {qualityKeys.map((k) => number(k, labels[k], qualityMax[k], true))}
-                    </div>
-                  </LabelSection>
+                    {nutrientPairs.map(([left, right]) => (
+                      <div className="fields" key={left}>
+                        {number(left, labels[left] + ' (g)', 100, true)}
+                        {number(right, labels[right] + ' (g)', 100, true)}
+                      </div>
+                    ))}
+                  </div>
+                  <small>Leave unknowns blank. Enter limits like &lt;0.1.</small>
+                </div>
+                <div className="label-facts" role="group" aria-labelledby="quality-title">
+                  <small id="quality-title">Quality estimates · {category}</small>
+                  <div className="label-core">
+                    {qualityPairs.map(([key, confidence]) => (
+                      <div className="fields" key={key}>
+                        {number(key, labels[key], qualityMax[key], true)}
+                        {number(confidence, labels[confidence], qualityMax[confidence], true)}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="label-core">
+                  {!codeFirst && barcode}
+                  <div className="fields">
+                    {text('brand', 'Brand')}
+                    {text('retailer', 'Retailer')}
+                  </div>
+                  {text('url', 'Source URL (HTTPS)', 'Enter a valid HTTPS link without credentials.')}
+                  {text('notes', 'Notes')}
                 </div>
               </div>
-              {sameOffer && <p role="alert">This is the current offer. Choose a different product.</p>}
-              {other && other.id !== p.id && (
-                <div className="notice">
-                  <p role="alert">
-                    {other.barcode ? 'Barcode' : 'Starter'} saved for {other.name} · {other.grams} g. Use the
-                    saved label or create a separate variant.
-                  </p>
-                  <button
-                    onClick={() => {
-                      if (held) return choose(other)
-                      if (
-                        !confirm('Replace this label with the saved product? The offer price will be kept.')
-                      )
-                        return
-                      const next = start(other)
-                      set({
-                        ...next,
-                        changed: true,
-                        price: d.price,
-                        p: { ...other, priceCents: p.priceCents, priceCurrency: p.priceCurrency },
-                      })
-                    }}
-                  >
-                    {held ? 'Compare with saved product' : 'Open saved product'}
-                  </button>
-                  {!old && <button onClick={variant}>New variant without the old barcode</button>}
-                </div>
-              )}
-              {otherSize && (!other || other.id === p.id) && (
-                <div className="notice">
-                  <b>Different size from the saved pack</b>
-                  <button onClick={() => decide('correct')}>{choice ? '✓ ' : ''}Correct existing pack</button>
-                  <small>For another size, use Add → Copy for another size.</small>
-                </div>
-              )}
-              {old ? (
-                <div className="label-actions">
-                  <Button disabled={invalidLabel || !labelChanged} onClick={() => check('label')}>
-                    Save details
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="danger"
-                    aria-label="Delete product"
-                    title="Delete product"
-                    disabled={busy}
-                    onClick={() => deleteProduct(data, old, write)}
-                  >
-                    <Trash2 size={20} />
-                  </Button>
-                </div>
-              ) : (
-                <div className="label-actions">
-                  {!held && (
-                    <Button variant="outline" disabled={invalidLabel} onClick={closeLabel}>
-                      Compare
-                    </Button>
-                  )}
-                  {!d.example && (
-                    <>
-                      {star}
-                      <Button disabled={disabled} onClick={() => check('new')}>
-                        {held ? 'Save & compare' : 'Save product'}
-                      </Button>
-                    </>
-                  )}
-                </div>
-              )}
               {!old && !held && canCompare && (!d.example || hasChanges(d) || d.peer) && (
                 <div className="offer-exit">
                   <button onClick={() => finish()}>Discard offer</button>

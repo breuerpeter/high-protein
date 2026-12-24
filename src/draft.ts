@@ -46,6 +46,7 @@ export type Draft = {
   changed: boolean
   custom?: { category: Category; before: Pick<Draft, 'p' | 'fields' | 'invalid' | 'peer'> }
   copiedGrams?: number
+  fromScan?: true
   warning?: string
   peer?: string
   example?: true

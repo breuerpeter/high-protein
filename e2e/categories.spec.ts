@@ -72,14 +72,14 @@ test('New and Cancel share the category row and preserve unsaved label edits', a
   await page.setViewportSize({ width: 320, height: 740 })
   await page.goto('/')
   await openExample(page, 'Arla Skyr Natur')
-  await page.getByText('Nutrients & quality').click()
   await field(page, 'DIAAS').fill('112')
   await page.getByRole('combobox', { name: 'Weight basis' }).selectOption('drained')
   const category = field(page, 'Category')
   const action = button(page, 'New')
   await expect(action).toBeVisible()
-  const selectBox = (await category.boundingBox())!
-  const actionBox = (await action.boundingBox())!
+  const [selectBox, actionBox] = await page
+    .locator('.category-row select, .category-row button')
+    .evaluateAll((controls) => controls.map((el) => el.getBoundingClientRect().toJSON()))
   expect(actionBox.x).toBeGreaterThan(selectBox.x + selectBox.width)
   expect(actionBox.height).toBeGreaterThanOrEqual(44)
   expect(actionBox.x + actionBox.width).toBeLessThanOrEqual(320)
@@ -102,7 +102,6 @@ test('custom categories can be reused and filtered without changing favorites or
   await page.goto('/')
   await openExample(page, 'ja! Skyr Natur')
   await create(page)
-  await page.getByText('Nutrients & quality').click()
   await expect(field(page, 'DIAAS')).toHaveValue('')
   await field(page, 'DIAAS').fill('112')
   await field(page, 'Category name').fill('Thick yogurt')
@@ -124,7 +123,6 @@ test('custom categories can be reused and filtered without changing favorites or
   await expect(page.locator('.product-row')).toHaveCount(2)
   await expect(button(page, 'Unset preferred ja! Skyr Natur')).toBeVisible()
   await editFavorite(page)
-  await page.getByText('Nutrients & quality').click()
   await expect(field(page, 'DIAAS')).toHaveValue('112')
   await create(page)
   await field(page, 'Category name').fill('Thicker yogurt')
