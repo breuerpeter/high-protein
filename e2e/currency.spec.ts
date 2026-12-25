@@ -78,7 +78,7 @@ test('switches price entry and comparisons while retaining originals after reloa
   await expect(page.getByRole('dialog')).toContainText('$1.61 (€1.29)')
   await expect(page.getByRole('dialog')).not.toContainText('≈')
   await button(page, 'Close').click()
-  await expect(page.locator('.against small')).toContainText('$1.61 (€1.29)')
+  await expect(page.locator('.against')).not.toContainText('$1.61')
   expect(requests).toBe(1)
   await button(page, 'Save product').click()
   await expect(page.locator('.price-caption')).toHaveText('Saved')

@@ -118,19 +118,19 @@ test('both price orders keep first-use prompts, controls and the lone alternativ
     for (const value of ['3', '3.', '3.00']) {
       await price(page).fill(value)
       await expect(page.locator('.scoreboard,.slab,.rank-hint')).toHaveCount(0)
-      await expect(page.locator('.ranked')).toHaveAccessibleName(
-        value === '3.' ? /^Enter price for Pack 1/ : /^See what to pay for Pack 1/,
-      )
+      await expect(page.locator('.ranked')).toHaveAccessibleName(/^Compare against Pack 1/)
       expect(await details.boundingBox()).toEqual(previous)
       expect(await positions(page, 'outer')).toEqual(baseline)
     }
   }
-  await page.getByRole('button', { name: /See what to pay for Pack 1/ }).click()
-  await expect(page.locator('.answer')).toHaveText('Pay up to €1.20')
-  await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
-  await expect(price(page)).toHaveValue('')
+  await page.getByRole('button', { name: /Compare against Pack 1/ }).click()
+  await expect(page.locator('.verdict')).toHaveText('Pay up to €1.20')
+  await expect(page.locator('.answer')).toContainText('for Pack 1')
+  await expect(page.locator('.dial h1')).toHaveText('Pack 2')
+  await expect(price(page)).toHaveValue('3.00')
+  await expect(page.locator('.slab input')).toHaveValue('')
   await button(page, 'Stop comparing').click()
-  await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
+  await expect(price(page)).toHaveValue('3.00')
 })
 
 test('an empty profile never reports no local matches while searching online', async ({ page }) => {

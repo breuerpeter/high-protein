@@ -4,7 +4,7 @@ import { Item, ItemActions } from '@/components/ui/item'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { ArrowRight, ChevronRight, ChevronDown, Star, X } from 'lucide-react'
 import { packSize } from './label'
-import { type Data, type Product, type Sort } from './model'
+import { type Category, type Data, type Product, type Sort } from './model'
 import { rank, metrics } from './math'
 import { money } from './money'
 import { useExchange } from './exchange'
@@ -15,6 +15,8 @@ import { catName, Credit, day, metric, packLabel, preferred, Preferred, SortPick
 
 type Props = {
   trip: Product[]
+  tripCategories?: Category[]
+  activeId?: string
   data: Data
   write: Write
   mine: boolean
@@ -26,7 +28,18 @@ type Props = {
 function normalized(s: string) {
   return s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 }
-export default function Browse({ trip, data, write, mine, online, choose, code, toggle }: Props) {
+export default function Browse({
+  trip,
+  tripCategories = [],
+  activeId,
+  data,
+  write,
+  mine,
+  online,
+  choose,
+  code,
+  toggle,
+}: Props) {
   const [query, setQuery] = useState('')
   const searchInput = useRef<HTMLInputElement>(null)
   const [filter, setFilter] = useState('')
@@ -42,22 +55,24 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
   const text = query.trim()
   const terms = normalized(text).split(/\s+/)
   const empty = mine && !products.length
-  // Filter visibility follows the collection, never the number of matches.
-  const canFilter = !mine || products.length > 1
+  const canSearch = !mine || products.length > 1
+  // Count categories across the whole collection before search. Trip-only categories stay local.
+  const used = new Set(products.map((p) => p.category))
+  const categories = [...data.categories, ...tripCategories].filter((c) => used.has(c.id))
+  const catalog = { ...data, categories }
+  const canFilter = categories.length > 1
   const searchMode = !mine
   const searchLabel = mine ? 'Search my products' : 'Search products'
-  const filtered = !canFilter
-    ? products
-    : products.filter(
-        (p) =>
-          (!filter || String(p.category) === filter) &&
-          (terms.every((t) =>
-            normalized(
-              [p.name, p.brand, p.barcode, catName(data, p.category), p.retailer].join(' '),
-            ).includes(t),
-          ) ||
-            (validGTIN(text) && canonical(p.barcode) === canonical(text))),
-      )
+  const filtered = products.filter((p) => {
+    if (canFilter && filter && String(p.category) !== filter) return false
+    if (!text) return true
+    const fields = [p.name, p.brand, p.barcode, catName(catalog, p.category), p.retailer]
+    const haystack = normalized(fields.join(' '))
+    return (
+      terms.every((t) => haystack.includes(t)) ||
+      (validGTIN(text) && canonical(p.barcode) === canonical(text))
+    )
+  })
   function sortedProducts() {
     if (searchMode) return filtered
     const rows = rank(filtered, null, s.sort, s.weights, fx, s.targetGrams).map((r) => r.product)
@@ -108,7 +123,7 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
   const metricLabel = s.sort === 'balanced' ? 'Balanced utility' : 'Per ' + s.targetGrams + ' g protein'
   return (
     <div className="product-picker">
-      {canFilter && (
+      {canSearch && (
         <form
           className="search"
           onSubmit={(event) => {
@@ -173,7 +188,7 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
               <div className="picker-links">
                 {canFilter ? (
                   <label className="picker filter">
-                    {filter ? catName(data, +filter) : 'All categories'}
+                    {filter ? catName(catalog, +filter) : 'All categories'}
                     <ChevronDown size={16} />
                     <select
                       aria-label="Filter products"
@@ -181,7 +196,7 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
                       onChange={(e) => setFilter(e.target.value)}
                     >
                       <option value="">All categories</option>
-                      {data.categories.map((c) => (
+                      {categories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.name}
                         </option>
@@ -191,13 +206,14 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
                 ) : (
                   <small>{metricLabel}</small>
                 )}
-                <SortPicker label={canFilter ? 'Sort by' : 'Show'} sort={s.sort} change={setSort} />
+                <SortPicker sort={s.sort} change={setSort} />
               </div>
-              {mine && canFilter && <small>{metricLabel}</small>}
+              {canFilter && <small>{metricLabel}</small>}
             </>
           )}
           {shown.map((p, index) => {
             const isTrip = temporary.has(p.id)
+            const active = mine && p.id === activeId
             const m = searchMode ? null : metrics(p, s.targetGrams, s.weights, fx)
             return (
               <Fragment key={p.id}>
@@ -208,8 +224,8 @@ export default function Browse({ trip, data, write, mine, online, choose, code, 
                   </>
                 )}
                 {recent.length > 0 && index === recent.length && <h3>Saved</h3>}
-                <Item className="product-row" size="split">
-                  <button className="item" onClick={() => choose(p)}>
+                <Item className="product-row" size="split" variant={active ? 'muted' : 'default'}>
+                  <button className="item" aria-current={active || undefined} onClick={() => choose(p)}>
                     <span className="grow">
                       {p.name} {!mine && <Preferred active={preferred(data, p)} />}
                       <small>

@@ -79,7 +79,7 @@ type Props = {
   fullLabel: boolean
   mode?: AddMode
   camera: (available: boolean) => void
-  openUnpriced: (id: string) => void
+  pricePeer: (id: string, priceCents: number, currency: Currency) => void
   switchAdd: (mode?: AddMode) => void
   choose: (p: Product) => void
   draft: Draft
@@ -214,7 +214,7 @@ export default function Offer({
   mode,
   switchAdd,
   camera,
-  openUnpriced,
+  pricePeer,
   choose,
   data,
   write,
@@ -261,9 +261,7 @@ export default function Offer({
     products.some(
       (row) => (!editing || row.id !== p.id) && row.priceCents && Number.isFinite(packPrice(row, fx)),
     )
-  const snapshot = d.example
-    ? exampleComparison(data)
-    : { ...data, products: products.map((row) => (d.peerTrial?.id === row.id ? d.peerTrial : row)) }
+  const snapshot = d.example ? exampleComparison(data) : { ...data, products }
   const settings = data.settings
   const old = data.products.find((o) => o.id === p.id)
   const alternatives = products.filter((row) => row.id !== p.id)
@@ -523,7 +521,7 @@ export default function Offer({
     (loading ? 'Looking up barcode…' : p.barcode ? 'Not saved yet — enter label' : 'Enter product label')
   const reset = () => {
     setFinishingPrice(false)
-    if (old) set({ ...start(old), peer: d.peer, peerTrial: d.peerTrial })
+    if (old) set({ ...start(old), peer: d.peer })
     focusPriceOnDesktop()
   }
   function closeLabel() {
@@ -790,11 +788,8 @@ export default function Offer({
               peer={d.peer}
               trip={trip}
               setTarget={setTarget}
-              trial={d.peerTrial?.id}
-              setPeer={(peer) => {
-                if (peer && trip.some((row) => row.id === peer && !row.priceCents)) openUnpriced(peer)
-                else set({ ...d, peer })
-              }}
+              pricePeer={pricePeer}
+              setPeer={(peer) => set({ ...d, peer })}
               sortBy={(sort) => write({ ...data, settings: { ...settings, sort } })}
             />
           )}

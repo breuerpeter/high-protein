@@ -55,7 +55,7 @@ test('inline ranking names, prices and icons stay aligned on selected and hovere
   for (const row of await rows.all()) {
     const name = row.locator('.grow')
     const amount = row.locator('.amount')
-    const icon = row.locator(':scope > svg')
+    const icon = row.locator(':scope > :is(svg, .versus)')
     await row.hover()
     await expect(row).toHaveCSS('opacity', '1')
     await checkSurface(row, name, icon)

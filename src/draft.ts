@@ -46,7 +46,6 @@ export type Draft = {
   fromScan?: 'search' | 'scan'
   warning?: string
   peer?: string
-  peerTrial?: Product
   example?: true
 }
 export function hasChanges(draft: Draft): boolean {
@@ -109,7 +108,6 @@ export function withTrial(product: Product, draft: Draft): Draft {
     price: draft.price,
     changed: priceCents !== product.priceCents || priceCurrency !== product.priceCurrency,
     peer: draft.peer,
-    peerTrial: draft.peerTrial,
   }
 }
 

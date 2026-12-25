@@ -303,9 +303,7 @@ test('manual entry checks bounds, creates a category and distinguishes a multipa
   expect(multi.products[1].id).not.toEqual(single.products[0].id)
   expect(multi.products[1]).toMatchObject({ barcode: '', grams: 300, priceCents: 350, category: category.id })
   await click(page, 'My Products')
-  await input(page, 'Filter products').selectOption({ label: 'Skyr' })
-  await expect(rows(page)).toHaveCount(0)
-  await input(page, 'Filter products').selectOption({ label: category.name })
+  await expect(input(page, 'Filter products')).toHaveCount(0)
   await expect(rows(page)).toHaveCount(2)
 })
 

@@ -30,9 +30,12 @@ for (const [locale, currency, entry, formatted, afterTick] of [
             nodes.map((node) => [node.getBoundingClientRect().y, node.getBoundingClientRect().height]),
           )
       await expect(page.locator('.scoreboard,.ranked')).toHaveCount(0)
-      await expect(page.locator('.against')).toContainText(
+      await expect(page.locator('.against')).not.toContainText(new RegExp(afterSymbol(currency)))
+      await page.locator('.answer').click()
+      await expect(page.getByRole('dialog')).toContainText(
         new RegExp(afterSymbol(currency) + (currency === 'JPY' ? '150' : '1[.,]50')),
       )
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
       const initial = await positions()
       await field.fill(entry)
       await field.blur()

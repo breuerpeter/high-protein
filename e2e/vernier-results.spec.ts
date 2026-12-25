@@ -18,7 +18,7 @@ test('Rankings stay inline with two full rows while comparing and a hint only be
     )
   const baseline = await fixed()
   const peers = page.locator('.rank-list .ranked')
-  const hint = page.getByText('Choose a product to compare', { exact: true })
+  const hint = page.getByText('Compare with…', { exact: true })
   await expect(peers).toHaveCount(3)
   await expect(hint).toHaveCount(0)
   await expect(peers.nth(1)).toBeInViewport({ ratio: 1 })
@@ -51,7 +51,9 @@ test('Rankings stay inline with two full rows while comparing and a hint only be
   })
   await expect(selected).toBeDisabled()
   await expect(selected).toHaveAccessibleDescription(/Rank 3.*€1.29.*Favorite/)
-  await expect(selected.locator('.lucide-check')).toBeVisible()
+  await expect(selected.getByText('vs', { exact: true })).toBeVisible()
+  await expect(page.getByText('vs', { exact: true })).toHaveCount(1)
+  await expect(page.locator('.against .star, .against small')).toHaveCount(0)
   await expect(page.locator('.scoreboard')).not.toContainText(/Current|Date unknown|Rank by|saved product/)
 })
 
@@ -91,6 +93,45 @@ test('the dial product stays pinned and alternatives keep their places while ran
   await expect(current.locator('.amount')).toHaveText('143 kcal')
   await expect(current.locator('strong')).toHaveText('1 of 3')
   await expect(page.locator('.against')).toContainText('ja! Skyr Natur')
+})
+
+test('rank numbers appear only once two packs have comparable values without shifting the rows', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await enterPack(page, 'Arla Skyr Natur')
+  await enterPack(page, 'Speisequark')
+  await price(page).fill('1.19')
+  await enterPack(page, 'ja! Skyr Natur')
+  await page.evaluate(() => document.fonts.ready)
+  const current = page.locator('.rank-current strong')
+  const numbers = page.locator('.rank-number')
+  const quark = page.getByRole('button', { name: /Compare against ja! Speisequark/ })
+  const before = await positions(page)
+  // Quark is the only priced product. €1.19 × 25 / 59 = €0.50.
+  await expect(current).toHaveText('')
+  await expect(numbers).toHaveText(['', ''])
+  await expect(quark.locator('.amount')).toHaveText('€0.50')
+  await expect(quark).not.toHaveAccessibleDescription(/Rank/)
+  await expect(page.getByRole('button', { name: /Compare against Arla Skyr Natur/ })).toBeVisible()
+  await price(page).fill('1.29')
+  await expect(current).toHaveText('2 of 2')
+  await expect(numbers).toHaveText(['1', '—'])
+  await expect(quark).toHaveAccessibleDescription(/Rank 1/)
+  expect(await positions(page)).toEqual(before)
+  // The Skyr scope leaves only the active price. Do not claim "1 of 1".
+  await click(page, 'Skyr')
+  await expect(current).toHaveText('')
+  await expect(numbers).toHaveText([''])
+  await click(page, 'All products')
+  await expect(current).toHaveText('2 of 2')
+  await price(page).fill('')
+  await expect(numbers).toHaveText(['', ''])
+  expect(await positions(page)).toEqual(before)
+  // At 25 g protein the three packs supply 143, 144 and 153 kcal, regardless of prices.
+  await page.getByLabel('Rank by').selectOption('calories')
+  await expect(current).toHaveText('3 of 3')
+  await expect(numbers).toHaveText(['1', '2'])
 })
 
 test('switching ranking criteria keeps the dial still and leaves the index in Head to head', async ({
@@ -183,7 +224,7 @@ test('only meaningful controls appear with no products, a saved price or a peer 
   await expect(results.getByLabel('Rank by')).toHaveCount(0)
   await enterPack(page, 'Speisequark')
   await expect(results.locator('.scoreboard, .ranked')).toHaveCount(0)
-  await expect(results.locator('.against small')).toHaveText('450 g · €1.10')
+  await expect(results.locator('.against small')).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(results.locator('.slab')).toContainText('Arla Skyr Natur')
   // 59 g in this pack. The full pack breaks even at €1.10 × 59 / 49.5 = €1.3111…
@@ -240,13 +281,16 @@ test('unavailable prices preserve both scopes, the valid threshold and a still d
   }
 })
 
-test('choosing the last visible product keeps its check in view when the card appears', async ({ page }) => {
+test('choosing the last visible product keeps its vs marker in view when the card appears', async ({
+  page,
+}) => {
   await comparison(page)
   await click(page, 'Stop comparing')
   const last = page.locator('.ranked').last()
   await expect(last).toBeInViewport({ ratio: 1 })
   await last.click()
   await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await expect(last.getByText('vs', { exact: true })).toBeInViewport({ ratio: 1 })
   await expect(last).toBeInViewport({ ratio: 1 })
   await expect(page.locator('.verdict')).toBeInViewport({ ratio: 1 })
 })
@@ -359,6 +403,7 @@ test('one category shares one ranking during price entry, dragging and peer sele
   await price(page).fill('1.99')
   await click(page, 'Save product')
   await expect(page.locator('.price-caption')).toHaveText('Saved')
+  await click(page, 'Stop comparing')
   await enterPack(page, 'ja! Skyr Natur')
   const rank = page.locator('.rank-current')
   await expect(page.locator('.scope')).toHaveCount(0)
@@ -421,7 +466,7 @@ test('two sizes with the same name identify the comparison pack on the dial', as
   await click(page, 'Save product')
   await expect(page.locator('.price-caption')).toHaveText('Saved')
   await expect(page.locator('.ranked, .scoreboard')).toHaveCount(0)
-  await expect(page.locator('.against small')).toContainText('450 g · €1.10')
+  await expect(page.locator('.against small')).toHaveCount(0)
   const reference = page.locator('.slab')
   await expect(reference).toContainText('450 g')
   await expect(reference).toHaveAccessibleName(/450 g/)

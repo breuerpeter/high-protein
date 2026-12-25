@@ -111,12 +111,7 @@ function App() {
       !temporary &&
       !settings &&
       (!active ||
-        (!!active.base &&
-          !hasChanges(active) &&
-          !active.editing &&
-          !active.peer &&
-          !active.peerTrial &&
-          !active.warning)) &&
+        (!!active.base && !hasChanges(active) && !active.editing && !active.peer && !active.warning)) &&
       !error &&
       !conflict
     )
@@ -138,12 +133,7 @@ function App() {
   }, [])
   const { fx, notice } = useRates(
     store?.data.settings.currency ?? 'EUR',
-    [
-      ...(store?.data.products ?? []),
-      ...trips.map((row) => row.p),
-      draft.p,
-      ...(draft.peerTrial ? [draft.peerTrial] : []),
-    ]
+    [...(store?.data.products ?? []), ...trips.map((row) => row.p), draft.p]
       .filter((p) => p.priceCents)
       .map((p) => p.priceCurrency),
     online,
@@ -222,6 +212,10 @@ function App() {
       setFullLabel(false)
     }
     if (d) {
+      // Only a new acquisition inherits the visible choice. Reopening a pack goes through choose().
+      if (adding && draft.peer && !draft.example && d.p.id !== draft.p.id && !findMatch(available, d.p)) {
+        d = { ...d, peer: draft.peer }
+      }
       const item = trip.record(d, available.products, adding ?? d.fromScan)
       if (item) {
         if (item.id !== selected) remember(item.id, true)
@@ -279,21 +273,6 @@ function App() {
     }
     setMine(false)
   }
-  function openUnpriced(id: string) {
-    const row = trips.find((item) => item.p.id === id)
-    if (!row || row.p.priceCents) return
-    if (!draft.p.priceCents && hasChanges(draft) && !leave()) return
-    // A changed saved price can be used as a reference without writing it to either store.
-    const priced = !!draft.p.priceCents
-    change({
-      ...resume(row),
-      peer: priced ? draft.p.id : undefined,
-      peerTrial: priced && draft.base && draft.changed ? draft.p : draft.peerTrial,
-    })
-    setFeedback('')
-    setSelection((n) => n + 1)
-    window.scrollTo(0, 0)
-  }
   function choose(p: Product) {
     setFeedback('')
     const saved = findMatch(data, p)
@@ -310,13 +289,7 @@ function App() {
     if (recent) remember(recent.p.id, true)
     cancelRequest()
     setAdding(undefined)
-    const next = recent ? resume(recent) : start(saved ?? p)
-    const trial = draft.peerTrial
-    if (trial && trial.id === p.id && saved) {
-      setDraft(withTrial(saved, start(trial)))
-    } else {
-      setDraft(next)
-    }
+    setDraft(recent ? resume(recent) : start(saved ?? p))
     if (!conflict) setError('')
     setMine(false)
     window.scrollTo(0, 0)
@@ -411,10 +384,8 @@ function App() {
     setFeedback(message)
     remember(p.id)
     const resumed =
-      action === 'label'
-        ? withTrial(saved, draft)
-        : { ...start(saved), peer: item?.peer ?? draft.peer, peerTrial: draft.peerTrial }
-    change(resumed.changed || resumed.peer || resumed.peerTrial ? resumed : undefined)
+      action === 'label' ? withTrial(saved, draft) : { ...start(saved), peer: item?.peer ?? draft.peer }
+    change(resumed.changed || resumed.peer ? resumed : undefined)
     window.scrollTo(0, 0)
   }
   function toggle(p: Product) {
@@ -519,7 +490,7 @@ function App() {
           }}
           switchAdd={switchAdd}
           camera={trip.camera}
-          openUnpriced={openUnpriced}
+          pricePeer={trip.pricePeer}
           choose={choose}
           data={data}
           write={write}
@@ -546,6 +517,8 @@ function App() {
             data={data}
             write={write}
             mine
+            activeId={draft.p.id}
+            tripCategories={trips.flatMap(({ category }) => category ?? [])}
             trip={trips.map((row) => row.p)}
             choose={choose}
             code={useCode}

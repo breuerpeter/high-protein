@@ -43,6 +43,18 @@
   padding: 10px 12px;
   border-radius: inherit;
 }
+.product-row [aria-current] {
+  position: relative;
+  font-weight: 670;
+}
+.product-row [aria-current]::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 4px;
+  height: 24px;
+  border-inline-start: 3px solid var(--active);
+  border-radius: 2px;
+}
 /* Keep trip prices aligned with saved prices while the whole row remains tappable. */
 .product-picker:has([data-slot='item-actions']) .product-row .item:only-child {
   padding-inline-end: calc(12px + 44px);

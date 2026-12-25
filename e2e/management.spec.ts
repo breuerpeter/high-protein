@@ -36,6 +36,48 @@ test('My Products rows offer only selection and a favorite star', async ({ page 
   await expect(button(page, 'Delete product')).toBeVisible()
 })
 
+test('My Products marks the open product independently of favorites, trials and sorting', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await save(page, 'ja! Skyr Natur', '1.29')
+  await enterPack(page, 'Arla Skyr Natur')
+  await button(page, 'My Products').click()
+  const mine = page.getByRole('dialog', { name: 'My Products' })
+  const products = mine.locator('.product-row .item')
+  const current = mine.locator('button[aria-current="true"]')
+  await expect(current).toContainText('Arla Skyr Natur')
+  await button(page, 'Make preferred ja! Skyr Natur').click()
+  await expect(button(page, 'Unset preferred ja! Skyr Natur')).toBeVisible()
+  await expect(current).toContainText('Arla Skyr Natur')
+  await products.filter({ hasText: 'ja! Skyr Natur' }).click()
+  const price = page.getByLabel('Offer price', { exact: true })
+  await price.fill('0.78')
+  await button(page, 'My Products').click()
+  await expect(products).toContainText(['Arla Skyr Natur', 'ja! Skyr Natur'])
+  await expect(current).toContainText('ja! Skyr Natur')
+  await expect(current).toContainText('€1.29')
+  await mine.getByLabel('Sort by').selectOption('calories')
+  await expect(current).toContainText('ja! Skyr Natur')
+  await current.click()
+  await expect(price).toHaveValue('0.78')
+})
+
+test('one category keeps local search and sorting without a filter', async ({ page }) => {
+  await page.goto('/')
+  await save(page, 'ja! Skyr Natur', '1.29')
+  await enterPack(page, 'Arla Skyr Natur')
+  await button(page, 'My Products').click()
+  const mine = page.getByRole('dialog', { name: 'My Products' })
+  await expect(mine.getByLabel('Filter products')).toHaveCount(0)
+  await mine.getByRole('searchbox').fill('ja!')
+  await expect(mine.locator('.product-row')).toContainText('ja! Skyr Natur')
+  await expect(mine.locator('[aria-current]')).toHaveCount(0)
+  await button(page, 'Clear search').click()
+  await expect(mine.locator('.product-row')).toHaveCount(2)
+  await expect(mine.getByLabel('Sort by')).toBeVisible()
+})
+
 test('trip and saved groups separate their headings and align prices in My Products and Search', async ({
   page,
 }) => {
@@ -82,6 +124,11 @@ test('filtering My Products keeps the search and sorting controls still', async 
     controls.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().toJSON()))
   await expect(controls).toHaveCount(2)
   const initial = await positions()
+  await expect(sheet.getByLabel('Filter products').locator('option')).toHaveText([
+    'All categories',
+    'Skyr',
+    'Low-fat quark',
+  ])
   await sheet.getByLabel('Filter products').selectOption({ label: 'Low-fat quark' })
   await expect(sheet.locator('.product-row')).toHaveCount(1)
   expect.soft(await positions()).toEqual(initial)

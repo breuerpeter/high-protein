@@ -106,6 +106,13 @@ export function useTrip() {
     })
     return { id: p.id, peer }
   }
+  // Inline entry supplies only a missing shelf price. Keep the pack and its category on this trip.
+  function pricePeer(id: string, priceCents: number, priceCurrency: Product['priceCurrency']) {
+    const row = items.find((item) => item.p.id === id)
+    if (!row || row.p.priceCents) return
+    const priced = { ...row, p: { ...row.p, priceCents, priceCurrency } }
+    write({ ...state, items: items.map((item) => (item === row ? priced : item)) })
+  }
   function remove(id: string) {
     if (items.some((row) => row.p.id === id))
       write({
@@ -118,5 +125,5 @@ export function useTrip() {
     cameraFailed.current = false
     write({ items: [] })
   }
-  return { items, record, remove, clear, unavailable, camera, fallback, rememberSearch }
+  return { items, record, pricePeer, remove, clear, unavailable, camera, fallback, rememberSearch }
 }

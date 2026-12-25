@@ -117,8 +117,7 @@ test('custom categories can be reused and filtered without changing favorites or
   await button(page, 'My Products').click()
   await expect(filter(page).locator('optgroup')).toHaveCount(0)
   await expect(filter(page)).not.toContainText('Dairy')
-  await filter(page).selectOption({ label: 'Skyr' })
-  await expect(page.locator('.product-row')).toHaveCount(0)
+  await expect(filter(page).locator('option')).toHaveText(['All categories', 'Low-fat quark', 'Thick yogurt'])
   await filter(page).selectOption({ label: 'Thick yogurt' })
   await expect(page.locator('.product-row')).toHaveCount(2)
   await expect(button(page, 'Unset preferred ja! Skyr Natur')).toBeVisible()
@@ -131,6 +130,28 @@ test('custom categories can be reused and filtered without changing favorites or
   await filter(page).selectOption({ label: 'Thicker yogurt' })
   await expect(page.locator('.product-row')).toHaveCount(1)
   await expect(button(page, 'Make preferred ja! Skyr Natur')).toBeVisible()
+})
+
+test('temporary custom categories are filterable without saving them', async ({ page }) => {
+  await page.goto('/')
+  for (const [name, category] of [
+    ['Speisequark', 'Fromage blanc'],
+    ['Arla Skyr Natur', 'Yogurt'],
+  ]) {
+    await openLabel(page, name)
+    await create(page)
+    await field(page, 'Category name').fill(category)
+    await button(page, 'Use label').click()
+  }
+  await page.reload()
+  await button(page, 'My Products').click()
+  await expect(filter(page).locator('option')).toHaveText(['All categories', 'Fromage blanc', 'Yogurt'])
+  await filter(page).selectOption({ label: 'Fromage blanc' })
+  await expect(page.locator('.product-row')).toContainText('Speisequark')
+  await expect(page.locator('.filter')).toContainText('Fromage blanc')
+  await button(page, 'Close').click()
+  await openLabel(page, 'ja! Skyr Natur')
+  await expect(field(page, 'Category')).not.toContainText('Fromage blanc')
 })
 
 test('cancelling category creation leaves an untouched manual form clean', async ({ page }) => {
