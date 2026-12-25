@@ -1,5 +1,5 @@
 import { Input } from '@/components/ui/input'
-import { Item } from '@/components/ui/item'
+import { Item, ItemGroup } from '@/components/ui/item'
 import { ArrowDownLeft, ArrowUpRight, Check, ChevronRight, Equal, Flag, Info, X } from 'lucide-react'
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react'
 import { type Data, type Product, type Sort, nutrients } from './model'
@@ -479,77 +479,70 @@ function Comparison({
 // A pair has just one action. A missing metric in a larger ranking gets a dash.
 type RankRow = { product: Product; rank?: number | null }
 
+function PeerSummary({
+  product,
+  data,
+  trip,
+  single = false,
+}: Pick<Props, 'data' | 'trip'> & { product: Product; single?: boolean }) {
+  const fx = useExchange()
+  return (
+    <span className="grow">
+      <span className="peer-name">
+        <span>{product.name || 'This offer'}</span>
+        <Preferred active={preferred(data, product)} />
+      </span>
+      <small>{packDetails(product, fx, trip, single)}</small>
+    </span>
+  )
+}
+
 function RankingRows({
   rows,
   showRanks = false,
   data,
-  peer,
   choose,
   trip,
-}: Pick<Props, 'data' | 'peer' | 'trip'> & {
+}: Pick<Props, 'data' | 'trip'> & {
   rows: RankRow[]
   showRanks?: boolean
-  choose: (id: string) => void
+  choose: (id: string, keyboard: boolean) => void
 }) {
   const fx = useExchange()
-  const firstChoice = useRef<HTMLButtonElement>(null)
-  useLayoutEffect(() => {
-    // The card shortens the list only on the first choice. Reveal a clipped
-    // selection then, but leave the scroll position alone on subsequent switches.
-    firstChoice.current?.scrollIntoView({ block: 'nearest' })
-    firstChoice.current = null
-  }, [peer])
   return rows.map(({ product: row, rank: n }) => {
-    const selected = row.id === peer
     const single = n === undefined
     const amount = single ? 'Compare' : metric(row, data.settings, fx)
-    const favorite = preferred(data, row)
     const description = [
       showRanks && n ? 'Rank ' + n : '',
       row.priceCents ? 'Pack price ' + packLabel(row, fx, true) : 'No price',
-      favorite ? 'Favorite' : '',
+      preferred(data, row) ? 'Favorite' : '',
     ]
       .filter(Boolean)
       .join(' · ')
-    const label = selected ? 'Comparing with ' : 'Compare against '
     return (
-      <Item key={row.id} asChild variant={selected ? 'muted' : 'default'}>
+      <Item key={row.id} asChild>
         <button
           className="item ranked"
-          aria-pressed={single ? undefined : selected}
-          aria-disabled={selected || undefined}
           aria-description={description}
           aria-label={
-            label + (row.name || 'This offer') + ' · ' + packSize(row) + (single ? '' : ' · ' + amount)
+            'Compare against ' +
+            (row.name || 'This offer') +
+            ' · ' +
+            packSize(row) +
+            (single ? '' : ' · ' + amount)
           }
-          onClick={(event) => {
-            if (selected) return
-            if (!peer) firstChoice.current = event.currentTarget
-            choose(row.id)
-          }}
+          onClick={(event) => choose(row.id, event.detail === 0)}
         >
           {!single && (
             <span className="rank-number" aria-hidden>
               {showRanks && (n ?? '—')}
             </span>
           )}
-          <span className="grow">
-            <span className="peer-name">
-              <span>{row.name || 'This offer'}</span>
-              <Preferred active={favorite} />
-            </span>
-            <small>{packDetails(row, fx, trip, single)}</small>
-          </span>
+          <PeerSummary product={row} data={data} trip={trip} single={single} />
           <span className="amount">
             <b>{amount}</b>
           </span>
-          {selected ? (
-            <span className="versus" aria-hidden>
-              vs
-            </span>
-          ) : (
-            <ChevronRight size={17} aria-hidden />
-          )}
+          <ChevronRight size={17} aria-hidden />
         </button>
       </Item>
     )
@@ -559,15 +552,29 @@ function RankingRows({
 function Rankings({
   p,
   data,
-  peer,
+  reference,
   setPeer,
   sortBy,
   trip,
   others,
-}: Omit<Props, 'setTarget' | 'pricePeer'> & { others: Product[] }) {
+}: Pick<Props, 'p' | 'data' | 'trip' | 'setPeer' | 'sortBy'> & { others: Product[]; reference?: Product }) {
   const fx = useExchange()
   const { sort, weights, targetGrams: t } = data.settings
   const [inCategory, filter] = useState(false)
+  const pair = useRef<HTMLDivElement>(null)
+  const selection = useRef<'keyboard' | 'pointer' | null>(null)
+  function choose(id: string, keyboard: boolean) {
+    selection.current = keyboard ? 'keyboard' : 'pointer'
+    setPeer(id)
+  }
+  useLayoutEffect(() => {
+    // The chosen button has left the list. Keep the new pair in view and return
+    // keyboard focus to it without scrolling the remaining choices back to the top.
+    if (!selection.current) return
+    if (selection.current === 'keyboard') pair.current?.focus({ preventScroll: true })
+    pair.current?.scrollIntoView({ block: 'nearest' })
+    selection.current = null
+  }, [reference?.id])
   const group = others.filter((row) => row.category === p.category)
   const hasScopes = group.length > 0 && group.length < others.length
   const categoryOnly = hasScopes && inCategory
@@ -576,12 +583,18 @@ function Rankings({
   // Rank the live offer with its peers before separating it from the tappable rows.
   const ranked = rank(choices, p, sort, weights, fx, t)
   const showRanks = ranked.length > 1
-  const position = ranked.find((row) => row.product.id === p.id)?.rank
-  const valid = new Set(ranked.map((row) => row.product.id))
+  const positions = new Map(ranked.map(({ product, rank }) => [product.id, rank]))
+  function placement(product: Product) {
+    const n = positions.get(product.id)
+    return showRanks && n ? n + ' of ' + ranked.length : ''
+  }
+  function packName(product: Product) {
+    return p.name === reference?.name ? product.name + ' ' + packSize(product) : product.name
+  }
   const rows = [
-    ...ranked.filter((row) => row.product.id !== p.id),
-    ...choices.filter((row) => !valid.has(row.id)).map((product) => ({ product, rank: null })),
-  ]
+    ...ranked,
+    ...choices.filter((row) => !positions.has(row.id)).map((product) => ({ product, rank: null })),
+  ].filter(({ product }) => product.id !== p.id && product.id !== reference?.id)
   // Size the rank column by membership. Ties and incomplete input can change the displayed digits.
   const digits = String(choices.length + 1).length
   return (
@@ -605,20 +618,42 @@ function Rankings({
         )}
         <SortPicker label="Rank by" sort={sort} change={sortBy} />
       </div>
-      <Item className="rank-current" role="group" aria-current="true" aria-label="Offer">
-        <strong>{showRanks && (position ? position + ' of ' + ranked.length : '—')}</strong>
-        <span className="grow">{p.name}</span>
-        <span className="amount">{metric(p, data.settings, fx)}</span>
-      </Item>
-      {!peer && <p className="rank-hint">Compare with…</p>}
-      <div
-        key={sort + categoryOnly}
-        className="rank-list"
+      <ItemGroup
+        className="rank-pair"
         role="group"
-        aria-label="Select a product to compare"
+        ref={pair}
+        tabIndex={reference ? -1 : undefined}
+        aria-label={reference ? packName(p) + ' versus ' + packName(reference) : undefined}
       >
-        <RankingRows trip={trip} rows={rows} showRanks={showRanks} data={data} peer={peer} choose={setPeer} />
-      </div>
+        <Item className="rank-current" role="group" aria-current="true" aria-label="Offer">
+          <strong>{placement(p) || (showRanks ? '—' : '')}</strong>
+          <span className="grow">{p.name}</span>
+          <span className="amount">{metric(p, data.settings, fx)}</span>
+        </Item>
+        {reference && (
+          <Item className="rank-reference">
+            <span className="rank-marker">
+              <span className="versus" aria-hidden>
+                VS
+              </span>
+              <small className="reference-rank">{placement(reference)}</small>
+            </span>
+            <PeerSummary product={reference} data={data} trip={trip} />
+            <span className="amount">{metric(reference, data.settings, fx)}</span>
+          </Item>
+        )}
+      </ItemGroup>
+      {!reference && <p className="rank-hint">Compare with…</p>}
+      {rows.length > 0 && (
+        <div
+          key={sort + categoryOnly}
+          className="rank-list"
+          role="group"
+          aria-label="Select a product to compare"
+        >
+          <RankingRows trip={trip} rows={rows} showRanks={showRanks} data={data} choose={choose} />
+        </div>
+      )}
     </section>
   )
 }
@@ -712,7 +747,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
           key={p.id}
           p={p}
           data={data}
-          peer={reference?.id}
+          reference={reference}
           setPeer={setPeer}
           sortBy={sortBy}
         />

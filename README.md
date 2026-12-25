@@ -10,7 +10,7 @@ With one pack, use **Edit** or **Add**. **My Products** and the favorite star ap
 
 **My Products** highlights the pack on the dial. Tap another row to switch packs. The undo arrow restores the saved amount. The checkmark beside the price saves the new amount and date. To correct the label or delete the product, open **Edit** on the dial. For a different pack of the same product, choose **Add → Scan → Copy for another size** and enter its weight and price.
 
-With two products, tap the other pack to compare whenever the card is closed. Add a third during a comparison to check it against the same pack. **Rankings** pins the dial product at the top and marks the selected alternative with **vs**. Tap another row to compare against it.
+With two products, tap the other pack to compare whenever the card is closed. Add a third during a comparison to check it against the same pack. **Rankings** keeps the two packs together at the top, with **VS** beside the second. Tap a product below to change the comparison.
 
 Tap the verdict for a breakdown. The **break-even price** is what the same amount of protein would cost in the other product, rounded down to a payable pack price. It stays fixed when you change the protein target. Tap **×** on the card to stop comparing and keep your trial price. The star sets a category favorite independently.
 

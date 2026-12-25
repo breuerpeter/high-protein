@@ -46,16 +46,22 @@ test('product highlights inset the label and star on every row without moving co
   }
 })
 
-test('inline ranking names, prices and icons stay aligned on selected and hovered rows', async ({ page }) => {
+test('pinned names and amounts align with the choices and VS replaces the left rank slot', async ({
+  page,
+}) => {
   await comparison(page)
   const rows = page.locator('.rank-list .ranked')
-  await expect(rows).toHaveCount(3)
-  await expect(page.locator('.rank-list').getByRole('button', { pressed: true })).toHaveCount(1)
+  await expect(rows).toHaveCount(2)
+  const pair = page.locator('.rank-pair')
+  const active = pair.locator('.rank-current')
+  const reference = pair.locator('.rank-reference')
+  await expect(pair).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await checkSurface(pair, reference.locator('.versus'), reference.locator('.amount'))
   const positions = []
   for (const row of await rows.all()) {
     const name = row.locator('.grow')
     const amount = row.locator('.amount')
-    const icon = row.locator(':scope > :is(svg, .versus)')
+    const icon = row.locator(':scope > svg')
     await row.hover()
     await expect(row).toHaveCSS('opacity', '1')
     await checkSurface(row, name, icon)
@@ -65,14 +71,45 @@ test('inline ranking names, prices and icons stay aligned on selected and hovere
     positions.push([(await name.boundingBox())!.x, box.x + box.width, iconX])
   }
   for (const pos of positions) expect(pos).toEqual(positions[0])
-  const active = page.locator('.rank-current')
   const price = page.getByLabel('Offer price', { exact: true })
   for (const value of ['1.23', '', '0.99']) {
     await price.fill(value)
-    const name = (await active.locator('.grow').boundingBox())!
-    const metric = (await active.locator('.amount').boundingBox())!
-    expect(name.x).toBeCloseTo(positions[0][0], 0)
-    expect(metric.x + metric.width).toBeCloseTo(positions[0][1], 0)
+    for (const row of [active, reference]) {
+      const name = (await row.locator('.grow').boundingBox())!
+      const metric = (await row.locator('.amount').boundingBox())!
+      expect(name.x).toBeCloseTo(positions[0][0], 0)
+      expect(metric.x + metric.width).toBeCloseTo(positions[0][1], 0)
+    }
+  }
+  for (const [width, height] of [
+    [320, 640],
+    [390, 844],
+    [1440, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('.rank-list').evaluate((list) => {
+      list.scrollTop = 0
+    })
+    const offer = (await active.boundingBox())!
+    const peer = (await reference.boundingBox())!
+    const vs = (await reference.locator('.versus').boundingBox())!
+    const rank = (await reference.locator('.reference-rank').boundingBox())!
+    const name = (await reference.locator('.peer-name').boundingBox())!
+    const first = (await rows.first().boundingBox())!
+    expect(peer.y).toBeGreaterThanOrEqual(offer.y + offer.height - 1)
+    expect(peer.y + peer.height).toBeLessThanOrEqual(first.y + 1)
+    expect(vs.x + vs.width).toBeLessThanOrEqual(name.x)
+    expect(vs.y + vs.height / 2).toBeGreaterThanOrEqual(name.y)
+    expect(vs.y + vs.height / 2).toBeLessThanOrEqual(name.y + name.height)
+    expect(rank.y).toBeGreaterThanOrEqual(vs.y + vs.height - 1)
+    expect(rank.x + rank.width).toBeLessThanOrEqual(name.x)
+    for (const element of [pair, reference.locator('.versus'), reference.locator('.reference-rank')]) {
+      expect(
+        await element.evaluate(
+          (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+        ),
+      ).toBe(true)
+    }
   }
 })
 

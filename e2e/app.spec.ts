@@ -229,11 +229,15 @@ test('live edits one key at a time preserve the exact cents and updated ranks', 
     await expect(page.locator('.metrics')).toContainText(cost || '—')
     if (cost) {
       await expect(page.locator('.rank-current .amount')).toHaveText(cost)
-      await expect(page.getByText(total)).toBeVisible()
+      await expect(page.locator('.rank-current strong')).toHaveText(total)
     } else {
       await expect(page.locator('.scope')).toHaveCount(2)
       await expect(page.locator('.rank-current strong')).toContainText('—')
-      await expect(page.locator('.rank-list .ranked')).toHaveCount(3)
+      await expect(page.locator('.rank-reference .peer-name')).toHaveText('Arla Der Cremige Natur')
+      await expect(page.locator('.rank-list .peer-name')).toHaveText([
+        'ja! Speisequark Magerstufe',
+        'ja! Skyr Natur',
+      ])
     }
   }
   await page.getByRole('button', { name: /Compare against ja! Skyr Natur/ }).click()

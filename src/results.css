@@ -308,35 +308,31 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.scoreboard .rank-current,
+.rank-pair {
+  margin-bottom: 2px;
+  border-radius: var(--radius);
+  background: var(--wash);
+  scroll-margin-bottom: var(--action-space, 0px);
+}
+.rank-pair > [data-slot='item'],
 .ranked.item {
   gap: 10px;
   padding-inline: 12px 10px;
 }
-.scoreboard .rank-current {
+.rank-pair .rank-current {
   min-height: 44px;
   padding-block: 4px;
-  margin-bottom: 2px;
-  background: var(--wash);
   font-weight: 630;
   letter-spacing: -0.03em;
 }
-/* Keep amounts aligned with each choice's chevron or vs marker. */
-.rank-current::after {
+/* Line up both values with the amounts above the list's chevrons. */
+.rank-pair > [data-slot='item']::after {
   content: '';
-}
-.rank-current::after,
-.ranked .versus {
   flex: none;
   width: 17px;
 }
-.ranked .versus {
-  font-size: 13px;
-  font-weight: 650;
-  text-align: center;
-  white-space: nowrap;
-}
 .rank-current strong,
+.rank-marker,
 .rank-number {
   flex: none;
   width: calc(1.35em * var(--rank-digits) + 1.5em);
@@ -346,14 +342,42 @@
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
-.rank-current strong {
+.rank-current strong,
+.rank-reference .peer-name,
+.rank-reference .amount,
+.versus {
   color: var(--primary);
 }
-.rank-current .amount {
+.rank-pair .amount {
   max-width: 44%;
   text-align: right;
   font-size: 16px;
+  font-weight: 630;
   line-height: 1.1;
+}
+.rank-pair .rank-reference {
+  align-items: flex-start;
+  padding-block: 3px 9px;
+  min-height: 54px;
+}
+.versus {
+  display: block;
+  font-weight: 710;
+  letter-spacing: 0.01em;
+}
+.versus,
+.rank-reference .peer-name,
+.rank-reference .amount {
+  line-height: 21px;
+}
+.rank-reference small {
+  margin-top: 2px;
+  line-height: 1.35;
+}
+.reference-rank {
+  min-height: 1lh;
+  font-weight: 540;
+  font-size: 13px;
 }
 .rank-number {
   font-weight: 540;
@@ -376,7 +400,8 @@
 /* The comparison takes space from the list, never the dial or navigation. */
 .rank-list {
   flex: 1 1 0;
-  min-height: 120px;
+  /* One full choice plus the trailing scroll padding, even below a two-line title. */
+  min-height: 62px;
   overflow-y: auto;
   padding-bottom: 2px;
   scroll-padding-bottom: 2px;
@@ -387,7 +412,7 @@
   min-height: 60px;
   padding-block: 6px;
 }
-.ranked .peer-name {
+.peer-name {
   display: flex;
   align-items: center;
   gap: 5px;
@@ -395,11 +420,12 @@
   font-weight: 595;
   letter-spacing: -0.03em;
 }
-.ranked .peer-name span {
+.peer-name span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.rank-reference .grow small,
 .ranked.item small {
   text-wrap: pretty;
   font-weight: 465;
@@ -414,13 +440,8 @@
   flex: none;
   color: var(--soft);
 }
-.ranked .star,
-.ranked .versus {
+.peer-name .star {
   color: var(--primary);
-}
-.ranked[aria-pressed='true'] {
-  cursor: default;
-  background: var(--wash);
 }
 .ranked:focus-visible {
   outline-offset: -2px;
@@ -452,18 +473,19 @@
   .scoreboard .rank-current {
     font-size: 14px;
   }
-  .rank-current .amount,
-  .ranked .peer-name,
+  .rank-pair .amount,
+  .peer-name,
   .ranked .amount b {
     font-size: 14px;
   }
   .results > .ranked .amount b {
     font-size: 13px;
   }
+  .rank-reference small,
   .rank-list .ranked small {
     font-size: 12px;
   }
-  .scoreboard .rank-current,
+  .rank-pair > [data-slot='item'],
   .ranked.item {
     gap: 6px;
     padding-inline: 9px;
@@ -481,6 +503,15 @@
 }
 /* On short screens let the page scroll rather than trapping one row in a scroller. */
 @media (max-height: 820px) and (max-width: 899px) {
+  .rank-pair:has(.rank-reference) {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 1;
+  }
+  .rank-pair:has(.rank-reference) ~ .rank-list .ranked {
+    /* Leave room for both product names when navigating up the list by keyboard. */
+    scroll-margin-top: calc(7rem + env(safe-area-inset-top, 0px));
+  }
   .ranked {
     scroll-margin-bottom: var(--action-space, 0px);
   }

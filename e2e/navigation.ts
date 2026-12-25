@@ -38,7 +38,7 @@ export async function discard(page: Page) {
 // The shorter guide and full verdict share a center. Within either state check every row.
 export function positions(page: Page, scope: 'outer' | 'all' = 'all') {
   const regions =
-    '.price-box, .price-caption, .price-ruler, .result-unit, .slab, .against, .scoreboard, .scoreboard .picker, .segments, .scope, .rank-current, .rank-list, .ranked, .rank-number, .offer-actions'
+    '.price-box, .price-caption, .price-ruler, .result-unit, .slab, .against, .scoreboard, .scoreboard .picker, .segments, .scope, .rank-pair, .rank-current, .rank-reference, .versus, .reference-rank, .rank-list, .ranked, .rank-number, .offer-actions'
   const details = scope === 'all' ? ', .answer, .verdict, .answer small, .win' : ''
   return page.locator(regions + details).evaluateAll(
     (elements, scope) =>
