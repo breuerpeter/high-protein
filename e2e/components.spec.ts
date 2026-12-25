@@ -65,6 +65,15 @@ test('inline ranking names, prices and icons stay aligned on selected and hovere
     positions.push([(await name.boundingBox())!.x, box.x + box.width, iconX])
   }
   for (const pos of positions) expect(pos).toEqual(positions[0])
+  const active = page.locator('.rank-current')
+  const price = page.getByLabel('Offer price', { exact: true })
+  for (const value of ['1.23', '', '0.99']) {
+    await price.fill(value)
+    const name = (await active.locator('.grow').boundingBox())!
+    const metric = (await active.locator('.amount').boundingBox())!
+    expect(name.x).toBeCloseTo(positions[0][0], 0)
+    expect(metric.x + metric.width).toBeCloseTo(positions[0][1], 0)
+  }
 })
 
 test('boxed selects reserve space for an inset arrow, including narrow weight fields', async ({ page }) => {

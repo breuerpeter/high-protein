@@ -83,7 +83,9 @@ test('identical bars keep distinct names across save, edits and reopening', asyn
   await expect(page.locator('.dial h1')).toHaveText('Mint bar')
 })
 
-test('both price orders keep first-use prompts, controls and rank rows in place', async ({ page }) => {
+test('both price orders keep first-use prompts, controls and the lone alternative in place', async ({
+  page,
+}) => {
   await enter(page, '20')
   await expect(page.locator('.price-caption')).toHaveText('Enter shelf price')
   const widths = [
@@ -111,10 +113,15 @@ test('both price orders keep first-use prompts, controls and rank rows in place'
     await page.setViewportSize({ width, height })
     await price(page).fill('')
     const baseline = await positions(page, 'outer')
+    const details = page.locator('.ranked small')
+    const previous = await details.boundingBox()
     for (const value of ['3', '3.', '3.00']) {
       await price(page).fill(value)
-      if (value !== '3.')
-        await expect(page.locator('.rank-hint')).toHaveText('Tap the unpriced pack to see what to pay.')
+      await expect(page.locator('.scoreboard,.slab,.rank-hint')).toHaveCount(0)
+      await expect(page.locator('.ranked')).toHaveAccessibleName(
+        value === '3.' ? /^Enter price for Pack 1/ : /^See what to pay for Pack 1/,
+      )
+      expect(await details.boundingBox()).toEqual(previous)
       expect(await positions(page, 'outer')).toEqual(baseline)
     }
   }

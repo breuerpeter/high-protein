@@ -322,15 +322,30 @@ export function referenceFor(data: Data, p: Product, peer?: string) {
   return peer && peer !== p.id ? data.products.find((row) => row.id === peer && row.priceCents) : undefined
 }
 
+function packDetails(
+  row: Product,
+  fx: ReturnType<typeof useExchange>,
+  trip: Product[],
+  trial?: string,
+  single = false,
+) {
+  const price = row.priceCents ? packLabel(row, fx, true) : 'No price'
+  const showTrip = (!single || row.priceCents) && trip.some((item) => item.id === row.id)
+  const source = row.id === trial ? 'Trial' : showTrip ? 'This trip' : ''
+  return [packSize(row), price, source].filter(Boolean).join(' · ')
+}
+
 function Comparison({
   p,
   data,
   reference: r,
+  pair,
   stop,
   trial,
   trip,
 }: Pick<Props, 'p' | 'data' | 'trip' | 'trial'> & {
   reference: Product
+  pair: boolean
   stop: () => void
 }) {
   const fx = useExchange()
@@ -352,9 +367,14 @@ function Comparison({
   return (
     <section className="slab" aria-label={'Comparing with ' + name}>
       <div className="against">
-        <span>Comparing with</span>
-        <Preferred active={preferred(data, r)} />
-        <b>{name}</b>
+        <div>
+          <div className="reference-name">
+            <span>Comparing with</span>
+            <Preferred active={preferred(data, r)} />
+            <b>{pair ? r.name : name}</b>
+          </div>
+          {pair && <small>{packDetails(r, fx, trip, trial)}</small>}
+        </div>
         <button className="stop" onClick={stop} aria-label="Stop comparing">
           <X size={18} />
         </button>
@@ -404,7 +424,8 @@ function canGuide(candidate: Product, reference: Product, fx: ReturnType<typeof 
   )
 }
 
-type RankRow = { product: Product; rank: number | null }
+// A pair has just one action. A missing metric in a larger ranking gets a dash.
+type RankRow = { product: Product; rank?: number | null }
 
 function RankingRows({
   rows,
@@ -427,50 +448,47 @@ function RankingRows({
     firstChoice.current = null
   }, [peer])
   return rows.map(({ product: row, rank: n }) => {
-    // The candidate's rank is in the scope control. Inserting a row for it
-    // would move the other tap targets as the shopper adjusts the price.
-    if (row.id === p.id) return null
     const selected = row.id === peer
-    const amount = metric(row, data.settings, fx)
-    const pack = row.priceCents ? packLabel(row, fx, true) : 'No price'
+    const single = n === undefined
+    const action = row.priceCents ? 'Compare' : canGuide(row, p, fx) ? 'See what to pay' : 'Enter price'
+    const amount = single ? action : metric(row, data.settings, fx)
     const favorite = preferred(data, row)
     const description = [
       n ? 'Rank ' + n : '',
-      row.priceCents ? 'Pack price ' + pack : pack,
+      row.priceCents ? 'Pack price ' + packLabel(row, fx, true) : 'No price',
+      row.id === trial ? 'Trial' : '',
       favorite ? 'Favorite' : '',
     ]
       .filter(Boolean)
       .join(' · ')
-    const label = !row.priceCents
-      ? canGuide(row, p, fx)
-        ? 'See what to pay for '
-        : 'Enter price for '
-      : selected
-        ? 'Comparing with '
-        : 'Compare against '
+    const label = selected ? 'Comparing with ' : row.priceCents ? 'Compare against ' : action + ' for '
     return (
       <Item key={row.id} asChild variant={selected ? 'muted' : 'default'}>
         <button
           className="item ranked"
-          aria-pressed={selected}
+          aria-pressed={single ? undefined : selected}
           aria-disabled={selected || undefined}
           aria-description={description}
-          aria-label={label + (row.name || 'This offer') + ' · ' + packSize(row) + ' · ' + amount}
+          aria-label={
+            label + (row.name || 'This offer') + ' · ' + packSize(row) + (single ? '' : ' · ' + amount)
+          }
           onClick={(event) => {
             if (selected) return
             if (!peer) firstChoice.current = event.currentTarget
             choose(row.id)
           }}
         >
+          {!single && (
+            <span className="rank-number" aria-hidden>
+              {n ?? '—'}
+            </span>
+          )}
           <span className="grow">
             <span className="peer-name">
               <span>{row.name || 'This offer'}</span>
               <Preferred active={favorite} />
             </span>
-            <small>
-              {packSize(row)} · {pack}
-              {row.id === trial ? ' · Trial' : trip.some((item) => item.id === row.id) ? ' · This trip' : ''}
-            </small>
+            <small>{packDetails(row, fx, trip, trial, single)}</small>
           </span>
           <span className="amount">
             <b>{amount}</b>
@@ -490,87 +508,65 @@ function Rankings({
   sortBy,
   trial,
   trip,
-}: Pick<Props, 'p' | 'data' | 'peer' | 'setPeer' | 'sortBy' | 'trip' | 'trial'>) {
+  others,
+}: Omit<Props, 'setTarget'> & { others: Product[] }) {
   const fx = useExchange()
   const { sort, weights, targetGrams: t } = data.settings
   const [inCategory, filter] = useState(false)
-  const others = data.products.filter((row) => row.id !== p.id)
-  if (!others.length) return null
   const group = others.filter((row) => row.category === p.category)
-  const category = catName(data, p.category)
-  const allName = others.length === group.length ? category + ' · all products' : 'All products'
-  function scope(name: string, peers: Product[], categoryOnly: boolean) {
-    const ranked = rank(peers, p, sort, weights, fx, t)
-    const position = ranked.find((row) => row.product.id === p.id)?.rank
-    const valid = new Set(ranked.map((row) => row.product.id))
-    const rows: RankRow[] = [
-      ...ranked,
-      ...peers.filter((row) => !valid.has(row.id)).map((product) => ({ product, rank: null })),
-    ]
-    const summary = (
-      <span className="scope">
-        <span title={name}>{name}</span>
-        <strong>
-          {position ? (
-            <>
-              {position} <small>of {ranked.length}</small>
-            </>
-          ) : (
-            '—'
-          )}
-        </strong>
-      </span>
-    )
-    return { categoryOnly, rows, summary }
-  }
-  const all = scope(allName, others, false)
-  const subset = group.length && group.length !== others.length ? scope(category, group, true) : null
-  const scopes = subset ? [subset, all] : [all]
-  const current = inCategory && subset ? subset : all
-  const choices = current.categoryOnly ? group : others
+  const hasScopes = group.length > 0 && group.length < others.length
+  const categoryOnly = hasScopes && inCategory
+  const choices = categoryOnly ? group : others
   const reverse = choices.length === 1 && canGuide(choices[0], p, fx)
+
+  // Rank the live offer with its peers before separating it from the tappable rows.
+  const ranked = rank(choices, p, sort, weights, fx, t)
+  const position = ranked.find((row) => row.product.id === p.id)?.rank
+  const valid = new Set(ranked.map((row) => row.product.id))
+  const rows = [
+    ...ranked.filter((row) => row.product.id !== p.id),
+    ...choices.filter((row) => !valid.has(row.id)).map((product) => ({ product, rank: null })),
+  ]
+  // Size the rank column by membership. Ties and incomplete input can change the displayed digits.
+  const digits = String(choices.length + 1).length
   return (
-    <section className="scoreboard" aria-label="Rankings">
+    <section
+      className="scoreboard"
+      aria-label="Rankings"
+      style={{ '--rank-digits': digits } as CSSProperties}
+    >
       <div className="rank-head">
-        <h2>Rankings</h2>
-        <SortPicker label="Rank by" sort={sort} change={sortBy} />
-      </div>
-      {others.length > 1 &&
-        (subset ? (
+        {hasScopes ? (
           <div className="segments" role="group" aria-label="Ranking scope">
-            {scopes.map((sc) => (
-              <button
-                key={String(sc.categoryOnly)}
-                aria-pressed={sc === current}
-                onClick={() => filter(sc.categoryOnly)}
-              >
-                {sc.summary}
-              </button>
-            ))}
+            <button className="scope" aria-pressed={categoryOnly} onClick={() => filter(true)}>
+              <span>{catName(data, p.category)}</span>
+            </button>
+            <button className="scope" aria-pressed={!categoryOnly} onClick={() => filter(false)}>
+              All products
+            </button>
           </div>
         ) : (
-          <div className="only-scope">{all.summary}</div>
-        ))}
+          <h2>Rankings</h2>
+        )}
+        <SortPicker label="Rank by" sort={sort} change={sortBy} />
+      </div>
+      <Item className="rank-current" role="group" aria-current="true" aria-label="Offer">
+        <strong>{position ? position + ' of ' + ranked.length : '—'}</strong>
+        <span className="grow">{p.name}</span>
+        <span className="amount">{metric(p, data.settings, fx)}</span>
+      </Item>
       {!peer && (
         <p className="rank-hint">
           {reverse ? 'Tap the unpriced pack to see what to pay.' : 'Choose a product to compare'}
         </p>
       )}
       <div
-        key={sort + current.categoryOnly}
+        key={sort + categoryOnly}
         className="rank-list"
         role="group"
         aria-label="Select a product to compare"
       >
-        <RankingRows
-          trial={trial}
-          trip={trip}
-          rows={current.rows}
-          p={p}
-          data={data}
-          peer={peer}
-          choose={setPeer}
-        />
+        <RankingRows trial={trial} trip={trip} rows={rows} p={p} data={data} peer={peer} choose={setPeer} />
       </div>
     </section>
   )
@@ -582,6 +578,7 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
   const { targetGrams: t, weights } = data.settings
   const m = metrics(p, t, weights, fx)
   const reference = referenceFor(data, p, peer)
+  const others = data.products.filter((row) => row.id !== p.id)
   const packs = +(t / m.packProtein).toFixed(2)
   const serving = p.grams
     ? decimal(m.foodGrams, 0) + ' g' + (p.basis === 'as sold' ? '' : ' ' + p.basis)
@@ -613,11 +610,12 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
           p={p}
           data={data}
           reference={reference}
+          pair={others.length === 1}
           stop={() => setPeer()}
           trip={trip}
         />
       )}
-      {!data.products.some((row) => row.id !== p.id) && (
+      {others.length === 0 && (
         <div className="solo-insight">
           <div className="pack-pair" aria-hidden="true">
             <div className="pack-back" />
@@ -638,16 +636,29 @@ export default function Results({ p, data, peer, setPeer, sortBy, setTarget, tri
           </p>
         </div>
       )}
-      <Rankings
-        trial={trial}
-        trip={trip}
-        key={p.id}
-        p={p}
-        data={data}
-        peer={reference?.id}
-        setPeer={setPeer}
-        sortBy={sortBy}
-      />
+      {others.length === 1 && !reference && (
+        <RankingRows
+          rows={[{ product: others[0] }]}
+          p={p}
+          data={data}
+          trip={trip}
+          trial={trial}
+          choose={setPeer}
+        />
+      )}
+      {others.length > 1 && (
+        <Rankings
+          others={others}
+          trial={trial}
+          trip={trip}
+          key={p.id}
+          p={p}
+          data={data}
+          peer={reference?.id}
+          setPeer={setPeer}
+          sortBy={sortBy}
+        />
+      )}
       {facts && (
         <Sheet title="Nutrition & sources" close={() => showFacts(false)}>
           <Facts p={p} data={data} />

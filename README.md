@@ -4,13 +4,15 @@
 
 Try the fictional example by dragging the ruler or tapping the amount to type. Tap **Add first product** to scan a pack. You can also type a barcode, search by name or enter protein per pack, per serving or per 100 g in **Manual**. If a barcode lookup fails, Manual keeps the code. If the camera is unavailable, the next Add remembers whether you used Search or Manual this trip.
 
-On your first trip, add two packs and enter either shelf price. If you priced the first pack, leave the second price blank to see what you could pay. If you priced the second, tap the unpriced pack in **Rankings**. Enter both prices to compare.
+On your first trip, add two packs and enter either shelf price. If you priced the first pack, leave the second price blank to see what you could pay. If you priced the second, tap the unpriced pack below the dial. Enter both prices to compare.
 
 With one pack, use **Edit** or **Add**. **My Products** and the favorite star appear with your second pack. **This trip** keeps temporary packs on the device until a later launch after 24 hours of inactivity. Save a pack to keep it and include it in backups.
 
 Tap a row in **My Products** to try a price. The undo arrow restores the saved amount. The checkmark beside the price saves the new amount and date. To correct the label or delete the product, open **Edit** on the dial. For a different pack of the same product, choose **Add → Scan → Copy for another size** and enter its weight and price.
 
-Tap a product in **Rankings** to compare. A check marks your selection. Tap another row to switch. Tap the verdict for a breakdown. The **break-even price** is what the same amount of protein would cost in the other product, rounded down to a payable pack price. It stays fixed when you change the protein target. Tap **×** on the card to stop comparing and keep your trial price. The star sets a category favorite independently.
+With two products, tap the other pack to compare whenever the card is closed. With three or more, **Rankings** keeps the pack on the dial at the top. Its rank changes as you adjust the price. Tap any other pack to compare or switch. A check marks your selection.
+
+Tap the verdict for a breakdown. The **break-even price** is what the same amount of protein would cost in the other product, rounded down to a payable pack price. It stays fixed when you change the protein target. Tap **×** on the card to stop comparing and keep your trial price. The star sets a category favorite independently.
 
 Install from the browser menu and open the app online once from its icon. Before changing devices, tap the Settings gear at the top right and choose **Export backup**. Restore with **Choose backup**.
 

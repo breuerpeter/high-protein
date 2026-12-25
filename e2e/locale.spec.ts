@@ -25,10 +25,14 @@ for (const [locale, currency, entry, formatted, afterTick] of [
       await page.evaluate(() => document.fonts.ready)
       const positions = () =>
         page
-          .locator('.price-ruler,.result-unit,.slab,.scoreboard,.ranked,.offer-actions')
+          .locator('.price-ruler,.result-unit,.slab,.against,.offer-actions')
           .evaluateAll((nodes) =>
             nodes.map((node) => [node.getBoundingClientRect().y, node.getBoundingClientRect().height]),
           )
+      await expect(page.locator('.scoreboard,.ranked')).toHaveCount(0)
+      await expect(page.locator('.against')).toContainText(
+        new RegExp(afterSymbol(currency) + (currency === 'JPY' ? '150' : '1[.,]50')),
+      )
       const initial = await positions()
       await field.fill(entry)
       await field.blur()

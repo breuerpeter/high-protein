@@ -192,7 +192,7 @@ test('filtering Add results keeps the search box still', async ({ page }) => {
   expect(await searchBar.boundingBox()).toEqual(before)
 })
 
-test('a scanned favorite from an earlier visit is selected through Rankings', async ({ page }) => {
+test('a scanned favorite from an earlier visit can be selected from a single row', async ({ page }) => {
   const product = {
     code: '96385074',
     product_name_de: 'Reference Skyr',
@@ -215,7 +215,7 @@ test('a scanned favorite from an earlier visit is selected through Rankings', as
   await expectSoloFooter(page)
   await enterPack(page, 'ja! Skyr Natur')
   await price(page).fill('1.29')
-  await expect(page.locator('.slab')).toHaveCount(0)
+  await expect(page.locator('.slab,.scoreboard')).toHaveCount(0)
   await expect(page.locator('.ranked')).toHaveAccessibleDescription(/Favorite/)
   await page.getByRole('button', { name: /Compare against Reference Skyr/ }).click()
   await expect(price(page)).toHaveValue('1.29')

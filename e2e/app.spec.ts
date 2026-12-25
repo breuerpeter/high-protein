@@ -24,7 +24,8 @@ test.beforeEach(async ({ page }) => {
 })
 test('the opening demo stays out of Add and My Products', async ({ page }) => {
   await expect(page.locator('.price-caption')).toHaveText('Example')
-  await expect(page.locator('.ranked')).toHaveCount(1)
+  await expect(page.locator('.against')).toContainText('Protein bar')
+  await expect(page.locator('.ranked,.scoreboard')).toHaveCount(0)
   await openSearch(page)
   const sheet = page.getByRole('dialog')
   await expect(sheet.locator('.product-row')).toHaveCount(0)
@@ -86,8 +87,11 @@ test('three-way results, live simulation and threshold precision', async ({ page
     await expect(page.locator('.metrics')).toContainText(String(cost))
     await expect(page.locator('.metrics')).toContainText('143')
     await expect(page.locator('.metrics')).toContainText('227')
-    await expect(page.getByText(skyr + ' of 3')).toBeVisible()
-    await expect(page.getByText(all + ' of 4')).toBeVisible()
+    const pinned = page.locator('.rank-current')
+    await expect(pinned).toContainText(all + ' of 4')
+    await button(page, 'Skyr').click()
+    await expect(pinned).toContainText(skyr + ' of 3')
+    await button(page, 'All products').click()
     await expect(page.locator('.slab')).toContainText('€1.20')
     if (skyr === 1 && all === 2) {
       await expect(page.locator('.verdict')).toHaveText('€0.05 cheaper')
@@ -127,9 +131,7 @@ test('three-way results, live simulation and threshold precision', async ({ page
   await button(page, 'My Products').click()
   await expect(page.locator('.product-row')).toHaveCount(3)
 })
-test('selecting a favorite in Rankings keeps an unsaved offer while reviewing My Products', async ({
-  page,
-}) => {
+test('comparing with a favorite keeps an unsaved offer while reviewing My Products', async ({ page }) => {
   await enterPack(page, 'Speisequark')
   await choose(page, 'ja! Skyr Natur', '1.29')
   await button(page, 'Make preferred').click()
@@ -217,20 +219,20 @@ test('live edits one key at a time preserve the exact cents and updated ranks', 
   await choose(page, 'Arla Skyr Natur', '')
   const input = price(page)
   const digits = [
-    ['1', '€0.51', '1 of 3', '1 of 4'],
-    ['.', '', '', ''],
-    ['9', '€0.96', '2 of 3', '3 of 4'],
-    ['9', '€1.01', '2 of 3', '3 of 4'],
+    ['1', '€0.51', '1 of 4'],
+    ['.', '', ''],
+    ['9', '€0.96', '3 of 4'],
+    ['9', '€1.01', '3 of 4'],
   ]
-  for (const [key, cost, category, total] of digits) {
+  for (const [key, cost, total] of digits) {
     await input.press(key)
     await expect(page.locator('.metrics')).toContainText(cost || '—')
     if (cost) {
-      await expect(page.getByText(category)).toBeVisible()
+      await expect(page.locator('.rank-current .amount')).toHaveText(cost)
       await expect(page.getByText(total)).toBeVisible()
     } else {
       await expect(page.locator('.scope')).toHaveCount(2)
-      await expect(page.locator('.scope strong').first()).toContainText('—')
+      await expect(page.locator('.rank-current strong')).toContainText('—')
       await expect(page.locator('.rank-list .ranked')).toHaveCount(3)
     }
   }

@@ -124,17 +124,26 @@
     --far: #ffc1d6;
   }
 }
-.against {
+.against,
+.reference-name {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 15px;
+}
+.against {
   margin-right: -10px;
 }
-.against > span {
+.reference-name > span {
   flex: none;
   font-size: 14px;
   color: var(--soft);
+}
+.against:has(small) {
+  padding-block: 6px;
+}
+.against small {
+  margin: 0;
+  line-height: 1.35;
 }
 .against .star {
   color: var(--soft);
@@ -230,11 +239,11 @@
   text-align: right;
 }
 @media (max-width: 365px) {
-  .against {
+  .reference-name {
     font-size: 13px;
     gap: 4px;
   }
-  .against > span {
+  .reference-name > span {
     font-size: 12px;
   }
   .against .star {
@@ -257,6 +266,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 4px;
 }
 .rank-head h2 {
   font-size: 18px;
@@ -269,54 +280,71 @@
   font-size: 14px;
   font-weight: 570;
 }
-.scoreboard .segments,
-.only-scope {
-  margin: 0 0 5px;
-  padding: 4px;
-  border-radius: 16px;
-  background: var(--wash);
-  gap: 4px;
-}
-.scoreboard .segments button,
-.only-scope {
-  padding-inline: 12px;
-  border-radius: 13px;
-  min-height: 44px;
-}
-.only-scope {
-  display: flex;
-  align-items: center;
-  min-height: 52px;
-}
-.scope {
-  min-height: 26px;
+.rank-head .segments {
   flex: 1;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 5px;
-  font-size: 13px;
-  font-weight: 550;
-  letter-spacing: -0.025em;
-  white-space: nowrap;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  margin: 0;
 }
-.scope > span {
+.rank-head .scope {
+  padding-inline: 12px;
+}
+.scope span,
+.rank-current .grow {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
-.scope strong {
+.scoreboard .rank-current,
+.ranked.item {
+  gap: 10px;
+  padding-inline: 12px 10px;
+}
+.scoreboard .rank-current {
+  min-height: 44px;
+  padding-block: 4px;
+  margin-bottom: 2px;
+  background: var(--wash);
+  font-weight: 630;
+  letter-spacing: -0.03em;
+}
+/* Align the amount with the choices that have a chevron or check. */
+.rank-current::after {
+  content: '';
   flex: none;
-  font-size: 18px;
-  letter-spacing: -0.04em;
-  font-weight: 655;
+  width: 17px;
 }
-.scope small {
-  display: inline;
-  margin-left: 0.1em;
+.rank-current strong,
+.rank-number {
+  flex: none;
+  width: calc(1.35em * var(--rank-digits) + 1.5em);
   font-size: 13px;
-  color: inherit;
-  font-weight: 490;
-  letter-spacing: -0.02em;
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rank-current strong {
+  color: var(--primary);
+}
+.rank-current .amount {
+  max-width: 44%;
+  text-align: right;
+  font-size: 16px;
+  line-height: 1.1;
+}
+.rank-number {
+  font-weight: 540;
+  color: var(--soft);
+}
+.results > .ranked {
+  margin-top: 4px;
+  background: var(--wash);
+}
+.results > .ranked .amount {
+  flex: 0 0 7em;
+}
+.results > .ranked .amount b {
+  color: var(--primary);
+  font-size: 14px;
 }
 .rank-hint {
   margin: 9px 0 4px;
@@ -336,8 +364,7 @@
 }
 .ranked.item {
   min-height: 60px;
-  gap: 10px;
-  padding: 6px 10px 6px 12px;
+  padding-block: 6px;
 }
 .ranked .peer-name {
   display: flex;
@@ -353,6 +380,7 @@
   white-space: nowrap;
 }
 .ranked.item small {
+  text-wrap: pretty;
   font-weight: 465;
   letter-spacing: -0.014em;
 }
@@ -393,20 +421,27 @@
     gap: 5px;
     font-size: 13px;
   }
-  .scoreboard .segments button {
-    padding-inline: 7px;
+  .rank-head .scope {
+    padding-inline: 8px;
   }
-  .scope,
-  .scope small {
-    font-size: 12px;
+  .scoreboard .picker {
+    font-size: 13px;
   }
-  .scope strong {
-    font-size: 16px;
+  .scoreboard .rank-current {
+    font-size: 14px;
   }
+  .rank-current .amount,
   .ranked .peer-name,
   .ranked .amount b {
     font-size: 14px;
   }
+  .results > .ranked .amount b {
+    font-size: 13px;
+  }
+  .rank-list .ranked small {
+    font-size: 12px;
+  }
+  .scoreboard .rank-current,
   .ranked.item {
     gap: 6px;
     padding-inline: 9px;
